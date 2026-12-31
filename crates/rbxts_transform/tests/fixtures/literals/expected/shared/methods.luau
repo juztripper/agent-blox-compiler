@@ -23,7 +23,7 @@ local methods = {
 		return 5
 	end),
 	gen = function(self)
-		return TS.generator(function() end)
+		return TS.makeGenerator(function(_yield) end)
 	end,
 	noSelf = function()
 		return 6

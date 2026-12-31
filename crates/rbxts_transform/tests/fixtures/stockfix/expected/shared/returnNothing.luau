@@ -1,5 +1,4 @@
 -- Compiled with roblox-ts v3.0.0
-local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `undefined` (or a value that may be it) returned by a function that returns a LuaTuple, which TypeScript only accepts
 -- with an assertion such as `as never`. roblox-ts unpacked it as a table, so that the call failed.
 local function pair()
@@ -108,29 +107,27 @@ local function never(some)
 end
 local function inTry()
 	return count(function()
-		local _exitType, _returns = TS.try(function()
-			return TS.TRY_RETURN, table.pack(nil)
-		end, function()
-			return TS.TRY_RETURN, table.pack(2, "caught")
+		local _success, _result = pcall(function()
+			return table.pack(nil)
 		end)
-		if _exitType then
-			return unpack(_returns, 1, _returns.n)
+		if not _success then
+			return 2, "caught"
 		end
+		return unpack(_result, 1, _result.n)
 	end)
 end
 local function optionalInTry(stored)
 	return count(function()
-		local _exitType, _returns = TS.try(function()
+		local _success, _result = pcall(function()
 			if stored == nil then
-				return TS.TRY_RETURN, table.pack(nil)
+				return table.pack(nil)
 			end
-			return TS.TRY_RETURN, table.pack(unpack(stored))
-		end, function()
-			return TS.TRY_RETURN, table.pack(2, "caught")
+			return table.pack(unpack(stored))
 		end)
-		if _exitType then
-			return unpack(_returns, 1, _returns.n)
+		if not _success then
+			return 2, "caught"
 		end
+		return unpack(_result, 1, _result.n)
 	end)
 end
 -- these say that there is a tuple: no check

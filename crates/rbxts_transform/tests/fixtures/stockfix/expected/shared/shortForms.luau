@@ -135,13 +135,13 @@ local function returns()
 	local function guarded()
 		local _exitType, _returns = TS.try(function()
 			if #log > 0 then
-				return TS.TRY_RETURN, table.pack(nil)
+				return TS.TRY_RETURN, nil
 			end
 		end, nil, function()
 			table.insert(log, "finally")
 		end)
 		if _exitType then
-			return unpack(_returns, 1, _returns.n)
+			return _returns
 		end
 		table.insert(log, "never")
 	end

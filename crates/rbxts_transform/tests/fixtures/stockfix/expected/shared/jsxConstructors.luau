@@ -124,26 +124,28 @@ local maybeSide = sideEffect
 -- a constructor that rejects a value of the right type throws before the children run, as in JavaScript
 local function throwingRange()
 	table.clear(log)
-	TS.try(function()
+	local _success = pcall(function()
 		React.createElement("frame", {
 			Range = NumberRange.new(5, 1),
 		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
-	end, function(e)
-		table.insert(log, "threw")
 	end)
+	if not _success then
+		table.insert(log, "threw")
+	end
 	return table.move(log, 1, #log, 1, {})
 end
 local function throwingHex()
 	table.clear(log)
-	TS.try(function()
+	local _success = pcall(function()
 		React.createElement("frame", {
 			Color = Color3.fromHex("zz"),
 		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
-	end, function(e)
-		table.insert(log, "threw")
 	end)
+	if not _success then
+		table.insert(log, "threw")
+	end
 	return table.move(log, 1, #log, 1, {})
 end
 -- `Rect.new` with one argument (its types allow it) throws "Invalid number of arguments: 1", and `Ray.new` with an
@@ -151,27 +153,29 @@ end
 -- children run, as in JavaScript
 local function throwingRect(min)
 	table.clear(log)
-	TS.try(function()
+	local _success = pcall(function()
 		React.createElement("frame", {
 			Rect = Rect.new(min),
 		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
-	end, function(e)
-		table.insert(log, "threw")
 	end)
+	if not _success then
+		table.insert(log, "threw")
+	end
 	return table.move(log, 1, #log, 1, {})
 end
 local noDirection = nil
 local function throwingRay(origin)
 	table.clear(log)
-	TS.try(function()
+	local _success = pcall(function()
 		React.createElement("frame", {
 			Ray = Ray.new(origin, noDirection),
 		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
-	end, function(e)
-		table.insert(log, "threw")
 	end)
+	if not _success then
+		table.insert(log, "threw")
+	end
 	return table.move(log, 1, #log, 1, {})
 end
 -- two defined arguments never throw: the attribute commutes with the children, as before

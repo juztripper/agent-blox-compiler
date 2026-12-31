@@ -94,7 +94,7 @@ local function tryInSwitch(values)
 	local log = {}
 	for _, x in values do
 		if x == 2 then
-			local _exitType, _returns = TS.try(function()
+			local _exitType = TS.try(function()
 				return TS.TRY_CONTINUE
 			end, nil, function()
 				table.insert(log, `finally {x}`)
@@ -112,15 +112,15 @@ end
 local function switchInTry()
 	local log = {}
 	for _, x in { 1, 2, 3 } do
-		local _exitType, _returns = TS.try(function()
+		local _success, _exitType = pcall(function()
 			if x == 2 then
 				return TS.TRY_CONTINUE
 			end
 			table.insert(log, `in {x}`)
-		end, function(e)
-			table.insert(log, "caught")
 		end)
-		if _exitType then
+		if not _success then
+			table.insert(log, "caught")
+		elseif _exitType then
 			continue
 		end
 		table.insert(log, `after {x}`)
@@ -131,9 +131,9 @@ end
 local function tryInSwitchInTry()
 	local log = {}
 	for _, x in { 1, 2, 3 } do
-		local _exitType, _returns = TS.try(function()
+		local _exitType = TS.try(function()
 			if x == 2 then
-				local _exitType_1, _returns_1 = TS.try(function()
+				local _exitType_1 = TS.try(function()
 					return TS.TRY_CONTINUE
 				end, nil, function()
 					table.insert(log, `fin {x}`)
@@ -158,7 +158,7 @@ local function switchInTryInSwitch()
 	local log = {}
 	for _, x in { 1, 2, 3 } do
 		if x == 2 or x == 3 then
-			local _exitType, _returns = TS.try(function()
+			local _exitType = TS.try(function()
 				if x == 2 then
 					return TS.TRY_CONTINUE
 				end
@@ -180,9 +180,9 @@ local function deep()
 	for _, x in { 1, 2, 3 } do
 		local _continue = false
 		repeat
-			local _exitType, _returns = TS.try(function()
+			local _exitType = TS.try(function()
 				if x == 2 then
-					local _exitType_1, _returns_1 = TS.try(function()
+					local _exitType_1 = TS.try(function()
 						return TS.TRY_CONTINUE
 					end, nil, function()
 						table.insert(log, `inner fin {x}`)

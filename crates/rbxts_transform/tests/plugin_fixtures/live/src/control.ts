@@ -70,6 +70,43 @@ export function control(n: number, list: Array<number>) {
 	}
 }
 
+// a try statement without `finally`: the catch block is no function, and sees the variables of the `pcall`
+export function catches(n: number, value: number) {
+	const first = n;
+	try {
+		const attempt = n;
+		probeLive();
+		if (attempt === 1) return attempt;
+	} catch (value) {
+		const inside = value;
+		probeLive();
+		use(inside);
+	}
+	try {
+		probeLive();
+	} catch (caught) {
+		probeLive();
+		use(caught);
+	}
+	try {
+		probeLive();
+		return n;
+	} catch {
+		probeLive();
+	}
+	probeLive();
+	use(first, value);
+}
+
+export function* leftEarly(source: () => Generator<number>, ...rest: number[]) {
+	for (const value of source()) {
+		probeLive();
+		if (value === 1) break;
+		yield value + rest.size();
+	}
+	probeLive();
+}
+
 // plugin insertions and prerequisites before a mark
 export function insertions() {
 	use(probeInsert(2), probeLive());

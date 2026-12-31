@@ -12,76 +12,80 @@ local function fail(code)
 end
 -- `throw` is `error(…)`
 local function rethrow()
-	local _exitType, _returns = TS.try(function()
-		TS.try(function()
+	local _success, e = pcall(function()
+		local _success_1, _error = pcall(function()
 			fail(1)
-		end, function(_error)
-			error(_error)
 		end)
-	end, function(e)
-		return TS.TRY_RETURN, table.pack(codeOf(e))
+		if not _success_1 then
+			error(_error, 0)
+		end
 	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
+	if not _success then
+		return codeOf(e)
 	end
 end
 -- macros use `table`, `string` and `unpack`
 local function macros()
 	local log = {}
-	TS.try(function()
+	local _success, _table = pcall(function()
 		fail(2)
-	end, function(_table)
+	end)
+	if not _success then
 		table.insert(log, `table {codeOf(_table)}`)
-	end)
-	TS.try(function()
+	end
+	local _success_1, _string = pcall(function()
 		fail(3)
-	end, function(_string)
-		table.insert(log, string.upper(`string {codeOf(_string)}`))
 	end)
+	if not _success_1 then
+		table.insert(log, string.upper(`string {codeOf(_string)}`))
+	end
 	return log
 end
 -- the compiled code calls `tonumber` for a numeric key that it doesn't know
 local function digit(index)
-	local _exitType, _returns = TS.try(function()
+	local _success, _tonumber = pcall(function()
 		fail(20)
-	end, function(_tonumber)
+	end)
+	if not _success then
 		local _exp = codeOf(_tonumber)
 		local _index = tonumber(index)
-		return TS.TRY_RETURN, table.pack(`{_exp} {if _index ~= nil and (index == "0" or string.match(index, "^[1-9]%d*$") ~= nil) and _index >= 0 and _index % 1 == 0 and _index < #"abc" then string.sub("abc", _index + 1, _index + 1) else nil}`)
-	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
+		return `{_exp} {if _index ~= nil and (index == "0" or string.match(index, "^[1-9]%d*$") ~= nil) and _index >= 0 and _index % 1 == 0 and _index < #"abc" then string.sub("abc", _index + 1, _index + 1) else nil}`
 	end
 end
 local function keywords()
 	local codes = {}
-	TS.try(function()
+	local _success, _end = pcall(function()
 		fail(4)
-	end, function(_end)
+	end)
+	if not _success then
 		table.insert(codes, codeOf(_end))
-	end)
-	TS.try(function()
+	end
+	local _success_1, _e = pcall(function()
 		fail(5)
-	end, function(_e)
+	end)
+	if not _success_1 then
 		table.insert(codes, codeOf(_e))
-	end)
-	TS.try(function()
+	end
+	local _success_2, _name = pcall(function()
 		fail(6)
-	end, function(_name)
+	end)
+	if not _success_2 then
 		table.insert(codes, codeOf(_name))
-	end)
-	TS.try(function()
+	end
+	local _success_3, _t = pcall(function()
 		fail(7)
-	end, function(_t)
-		table.insert(codes, codeOf(_t))
 	end)
+	if not _success_3 then
+		table.insert(codes, codeOf(_t))
+	end
 	return codes
 end
 -- written, captured and named by a shorthand property, which keeps its key
 local function uses()
-	local _exitType, _returns = TS.try(function()
+	local _success, _error = pcall(function()
 		fail(8)
-	end, function(_error)
+	end)
+	if not _success then
 		local function read()
 			return _error
 		end
@@ -91,45 +95,38 @@ local function uses()
 		_error = {
 			code = 9,
 		}
-		return TS.TRY_RETURN, table.pack({ codeOf(before.error), codeOf(read()) })
-	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
+		return { codeOf(before.error), codeOf(read()) }
 	end
 end
 -- next to names that a temporary could take, and nested
 local function nested()
 	local _error = 10
-	local _exitType, _returns = TS.try(function()
+	local _success, _error_2 = pcall(function()
 		fail(11)
-	end, function(_error_2)
+	end)
+	if not _success then
 		local _error_1 = 12
-		local _exitType_1, _returns_1 = TS.try(function()
+		local _exitType, _returns = TS.try(function()
 			fail(13)
 		end, function(_error_3)
-			return TS.TRY_RETURN, table.pack({ codeOf(_error_3), _error, _error_1 })
+			return TS.TRY_RETURN, { codeOf(_error_3), _error, _error_1 }
 		end, function()
 			if codeOf(_error_2) ~= 11 then
-				return TS.TRY_RETURN, table.pack("the outer variable was lost")
+				return TS.TRY_RETURN, "the outer variable was lost"
 			end
 		end)
-		if _exitType_1 then
-			return _exitType_1, _returns_1
+		if _exitType then
+			return _returns
 		end
-	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
 	end
 end
 -- a name of the program's own stays
 local function ordinary()
-	local _exitType, _returns = TS.try(function()
+	local _success, err = pcall(function()
 		fail(14)
-	end, function(err)
-		return TS.TRY_RETURN, table.pack(codeOf(err))
 	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
+	if not _success then
+		return codeOf(err)
 	end
 end
 return {

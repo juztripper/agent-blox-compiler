@@ -30,7 +30,7 @@ Members["not an identifier"] = function(self)
 	return 1
 end
 function Members:generator()
-	return TS.generator(function()
+	return TS.makeGenerator(function(_yield)
 		return 1
 	end)
 end
@@ -38,7 +38,7 @@ Members.staticAsync = TS.async(function(self)
 	return 1
 end)
 function Members:staticGenerator()
-	return TS.generator(function()
+	return TS.makeGenerator(function(_yield)
 		return 2
 	end)
 end

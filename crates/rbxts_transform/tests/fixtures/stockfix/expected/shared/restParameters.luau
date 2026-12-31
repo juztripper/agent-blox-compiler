@@ -1,5 +1,4 @@
 -- Compiled with roblox-ts v3.0.0
-local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A rest parameter that is only passed on needs no table: `f(...)`. Functions that the compiler makes can't read `...`.
 local function count(...)
 	local values = { ... }
@@ -81,14 +80,13 @@ local function kept()
 	end
 	local function inTry(...)
 		local values = { ... }
-		local _exitType, _returns = TS.try(function()
-			return TS.TRY_RETURN, table.pack(count(unpack(values)))
-		end, function()
-			return TS.TRY_RETURN, table.pack(-1)
+		local _success, _result = pcall(function()
+			return count(unpack(values))
 		end)
-		if _exitType then
-			return unpack(_returns, 1, _returns.n)
+		if not _success then
+			return -1
 		end
+		return _result
 	end
 	local function inField(...)
 		local values = { ... }

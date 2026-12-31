@@ -272,13 +272,13 @@ return function()
 			repeat
 				local _fallthrough = false
 				if n == 1 then
-					local _exitType, _returns = TS.try(function()
+					local _success, _exitType = pcall(function()
 						out = 1
 						return TS.TRY_BREAK
-					end, function()
-						out = 2
 					end)
-					if _exitType then
+					if not _success then
+						out = 2
+					elseif _exitType then
 						break
 					end
 					out = 3
@@ -286,12 +286,12 @@ return function()
 				end
 				if _fallthrough or n == 2 then
 					local _exitType, _returns = TS.try(function()
-						return TS.TRY_RETURN, table.pack(out + 10)
+						return TS.TRY_RETURN, out + 10
 					end, nil, function()
 						out = 20
 					end)
 					if _exitType then
-						return unpack(_returns, 1, _returns.n)
+						return _returns
 					end
 				end
 				error("unknown " .. tostring(n))

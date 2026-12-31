@@ -139,13 +139,15 @@ local function iterableFunctions(instance, values)
 	end
 end
 local function generator()
-	return TS.generator(function()
-		coroutine.yield(1)
-		coroutine.yield(2)
+	return TS.makeGenerator(function(_yield)
+		_yield(1)
+		_yield(2)
 	end)
 end
 local function generators()
-	for _result in generator().next do
+	local _next = generator().next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -153,7 +155,9 @@ local function generators()
 		print(n)
 	end
 	local last = 0
-	for _result in generator().next do
+	local _next_1 = generator().next
+	while true do
+		local _result = _next_1()
 		if _result.done then
 			break
 		end
@@ -187,7 +191,7 @@ local function ranges(n, step)
 end
 local function tryInLoops(values)
 	for _, v in values do
-		local _exitType, _returns = TS.try(function()
+		local _success, _exitType = pcall(function()
 			if v == 0 then
 				return TS.TRY_CONTINUE
 			end
@@ -195,10 +199,11 @@ local function tryInLoops(values)
 				return TS.TRY_BREAK
 			end
 			print(v)
-		end, function(e)
-			print(e)
 		end)
-		if _exitType == TS.TRY_BREAK then
+		if not _success then
+			local e = _exitType
+			print(e)
+		elseif _exitType == TS.TRY_BREAK then
 			break
 		elseif _exitType then
 			continue
@@ -208,7 +213,7 @@ local function tryInLoops(values)
 		local _i = 0
 		while _i < #values do
 			local i = _i
-			local _exitType, _returns = TS.try(function()
+			local _exitType = TS.try(function()
 				if i == 2 then
 					return TS.TRY_CONTINUE
 				end

@@ -32,23 +32,17 @@ local function forms()
 		return n + 1
 	end
 	local function count(n)
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			if n > 0 then
-				coroutine.yield(n)
-				local _next = count(n - 1).next
-				local _currentInput
-				while true do
-					local _result = _next(_currentInput)
-					if _result.done then
-						break
-					end
-					_currentInput = coroutine.yield(_result.value)
-				end
+				_yield(n)
+				TS.yieldAll(_yield, count(n - 1))
 			end
 		end)
 	end
 	local counted = {}
-	for _result in count(3).next do
+	local _next = count(3).next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end

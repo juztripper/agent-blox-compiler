@@ -49,7 +49,9 @@ for _k, _v in map do
 end
 local spreadGenerator = {}
 local _length_7 = 0
-for _result in gen.next do
+local _next = gen.next
+while true do
+	local _result = _next()
 	if _result.done then
 		break
 	end

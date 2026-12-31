@@ -83,7 +83,7 @@ local function nested()
 		elseif i == 2 then
 			table.insert(log, "two")
 		end
-		local _exitType, _returns = TS.try(function()
+		local _exitType = TS.try(function()
 			if i == 3 then
 				return TS.TRY_CONTINUE
 			end

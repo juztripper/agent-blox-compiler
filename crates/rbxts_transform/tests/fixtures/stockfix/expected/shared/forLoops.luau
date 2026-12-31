@@ -284,19 +284,21 @@ local function exits(list)
 			elseif _exp == 2 then
 				table.insert(log, "two")
 			end
-			local _exitType, _returns = TS.try(function()
+			local _success, _exitType = pcall(function()
 				if list[i + 1] == 3 then
 					return TS.TRY_CONTINUE
 				end
 				if list[i + 1] == 9 then
 					return TS.TRY_BREAK
 				end
-			end, function() end)
-			if _exitType == TS.TRY_BREAK then
-				break
-			elseif _exitType then
-				i += 1
-				continue
+			end)
+			if _success then
+				if _exitType == TS.TRY_BREAK then
+					break
+				elseif _exitType then
+					i += 1
+					continue
+				end
 			end
 			do
 				local j = 0

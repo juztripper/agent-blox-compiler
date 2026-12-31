@@ -13,7 +13,7 @@ Luau (through `luau0-src`).
 - **Used in:** `crates/rbxts_transform` (a port of `src/TSTransformer`, the diagnostics' texts in
   `src/Shared/diagnostics.ts` and the build pipeline of `src/Project`), `crates/rbxts_project` (`src/Project`'s
   setup), `crates/rbxts_cli` (`src/CLI`); `crates/rbxts_transform/include/RuntimeLib.luau` is roblox-ts's runtime
-  library, bundled as it is (with roblox-ts's license beside it). Test fixtures hold sources from roblox-ts's tests
+  library, bundled with changes (with roblox-ts's license beside it). Test fixtures hold sources from roblox-ts's tests
   project (`crates/rbxts_transform/tests/fixtures/loops/src/shared/loop.spec.ts`) and outputs stock roblox-ts wrote
   (the `expected/` folders and `expected-stdout.txt` files).
 - **License:** MIT.
@@ -58,8 +58,8 @@ Copyright (c) 2022 roblox-ts
 ## roblox-lua-promise
 
 - **Source:** roblox-lua-promise by Eryn L. K. (evaera), as roblox-ts bundles it in its `include` folder.
-- **Used in:** `crates/rbxts_transform/include/Promise.luau`, bundled as it is (the runtime include rbxtsc copies into
-  a project when no roblox-ts package is installed).
+- **Used in:** `crates/rbxts_transform/include/Promise.luau`, bundled with the changes listed at its top (the
+  runtime include that rbxtsc copies into a project). Its specs are in `crates/rbxts_transform/tests/runtime/upstream`.
 - **License:** MIT, the same text as roblox-ts's above, with the copyright line:
 
 ```text

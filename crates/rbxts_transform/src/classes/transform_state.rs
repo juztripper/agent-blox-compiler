@@ -78,6 +78,13 @@ pub struct TransformState<'a> {
     pub class_identifier_map: FxHashMap<P<Node>, AnyIdentifier>,
     /// `tryUsesStack`: the exits of the enclosing try statements, innermost last.
     pub try_uses_stack: Vec<TryUses>,
+    /// rbxts-rs: the try statements whose block only ends by returning, so its function returns just the value
+    /// (`transform_try_catch`).
+    pub untagged_tries: FxHashSet<P<Node>>,
+    /// rbxts-rs: the parameter that yields a value, of each generator being lowered.
+    pub yield_ids: Vec<TemporaryIdentifier>,
+    /// rbxts-rs: the iterator of each loop over a generator that is left early (`util/generator_loops.rs`).
+    pub generator_loops: FxHashMap<P<Node>, TemporaryIdentifier>,
     /// `hoistsByStatement`: the identifiers whose declarations hoist before each statement.
     pub hoists_by_statement: FxHashMap<P<Node>, Vec<P<Node>>>,
     /// `isHoisted`: the symbols already hoisted.
@@ -150,6 +157,9 @@ impl<'a> TransformState<'a> {
             has_export_from: false,
             class_identifier_map: FxHashMap::default(),
             try_uses_stack: Vec::new(),
+            untagged_tries: FxHashSet::default(),
+            yield_ids: Vec::new(),
+            generator_loops: FxHashMap::default(),
             hoists_by_statement: FxHashMap::default(),
             is_hoisted: FxHashMap::default(),
             self_references: FxHashSet::default(),

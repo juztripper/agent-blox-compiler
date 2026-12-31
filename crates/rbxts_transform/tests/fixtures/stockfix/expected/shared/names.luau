@@ -291,18 +291,20 @@ local function loops()
 end
 local function generated()
 	local function _next(_then)
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			do
 				local _end = 0
 				while _end < _then do
-					coroutine.yield(_end)
+					_yield(_end)
 					_end += 1
 				end
 			end
 		end)
 	end
 	local list = {}
-	for _result in _next(3).next do
+	local _next_1 = _next(3).next
+	while true do
+		local _result = _next_1()
 		if _result.done then
 			break
 		end

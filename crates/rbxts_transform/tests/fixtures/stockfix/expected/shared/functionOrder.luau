@@ -227,11 +227,11 @@ local function inConstructor()
 	return log
 end
 local function generated()
-	return TS.generator(function()
+	return TS.makeGenerator(function(_yield)
 		local function one()
 			return 1
 		end
-		coroutine.yield(one())
+		_yield(one())
 	end)
 end
 -- nothing calls `below` before its declaration, so it stays there

@@ -43,6 +43,17 @@ same, letter for letter.
 | `{ ...position }` of a Vector3, an Instance or another Roblox value | an error at run time | an error, as in `const { ...rest } = position` |
 | `const { Body, ...rest } = response` of a table from `@rbxts/types` | an error | compiles |
 | Variables, functions, classes and imports named `end`, `$value`, `größe`, `type` or `table`, which Luau reserves, can't have or needs for the output | an error; in `catch (error)` and some loops the wrong code or a crash | they have another name in the Luau (`_end`); exports, properties and class names keep it |
+| Parameters of a generator with a default, a pattern or `...rest` | are read at the first `next()` instead of the call, and `...rest` makes the file fail to load | read at the call |
+| `yield*` over a list, set, map, string or iterable function | calls a `next` that they don't have | yields each value; over a union of such types, an error |
+| A generator that waits (`task.wait`, `InvokeServer`, a promise's `expect`) | each wait counts as a `yield` of `undefined`, and the real value is lost | `next()` waits too. Generators use `TS.makeGenerator`, and loops over them call `next` themselves, because Luau doesn't let the iterator of `for … in` wait |
+| `import("./b")` in a function of `a`, where `b` imports `a` | "circular dependency", and later imports of `a` fail too | works, because `a` has loaded |
+| `Promise`: an error in a `finally` handler | goes to whoever settled the promise, and other handlers and `await`s don't run | rejects the promise that `finally` returned |
+| `Promise`: cancelling it from its own code, or with an `onCancel` hook that throws | an error, and `finally` handlers and other promises don't hear of it | cancelled as from anywhere else |
+| `Promise.all`, `some`, `any` or `race` over cancelled promises | never settles | rejects with the kind `AlreadyCancelled`, `race` only when all are cancelled |
+| `Promise.defer`, cancelled; `Promise.retry` with a callback that throws | runs anyway; doesn't retry | doesn't run, or stops; retries |
+| `throw 5`, `throw e` in a `catch`, and errors that pass through `await`, `finally` or a generator | each time a script position is written before the text (`a:3: a:9: boom`), and a number becomes a text, so `e === 5` is false | the value arrives as it was. `throw "text"` still puts the position of the `throw` before the text |
+| `break` or `return` in a loop over a generator | the generator stays where it is, and its `finally` never runs | the generator is closed, as in JavaScript: its `finally` runs, and it has no more values. An error that leaves the loop doesn't close it, and neither does `const [first] = generator()` |
+| `finally` in an async function that is cancelled | never runs | runs, in a thread of its own |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
 | JSX entity that is no character (`&#x110000;`) | the compiler crashes | an error at its place |
 | A Rojo project in a folder of the sources | the first build writes other import paths than the second, and a deleted one still counts | the same paths in every build |
@@ -52,6 +63,9 @@ same, letter for letter.
 | `rbxtsc -p` with a path that doesn't exist | builds the project in a folder above it | an error |
 | `with { type: "json" }` after the import of a JSON file | an error | ignored, because it changes nothing |
 | Error for a `@ts-ignore` comment | underlines everything after it too | underlines the comment |
+
+A package that has generators and is built with rbxts-rs needs the runtime library of rbxts-rs, so it doesn't work in a
+project that is built with roblox-ts. Packages built with roblox-ts work here.
 
 ## More of TypeScript
 
@@ -122,6 +136,14 @@ Errors about unsupported syntax, such as `#name`, getters or regular expressions
 - `{ name, ids: list.map(…) }` stays one table: the loop goes before it. Only where that could change the fields before
   it, the table is filled field by field, with `_object.ids = …` instead of `_object[_left] = …`.
 
+An unhandled error in an `async` function comes with the stack trace of the place that threw it and of each `await` that
+it went through, and a table shows its fields. roblox-ts prints the text, or the address of the table, and where the
+promise was made.
+
+The runtime library says which module failed to load and which script imported it, which promise was cancelled while
+something awaited it, and that a package was built by another version of the compiler, if it asks for something that isn't
+there.
+
 ## Less work at runtime
 
 - `(...args) => f(...args)` is `f(...)`. A rest parameter that is only passed on needs no table, and `undefined` at the
@@ -172,6 +194,42 @@ Errors about unsupported syntax, such as `#name`, getters or regular expressions
   when a later argument could have a side effect, although nothing replaces them.
 - Roblox's constructors and constants (`UDim2.fromScale`, `Vector2.zero`, `Enum` items) don't put JSX attributes in
   temporary variables, because they have no side effects.
+- `try` with only a `catch` is a `pcall` and an `if`, and a returned value is no longer packed into a table. Without an
+  error it takes a third to 60 % of the time (measured with Luau alone, not in Roblox).
+
+  ```ts
+  try {
+  	return load(key);
+  } catch (e) {
+  	warn(e);
+  }
+  ```
+
+  ```lua
+  -- roblox-ts
+  local _exitType, _returns = TS.try(function()
+  	return TS.TRY_RETURN, table.pack(load(key))
+  end, function(e)
+  	warn(e)
+  end)
+  if _exitType then
+  	return unpack(_returns, 1, _returns.n)
+  end
+
+  -- rbxts-rs
+  local _success, _result = pcall(function()
+  	return load(key)
+  end)
+  if not _success then
+  	local e = _result
+  	warn(e)
+  else
+  	return _result
+  end
+  ```
+- A call of an `async` function takes half the time, an `await` that waits a fifth, and `Promise.delay` no longer gets
+  slower with the number of delays (measured with Luau alone, not in Roblox). A settled promise of an `async` function
+  holds 0.6 KB instead of 2.5 KB.
 - `new` gives an instance room for the fields that its constructors set, from three on. Otherwise its table grows with
   each of them. In the Luau program itself, not in a live game, making an instance takes about 40 % less time.
 

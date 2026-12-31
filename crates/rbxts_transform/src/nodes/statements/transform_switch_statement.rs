@@ -14,6 +14,7 @@ use crate::nodes::statements::transform_continue_statement::create_continue;
 use crate::nodes::transform_statement_list::{transform_body, transform_ordered_statements, transform_statement_list};
 use crate::plugins::live::{Extra, LiveFrame};
 use crate::util::create_hoist_declaration::create_hoist_declaration;
+use crate::util::early_exits::always_exits;
 use crate::util::expression_might_mutate::expression_might_mutate;
 use crate::util::function_order::order_case_functions;
 use crate::util::symbols::get_statements;
@@ -82,19 +83,6 @@ fn is_unlabeled_break(node: P<Node>) -> bool {
     node.kind() == Kind::BreakStatement && node.as_break_statement().label().is_none()
 }
 
-/// Control doesn't get past the statement, as far as that is easy to see. In a switch, `break` counts too.
-fn never_completes(statement: P<Node>) -> bool {
-    match statement.kind() {
-        Kind::ReturnStatement | Kind::ThrowStatement | Kind::ContinueStatement | Kind::BreakStatement => true,
-        Kind::Block => statement.statements().iter().copied().any(never_completes),
-        Kind::IfStatement => {
-            let statement = statement.as_if_statement();
-            never_completes(statement.then_statement) && statement.else_statement().is_some_and(never_completes)
-        }
-        _ => false,
-    }
-}
-
 /// A `break` in `node` leaves the switch around it.
 fn breaks_switch_around(node: P<Node>) -> bool {
     match node.kind() {
@@ -156,7 +144,7 @@ fn plan_if_chain(switch: P<Node>) -> Option<(Vec<ClauseGroup>, Vec<P<Node>>)> {
             continue;
         }
         let statements = only_block(clause).unwrap_or(clause).statements();
-        if !(is_last || statements.iter().copied().any(never_completes))
+        if !(is_last || statements.iter().copied().any(always_exits))
             || !collect_last_breaks(statements, &mut breaks)
             || (is_default && !labels.is_empty() && !(is_last && labels.iter().copied().all(is_simple_label)))
         {

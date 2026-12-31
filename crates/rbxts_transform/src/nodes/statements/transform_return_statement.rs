@@ -11,7 +11,8 @@ use crate::classes::transform_state::{TransformState, TryUse};
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::shared::diagnostics::errors;
 use crate::util::ensure_transform_order::ensure_transform_order;
-use crate::util::is_blocked_by_try_statement::is_return_blocked_by_try_statement;
+use crate::util::generator_loops::close_loops_around;
+use crate::util::is_blocked_by_try_statement::{is_return_blocked_by_try_statement, try_around_return};
 use crate::util::traversal::{has_syntactic_modifier, skip_downwards};
 use crate::util::types::{get_first_defined_symbol, is_lua_tuple_type, is_possibly_undefined, may_return_nothing};
 use crate::util::validate_lua_tuple::{
@@ -25,17 +26,33 @@ pub fn is_tuple_macro(state: &mut TransformState<'_>, expression: P<Node>) -> bo
     symbol.is_some() && symbol == Some(state.macro_manager.get_symbol_or_throw(symbol_names::TUPLE))
 }
 
-/// `createReturn`: `return expressions`, or the payload that `TS.try` unpacks.
+/// Whether the function around `node` can return a `LuaTuple`, which is any number of values.
+pub fn returns_lua_tuple(state: &mut TransformState<'_>, node: P<Node>) -> bool {
+    let function = tsrs_ast::get_containing_function(node).expect("a return is in a function");
+    let signature = get_declaration_signature(state, function);
+    let return_type = state.checker.get_return_type_of_signature_exported(signature);
+    is_lua_tuple_type(state, return_type) || is_mixed_tuple_union(state, return_type)
+}
+
+/// `createReturn`: `return expressions`, or what a block of a try statement gives to have them returned: the kind of
+/// exit, and the value.
 fn create_return(state: &mut TransformState<'_>, node: P<Node>, expressions: Vec<Expr>) -> Stmt {
     // rbxts-rs: roblox-ts starts at `node`, which can be a function that is returned
     let parent = node.parent().expect("a returned value has a parent");
-    if !is_return_blocked_by_try_statement(parent) {
-        return Stmt::Return(ReturnStatement { expressions });
-    }
-    // preserve the exact count through the private try payload, including trailing nils
+    let expressions = close_loops_around(state, parent, expressions);
+    let Some(around) = try_around_return(parent) else { return Stmt::Return(ReturnStatement { expressions }) };
     state.mark_try_uses(TryUse::Return);
-    let try_return = state.ts(node, "TRY_RETURN");
-    Stmt::Return(ReturnStatement { expressions: vec![try_return, create::call(globals::table::pack(), expressions)] })
+    // rbxts-rs: roblox-ts packs a single value too
+    let value = if returns_lua_tuple(state, node) {
+        // preserve the exact count through the private try payload, including trailing nils
+        create::call(globals::table::pack(), expressions)
+    } else {
+        let [value] = <[Expr; 1]>::try_from(expressions).expect("only a LuaTuple is more than one value");
+        value
+    };
+    let expressions =
+        if state.untagged_tries.contains(&around) { vec![value] } else { vec![state.ts(node, "TRY_RETURN"), value] };
+    Stmt::Return(ReturnStatement { expressions })
 }
 
 /// rbxts-rs: what a value returned as a `LuaTuple` can be when the code runs, as far as its types tell.
@@ -176,7 +193,8 @@ pub fn transform_return_statement(state: &mut TransformState<'_>, node: P<Node>)
     match node.expression() {
         // rbxts-rs: `return`, as at the end of the function, which gives no value either
         None if is_in_void_function(state, node) => {
-            vec![Stmt::Return(ReturnStatement { expressions: Vec::new() })]
+            let expressions = close_loops_around(state, node, Vec::new());
+            vec![Stmt::Return(ReturnStatement { expressions })]
         }
         None => vec![create_return(state, node, vec![Expr::Nil])],
         Some(expression) => transform_return_statement_inner(state, expression),
