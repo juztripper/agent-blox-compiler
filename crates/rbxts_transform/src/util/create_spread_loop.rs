@@ -1,5 +1,5 @@
 //! `util/createSpreadLoop.ts`: the statements that append every value of an iterable to an array being built (array
-//! spread and call-argument spread).
+//! spread and call-argument spread), or do something else with each (`yield*`).
 
 use rbxts_luau::{AnyIdentifier, AssignmentOperator, BinaryOperator, Expr, Stmt, UnaryOperator, create, globals};
 use tsrs_ast::Node;
@@ -79,10 +79,21 @@ pub fn create_spread_loop(
     array_id: &Expr,
     length_id: &Expr,
 ) -> Vec<Stmt> {
+    create_value_loop(state, prereqs, node, expression, |value| append(array_id, length_id, value))
+}
+
+/// The loop that runs what `body` makes for each value of `expression` (compiled from `node`, not an array).
+pub fn create_value_loop(
+    state: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    node: P<Node>,
+    expression: Expr,
+    body: impl Fn(Expr) -> Vec<Stmt>,
+) -> Vec<Stmt> {
     let t = state.get_type(node);
     let single_value = |name: &str, expression: Expr| {
         let value = temp_id(name);
-        let statements = append(array_id, length_id, value.clone().into());
+        let statements = body(value.clone().into());
         vec![create::for_in(vec![AnyIdentifier::Temporary(value)], expression, statements)]
     };
 
@@ -96,24 +107,24 @@ pub fn create_spread_loop(
         let value = temp_id("v");
         let pair = create::array(vec![key.clone().into(), value.clone().into()]);
         let ids = vec![AnyIdentifier::Temporary(key), AnyIdentifier::Temporary(value)];
-        vec![create::for_in(ids, expression, append(array_id, length_id, pair))]
+        vec![create::for_in(ids, expression, body(pair))]
     } else if is_definitely_type(state, t, &[&is_iterable_function_lua_tuple_type]) {
         let iterator = prereqs.push_to_var(expression, "iterFunc");
-        let mut body = Prereqs::new();
-        let results = body.push_to_var(create::array(vec![create::call(iterator, Vec::new())]), "results");
+        let mut statements = Prereqs::new();
+        let results = statements.push_to_var(create::array(vec![create::call(iterator, Vec::new())]), "results");
         // only the first return determines whether the iterator is done
         let first = create::computed_index(results.clone(), create::number(1.0));
-        body.push(break_if(create::binary(first, BinaryOperator::Eq, Expr::Nil)));
-        body.push_list(append(array_id, length_id, results));
-        vec![create::while_stmt(create::bool(true), body.statements)]
+        statements.push(break_if(create::binary(first, BinaryOperator::Eq, Expr::Nil)));
+        statements.push_list(body(results));
+        vec![create::while_stmt(create::bool(true), statements.statements)]
     } else if is_definitely_type(state, t, &[&is_iterable_function_type]) {
         single_value("result", expression)
     } else if is_definitely_type(state, t, &[&is_generator_type]) {
         let result = temp_id("result");
-        let mut body = vec![break_if(create::property(result.clone().into(), "done"))];
-        body.extend(append(array_id, length_id, create::property(result.clone().into(), "value")));
+        let mut statements = vec![break_if(create::property(result.clone().into(), "done"))];
+        statements.extend(body(create::property(result.clone().into(), "value")));
         let next = create::property(convert_to_indexable_expression(expression), "next");
-        vec![create::for_in(vec![AnyIdentifier::Temporary(result)], next, body)]
+        vec![create::for_in(vec![AnyIdentifier::Temporary(result)], next, statements)]
     } else {
         add_unsupported_iteration_diagnostic(state, node, t);
         Vec::new()
