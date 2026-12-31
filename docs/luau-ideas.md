@@ -1,9 +1,8 @@
 # Where hand-written Luau is still better
 
 What could make the output faster or plainer, most worth first. The times are from 25 small game modules, written once in
-TypeScript and once in Luau by hand, and run with Luau's own command line program. Over all of them our output takes 7 %
-longer than the Luau written by hand, and 9 % in native code; that of roblox-ts 14 and 13 %. Measure in Roblox before you
-take one of these.
+TypeScript and once in Luau by hand, and run with Luau's own command line program. [`bench`](../bench/README.md) has them
+and measures how much longer our output takes. Measure in Roblox before you take one of these: it has a place for that.
 
 | | worth | what to mind |
 | --- | --- | --- |
