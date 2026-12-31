@@ -123,7 +123,7 @@ end
 local function closure()
 	local function numbers(a, read)
 		if read == nil then
-			read = function()
+			function read()
 				return a
 			end
 		end

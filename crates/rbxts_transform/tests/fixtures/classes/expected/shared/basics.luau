@@ -130,12 +130,12 @@ do
 		return self
 	end
 	function WithCallbacks:constructor()
-		self.callback = function()
+		function self.callback()
 			return self.value
 		end
 		self.value = 1
 	end
-	WithCallbacks.staticCallback = function()
+	function WithCallbacks.staticCallback()
 		return WithCallbacks.counter
 	end
 	WithCallbacks.counter = 0

@@ -457,6 +457,23 @@ fn compound_assignments() {
 }
 
 #[test]
+fn an_assigned_function_has_a_name() {
+    let set = |target: Expr| assignment(target, AssignmentOperator::Assign, function(vec![any_id("x")], false, vec![]));
+    let statements = vec![
+        set(property(property(id("a"), "b"), "c")),
+        set(id("later")),
+        set(property(id("a"), "b c")),
+        set(computed_index(id("a"), id("key"))),
+        set(property(call(id("f"), vec![]), "b")),
+    ];
+    assert_eq!(
+        render_lines(statements),
+        "function a.b.c(x)\nend\nfunction later(x)\nend\na[\"b c\"] = function(x) end\na[key] = function(x) end\n\
+         f().b = function(x) end\n"
+    );
+}
+
+#[test]
 fn method_calls_on_literals() {
     // parentheses around a simple expression are dropped (as in TypeScript), but not around a literal that is
     // indexed or called (rbxts-rs: roblox-ts renders `"abc":upper()`, which does not parse)

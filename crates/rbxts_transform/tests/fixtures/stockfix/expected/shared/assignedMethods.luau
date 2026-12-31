@@ -16,15 +16,15 @@ function Carpenter:constructor()
 	self.width = 100
 end
 function Carpenter:furnish(door)
-	door.open = function(self)
+	function door.open(self)
 		return `open {self.width}`
 	end
-	door.resize = function(self, by)
+	function door.resize(self, by)
 		self.width += by
 		return self.width
 	end
 	-- a callback stays one
-	door.touched = function(by)
+	function door.touched(by)
 		return by * 2
 	end
 	return self.width

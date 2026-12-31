@@ -110,7 +110,7 @@ local function recursiveInitializer()
 	do
 		local depth
 		local i = 0
-		depth = function(n)
+		function depth(n)
 			return if n <= 0 then 0 else depth(n - 1) + 1
 		end
 		while i < limit(1) do
@@ -124,7 +124,7 @@ local function recursiveInitializer()
 		local _aCopy = function(n)
 			return if n <= 0 then 0 else b(n - 1) + 1
 		end
-		b = function(n)
+		function b(n)
 			return _aCopy(n)
 		end
 		local _a = _aCopy
@@ -137,7 +137,7 @@ local function recursiveInitializer()
 			table.insert(log, _arg1)
 			-- ▲ Array.push ▲
 			i += 1
-			_a = function(n)
+			function _a(n)
 				return n * 10
 			end
 		end

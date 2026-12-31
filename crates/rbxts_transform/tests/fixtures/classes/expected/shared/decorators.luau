@@ -28,7 +28,7 @@ end
 local function parameterDecorator(target, key, index)
 	print("parameter", target, key, index)
 end
-mutableDecorator = function(target)
+function mutableDecorator(target)
 	print("mutable", target)
 end
 local Simple = setmetatable({}, {

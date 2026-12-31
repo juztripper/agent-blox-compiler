@@ -49,7 +49,7 @@ function Holder:constructor()
 			return self.base + n
 		end,
 	}
-	self.plain = function(n)
+	function self.plain(n)
 		return n
 	end
 end

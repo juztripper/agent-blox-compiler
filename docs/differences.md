@@ -160,7 +160,8 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   unless something in between has that name. `{ name, ids: list.map(…) }` stays one table: the loop goes before it. Only
   where that could change the fields before it, the table is filled field by field.
 - **Functions.** `const f = () => …` is `local function f() … end`. The function has its name in stack traces and in the
-  profiler, and one that calls itself needs no declaration before it. `return;` in a function that returns nothing is
+  profiler, and one that calls itself needs no declaration before it. One that is assigned has a name too:
+  `function self.onHit(part)` is `self.onHit = function(part)` in Luau. `return;` in a function that returns nothing is
   `return`.
 - **Classes.** `new` has the parameters of the constructor instead of `...`, and `or self` only if the constructor
   returns a value. A class is one `local Class = setmetatable(…)`, without a block around it, unless something in it

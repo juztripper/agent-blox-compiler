@@ -4,7 +4,7 @@ local exports = {}
 exports.count = 0
 exports.step = 1
 exports.step = 2
-exports.read = function()
+function exports.read()
 	return "first"
 end
 exports.default = "a"
@@ -12,7 +12,7 @@ local function change()
 	local _exp = exports
 	_exp.count += exports.step
 	exports.default = "b"
-	exports.read = function()
+	function exports.read()
 		return "second"
 	end
 end

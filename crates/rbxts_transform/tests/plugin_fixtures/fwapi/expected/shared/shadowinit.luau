@@ -48,7 +48,7 @@ function R.new(_param)
 end
 function R:constructor(_param)
 	local u = _param.u
-	self.x = function()
+	function self.x()
 		return u_1
 	end
 	print(u)

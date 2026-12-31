@@ -49,10 +49,10 @@ Members["async computed"] = TS.async(function(self)
 	return 1
 end)
 Members[dynamicKey] = 4
-Members.staticArrow = function()
+function Members.staticArrow()
 	return Members
 end
-Members.staticFunction = function()
+function Members.staticFunction()
 	return 1
 end
 local OverloadedConstructor = setmetatable({}, {

@@ -51,11 +51,11 @@ local function forms()
 	end
 	-- a variable that changes keeps its form
 	local changing
-	changing = function(n)
+	function changing(n)
 		return if n == 0 then 0 else changing(n - 1)
 	end
 	local before = changing
-	changing = function()
+	function changing()
 		return 9
 	end
 	local _array = { isEven(4), isOdd(4), cast(1) }

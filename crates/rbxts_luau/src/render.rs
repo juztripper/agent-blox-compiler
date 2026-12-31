@@ -201,6 +201,29 @@ impl Renderer<'_> {
         self.out.push('\n');
     }
 
+    /// rbxts-rs: `function self.onHit(part)` for `self.onHit = function(part)`. Luau takes it for the same assignment, and the
+    /// function has its name in stack traces and in the profiler.
+    fn function_assignment(&mut self, node: &Assignment) -> bool {
+        let ([target], [Expr::Function(function)], AssignmentOperator::Assign) =
+            (&node.left[..], &node.right[..], node.operator)
+        else {
+            return false;
+        };
+        let start = self.out.len();
+        self.expr(target, Ctx::None);
+        // `a.b.c`, but not `a[1]` or `f().b`
+        if !self.out[start..].bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.')) {
+            self.out.truncate(start);
+            return false;
+        }
+        self.out.insert_str(start, "function ");
+        self.parameters(&function.parameters, function.has_dot_dot_dot);
+        self.out.push('\n');
+        self.block(&function.statements);
+        self.line("end");
+        true
+    }
+
     /// Ends a line that may need a `;` (`state.line(text, endNode)`).
     fn end_line(&mut self, statement: &Stmt, rest: &[Stmt]) {
         if needs_semicolon(statement, rest) {
@@ -215,6 +238,9 @@ impl Renderer<'_> {
             Stmt::Assignment(node) => {
                 assert!(!node.left.is_empty() && !node.right.is_empty(), "assignment with an empty side");
                 self.write_indent();
+                if self.function_assignment(node) {
+                    return;
+                }
                 self.list(&node.left);
                 self.out.push(' ');
                 self.out.push_str(node.operator.as_str());

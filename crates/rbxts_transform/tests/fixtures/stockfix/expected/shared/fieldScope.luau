@@ -23,13 +23,13 @@ local function parameter()
 	end
 	function Item:constructor(_name)
 		self.tag = name
-		self.read = function()
+		function self.read()
 			return name
 		end
 		self.short = {
 			name = name,
 		}
-		self.inner = function(name)
+		function self.inner(name)
 			return name
 		end
 		_name ..= "!"
