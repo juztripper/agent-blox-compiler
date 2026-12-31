@@ -318,7 +318,9 @@ Times are from a live game, or from Luau's own command line program where it say
   time, and `[...list]` about as long. (`table.clone` would be faster, but it copies the list's metatable, its other
   fields and the space of a list that was cleared.)
 - `(...args) => f(...args)` is `f(...)`. A rest parameter that is only passed on needs no table, which takes a fifth of
-  the time (Luau alone), and `undefined` at the end arrives, as in JavaScript. With roblox-ts it is lost.
+  the time (Luau alone), and `undefined` at the end arrives, as in JavaScript. With roblox-ts it is lost. That goes for
+  a callback in its loop too: `listeners.forEach((listener) => listener(...args))` calls `listener(...)`,
+  which takes half to 90 % of the time.
 - `new` gives an instance room for the fields that its constructors set, from three on. Otherwise its table grows with
   each of them. Luau alone: making an instance takes about 40 % less time.
 

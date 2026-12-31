@@ -1570,3 +1570,9 @@ print(new Map(xs.map((x) => { if (x > 2) return ["big", x] as const; return ["sm
 const xs = [1, 2, 3]; let n = 0; const f = (x: number) => { n++; return x > 1; }; const m = new Map([[1, xs]]);
 print(xs.filter(f).size(), xs.filter(f).isEmpty(), n, m.get(1)?.filter(f).size(), m.get(2)?.filter(f).size(), !xs.filter((x) => x > 5).isEmpty());
 print(xs.map((x) => xs.filter((y) => { if (y > x) return true; n++; return false; }).size()).join(), n); while (xs.filter((x) => x > 0).size() > 1) xs.pop(); print(xs.size());
+
+//@ rest arguments in callbacks
+const on: Array<(...a: number[]) => void> = [(...a) => print(a.size(), a[0], a[1]), (x, y) => print(x, y)];
+const emit = (...args: number[]) => on.forEach((f) => f(...args)); emit(1, 2); emit(3); const later = (...args: number[]) => on.map((f) => () => f(...args)); later(4, 5).forEach((f) => f());
+const max = (first: number, ...args: number[]) => [1, 9].map((x) => { if (x > first) return x; return math.max(first, x, ...args); }).join(); print(max(2, 5, 6));
+const hidden = (...args: number[]) => { [7].forEach((x) => { const args = [x]; on.forEach((f) => f(...args)); }); [1].forEach(() => print(...args)); }; hidden(1, 2); const safe = (...args: number[]) => on.forEach((f) => { try { f(...args); } catch { print("no"); } }); safe(6, 7);

@@ -5,8 +5,8 @@
 
 use rbxts_luau::evaluation::node::{LuauNode, for_each_child};
 use rbxts_luau::{
-    AnyIdentifier, AssignmentOperator, BinaryOperator, CallExpression, ElseBody, Expr, ForStatement, FunctionExpression,
-    IfStatement, Stmt, TemporaryIdentifier, UnaryOperator, create,
+    AnyIdentifier, AssignmentOperator, BinaryOperator, CallExpression, ElseBody, Expr, ForStatement,
+    FunctionExpression, IfStatement, Stmt, TemporaryIdentifier, UnaryOperator, create,
 };
 use rustc_hash::FxHashMap;
 use tsrs_ast::{Kind, ModifierFlags, Node};
@@ -110,8 +110,7 @@ pub fn is_one_value(callback: P<Node>) -> bool {
     let callback = skip_downwards(callback);
     callback.kind() == Kind::ArrowFunction
         && callback.body().is_some_and(|body| {
-            body.kind() != Kind::Block
-                || matches!(body.statements(), [only] if only.kind() == Kind::ReturnStatement)
+            body.kind() != Kind::Block || matches!(body.statements(), [only] if only.kind() == Kind::ReturnStatement)
         })
 }
 
@@ -164,7 +163,9 @@ pub fn take_small(method: &str, callback: &mut Expr, is_one_value: bool) -> Opti
     };
     // `(sum, item) => (sum += item.price)` may write to its result
     let written = usize::from(method == REDUCE);
-    if function.parameters.len() > most || !fits_in_loop(function, written, if is_one_value { usize::MAX } else { SMALL }) {
+    if function.parameters.len() > most
+        || !fits_in_loop(function, written, if is_one_value { usize::MAX } else { SMALL })
+    {
         return None;
     }
     let id = temp_id("callback");
@@ -489,11 +490,10 @@ fn drop_last_continue(statements: &mut Vec<Stmt>) {
         }
         Stmt::Do(block) => drop_last_continue(&mut block.statements),
         Stmt::If(branch) => {
-            let branch = std::mem::replace(&mut **branch, IfStatement {
-                condition: Expr::Nil,
-                statements: Vec::new(),
-                else_body: ElseBody::default(),
-            });
+            let branch = std::mem::replace(
+                &mut **branch,
+                IfStatement { condition: Expr::Nil, statements: Vec::new(), else_body: ElseBody::default() },
+            );
             statements.splice(last..=last, in_if(branch));
         }
         _ => {}

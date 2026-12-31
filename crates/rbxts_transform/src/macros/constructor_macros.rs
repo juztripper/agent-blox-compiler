@@ -80,7 +80,8 @@ fn fill_from_map(statements: &mut Vec<Stmt>, result: &Expr, fill: impl FnOnce(Ex
         return false;
     }
     // (a callback with several `return`s sets it in several places)
-    if the_loop.statements.iter().map(|statement| count_uses(LuauNode::Stmt(statement), result.id)).sum::<usize>() != 1 {
+    if the_loop.statements.iter().map(|statement| count_uses(LuauNode::Stmt(statement), result.id)).sum::<usize>() != 1
+    {
         return false;
     }
     let Some(Stmt::Assignment(last)) = the_loop.statements.last_mut() else { return false };

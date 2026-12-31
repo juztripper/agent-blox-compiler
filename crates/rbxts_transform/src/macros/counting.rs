@@ -1,8 +1,8 @@
 //! rbxts-rs: `list.filter(f).size()` and `isEmpty()`: nothing else sees the list that `filter` makes, so its loop only
 //! counts. It still goes to the end, because the callback can have effects.
 
-use rbxts_luau::{AnyIdentifier, BinaryOperator, ElseBody, Expr, Stmt, create};
 use rbxts_luau::evaluation::node::LuauNode;
+use rbxts_luau::{AnyIdentifier, BinaryOperator, ElseBody, Expr, Stmt, create};
 use rustc_hash::FxHashMap;
 
 use super::callbacks::count_uses;
@@ -53,7 +53,11 @@ pub fn count_filtered(method: &str, statements: &mut Vec<Stmt>, list: &Expr) -> 
     statements.pop();
     statements.append(&mut counting);
     let count = Expr::from(count);
-    Some(if method == "ArrayLike.size" { count } else { create::binary(count, BinaryOperator::Eq, create::number(0.0)) })
+    Some(if method == "ArrayLike.size" {
+        count
+    } else {
+        create::binary(count, BinaryOperator::Eq, create::number(0.0))
+    })
 }
 
 /// Leaves out each `list[length] = value`.
