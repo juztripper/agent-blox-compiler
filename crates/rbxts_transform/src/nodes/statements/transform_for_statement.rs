@@ -13,9 +13,9 @@ use crate::nodes::statements::transform_expression_statement::transform_expressi
 use crate::nodes::statements::transform_variable_statement::{
     check_declaration_keyword, transform_variable_declaration,
 };
+use crate::nodes::transform_condition::{negate, transform_condition};
 use crate::nodes::transform_statement_list::transform_body;
 use crate::plugins::live::LiveFrame;
-use crate::util::create_truthiness_checks::create_truthiness_checks;
 use crate::util::get_constant_integer::get_constant_integer;
 use crate::util::get_declared_variables::get_declared_variables;
 use crate::util::get_literal_number_value::get_literal_number_value;
@@ -162,10 +162,7 @@ fn transform_for_statement_fallback(state: &mut TransformState<'_>, node: P<Node
 
     let mut condition_prereqs = Prereqs::new();
     let mut condition_exp = match condition {
-        Some(condition) => {
-            let expression = transform_expression(state, &mut condition_prereqs, condition);
-            create_truthiness_checks(state, &mut condition_prereqs, expression, condition)
-        }
+        Some(condition) => transform_condition(state, &mut condition_prereqs, condition),
         None => create::bool(true),
     };
 
@@ -177,7 +174,7 @@ fn transform_for_statement_fallback(state: &mut TransformState<'_>, node: P<Node
             //	break
             // end
             while_statements.push(create::if_stmt(
-                create::unary(UnaryOperator::Not, condition_exp),
+                negate(condition_exp),
                 vec![create::break_stmt()],
                 ElseBody::default(),
             ));

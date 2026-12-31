@@ -32,7 +32,7 @@ end
 -- declined: lowered as usual
 local d1 = maybe and maybe:other(1)
 local _inner = maybe and maybe.inner
-local _other = _inner.other
+local _other = _inner and _inner.other
 local d2 = _other and _other(_inner, 2)
 return {
 	statements = statements,

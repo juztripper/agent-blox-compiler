@@ -1281,6 +1281,9 @@ fn declining_or_lowering_as_roblox_ts_changes_no_output() {
         ["binding", "classes", "contextual_this", "exprs", "jsx", "literals", "loops", "macros", "stmts", "stockfix"];
     let modes =
         ["decline-all", "identity-expr", "identity-call", "identity-key", "identity-assign", "identity-fallback"];
+    // a plugin that lowers the `a && b` of a condition itself gets the value of it, and the compiler checks that; without
+    // one, `a` and `b` are checked by themselves
+    let has_logical_conditions = ["loops/forStatements", "stockfix/conditions", "stockfix/logical"];
     for area in areas {
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(area);
         let names: Vec<String> = std::fs::read_dir(&fixture)
@@ -1304,6 +1307,11 @@ fn declining_or_lowering_as_roblox_ts_changes_no_output() {
             let (files, diagnostics) = outputs(mode);
             assert_eq!(diagnostics, baseline.1, "{area}, {mode}: diagnostics");
             for ((path, luau), (_, expected)) in files.iter().zip(&baseline.0) {
+                let file = format!("{area}/{}", Path::new(path).file_stem().unwrap().to_string_lossy());
+                if mode == "identity-fallback" && has_logical_conditions.contains(&file.as_str()) {
+                    assert_ne!(luau, expected, "{file} can leave the list");
+                    continue;
+                }
                 assert_eq!(luau, expected, "{area}, {mode}: {path}");
             }
             assert_eq!(files.len(), baseline.0.len(), "{area}, {mode}: files");

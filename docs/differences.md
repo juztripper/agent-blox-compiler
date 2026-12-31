@@ -57,6 +57,9 @@ Errors about unsupported syntax, such as `#name`, getters or regular expressions
   type parameter), it is `if flag == nil then true else flag`. roblox-ts uses a variable and an `if` statement for
   numbers, strings and booleans.
 - `name || "none"`, with its check for `""`, is one `if` expression too.
+- `if (count && name)` checks each operand: `if count ~= 0 and count == count and count and name ~= "" and name then`.
+  roblox-ts makes a value of the whole expression first. `if (list.size())` is `if #list ~= 0 then`, and `!(a === b)` is
+  `a ~= b`.
 - `part?.Name` is `part and part.Name`, and `part?.Destroy()` is `if part then part:Destroy() end`. A receiver that is no
   variable gets one, named after what it holds: `local _humanoid = character and character.humanoid`. Where it can be
   `false`, it is compared with `nil`. roblox-ts nests `if` statements around one variable that holds each value in turn.

@@ -15,19 +15,16 @@ local f1 = _fn and useRecv(_self, 1)
 local _self_1 = getHolder().inner
 local _fn_1 = _self_1.fn
 local f2 = _fn_1 and useRecv(_self_1, sideEffect())
-local _fn_2
-if maybeHolder then
-	local _self_2 = maybeHolder
-	_fn_2 = _self_2.fn
-end
+local _self_2 = maybeHolder
+local _fn_2 = maybeHolder and _self_2.fn
 local f3 = _fn_2 and useRecv(_self_2, 3)
 local _mm = holder.mm
 local f4 = _mm and useRecv(holder, 4)
 local _sf = holder.sf
 local f5 = _sf and wrap(_sf(5))
-local _self_2 = holder
-local _f6 = _self_2.fn
-local f6 = _f6 and useRecv(_self_2, 6)
+local _self_3 = holder
+local _f6 = _self_3.fn
+local f6 = _f6 and useRecv(_self_3, 6)
 -- super calls by symbol
 local Sub
 do

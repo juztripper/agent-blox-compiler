@@ -17,11 +17,8 @@ local function bothOptional()
 end
 local function fnOptional()
 	local _result = getHolder()
-	local _fn
-	if _result then
-		local _self = _result
-		_fn = _self.fn
-	end
+	local _self = _result
+	local _fn = _result and _self.fn
 	return _fn and useRecv(_self, next())
 end
 local function selfOptional()

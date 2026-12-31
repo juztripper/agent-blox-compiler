@@ -48,9 +48,8 @@ local function truthiness(name, count)
 	local missing = {}
 	local _condition = missing.a
 	local values = { if name ~= "" and name then name else "none", if count ~= 0 and count == count and count then count else 5, if nan ~= 0 and nan == nan and nan then nan else 6, if _condition ~= "" and _condition then _condition else "missing", if name ~= "" and name then 1 else name, if count ~= 0 and count == count and count then 2 else count }
-	local _value = (if name ~= "" and name then name else count)
 	local _condition_1 = (if name ~= "" and name then count else name)
-	local nested = { (if count ~= 0 and count == count and count then count else 1) + 1, `{if name ~= "" and name then name else "x"}`, not (_value ~= 0 and _value == _value and _value ~= "" and _value), if _condition_1 ~= 0 and _condition_1 == _condition_1 and _condition_1 ~= "" and _condition_1 then _condition_1 else "both" }
+	local nested = { (if count ~= 0 and count == count and count then count else 1) + 1, `{if name ~= "" and name then name else "x"}`, not (name ~= "" and name or count ~= 0 and count == count and count), if _condition_1 ~= 0 and _condition_1 == _condition_1 and _condition_1 ~= "" and _condition_1 then _condition_1 else "both" }
 	local _array = table.clone(values)
 	local _length = #_array
 	table.move(nested, 1, #nested, _length + 1, _array)

@@ -77,8 +77,11 @@ local _k_m_2 = _o5.k_m
 local o5 = _k_m_2 and _k_m_2(_o5, val())
 local _o6 = getMaybeKeyed()
 local _inner = _o6 and _o6.k_inner
-keyName()
-local _k_m_3 = _inner.k_m
+local _k_m_3
+if _inner then
+	keyName()
+	_k_m_3 = _inner.k_m
+end
 local o6 = _k_m_3 and _k_m_3(_inner, val())
 local _o7 = getMaybeKeyed()
 local _k_h

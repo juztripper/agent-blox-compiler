@@ -6,10 +6,9 @@ use tsrs_core::P;
 
 use crate::classes::prereqs::Prereqs;
 use crate::classes::transform_state::TransformState;
-use crate::nodes::expressions::transform_expression::transform_expression;
+use crate::nodes::transform_condition::transform_condition;
 use crate::nodes::transform_statement_list::transform_body;
 use crate::plugins::live::LiveFrame;
-use crate::util::create_truthiness_checks::create_truthiness_checks;
 
 /// `transformIfStatementInner`
 pub fn transform_if_statement_inner(
@@ -18,8 +17,7 @@ pub fn transform_if_statement_inner(
     node: P<Node>,
 ) -> IfStatement {
     let if_statement = node.as_if_statement();
-    let expression = transform_expression(state, prereqs, if_statement.expression);
-    let condition = create_truthiness_checks(state, prereqs, expression, if_statement.expression);
+    let condition = transform_condition(state, prereqs, if_statement.expression);
 
     let then_statement = if_statement.then_statement;
     // rbxts-rs: the branches see the condition's prerequisites, for plugins (`live_before_statement`)

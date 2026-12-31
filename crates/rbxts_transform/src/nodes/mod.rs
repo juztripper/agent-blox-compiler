@@ -5,6 +5,7 @@ pub mod class;
 pub mod expressions;
 pub mod jsx;
 pub mod statements;
+pub mod transform_condition;
 pub mod transform_entity_name;
 pub mod transform_initializer;
 pub mod transform_interpolated_string_part;

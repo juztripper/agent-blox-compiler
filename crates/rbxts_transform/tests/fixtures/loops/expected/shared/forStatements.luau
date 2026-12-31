@@ -141,7 +141,7 @@ local function fallbackLoops(n)
 			else
 				_shouldIncrement = true
 			end
-			if not (i ~= 10) then
+			if i == 10 then
 				break
 			end
 			print(i)
@@ -384,7 +384,7 @@ local function loopConditions(values, text, flag)
 			else
 				_shouldIncrement = true
 			end
-			if not (if flag == nil then i < 3 else flag) then
+			if not (flag or flag == nil and i < 3) then
 				break
 			end
 			print(i)

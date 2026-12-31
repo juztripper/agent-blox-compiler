@@ -7,7 +7,9 @@ use tsrs_core::P;
 use crate::classes::prereqs::{Prereqs, temp_id_expr};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
-use crate::util::create_truthiness_checks::{create_truthiness_checks, will_create_truthiness_checks};
+use crate::util::create_truthiness_checks::{
+    create_checks_and_value, create_truthiness_checks, will_create_truthiness_checks,
+};
 use crate::util::expression_chain::binary_expression_chain;
 use crate::util::symbols::is_used_as_statement;
 use crate::util::types::can_be_false;
@@ -158,18 +160,18 @@ fn build_if_expression(
         expressions.push(item.expression);
     }
     prereqs.push_list(item.statements);
-    let value = prereqs.push_to_var_if_complex(item.expression, "condition");
     let rest = binary_expression_chain(chain.map(|item| item.expression).collect(), luau_operator);
     expressions.push(match condition {
-        Condition::And => {
-            let is_truthy = create_truthiness_checks(state, prereqs, value.clone(), item.node);
-            create::if_expr(is_truthy, rest, value)
-        }
-        Condition::Or => {
-            let is_truthy = create_truthiness_checks(state, prereqs, value.clone(), item.node);
-            create::if_expr(is_truthy, value, rest)
+        Condition::And | Condition::Or => {
+            let (is_truthy, value) = create_checks_and_value(state, prereqs, item.expression, item.node, "condition");
+            if luau_operator == BinaryOperator::And {
+                create::if_expr(is_truthy, rest, value)
+            } else {
+                create::if_expr(is_truthy, value, rest)
+            }
         }
         Condition::Coalesce => {
+            let value = prereqs.push_to_var_if_complex(item.expression, "condition");
             create::if_expr(create::binary(value.clone(), BinaryOperator::Eq, Expr::Nil), rest, value)
         }
     });
