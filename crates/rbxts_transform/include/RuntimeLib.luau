@@ -241,6 +241,75 @@ function TS.try(try, catch, finally)
 	return exitType, returns
 end
 
+local GENERATOR_RUNNING = OUTPUT_PREFIX .. "This generator is already running: its last next() has not returned yet"
+
+-- `body` gets the function that yields a value. A body that waits for something else, as task.wait does, makes the
+-- caller of next() wait too, until the body yields, returns or throws.
+function TS.makeGenerator(body)
+	local result -- what the body gave for the current next()
+	local failed = false
+	local consumer -- the thread in next() while the body waits for something else
+
+	local function give(value, done)
+		result = { value = value, done = done }
+		if consumer then
+			if coroutine.status(consumer) == "suspended" then
+				task.defer(consumer)
+			else -- it was cancelled
+				consumer, result = nil, nil
+			end
+		end
+	end
+
+	local function yield(value)
+		give(value, false)
+		return coroutine.yield()
+	end
+
+	local thread = coroutine.create(function()
+		local success, value = pcall(body, yield)
+		failed = not success
+		give(value, true)
+	end)
+
+	return {
+		next = function(...)
+			if consumer then
+				if coroutine.status(consumer) ~= "dead" then
+					error(GENERATOR_RUNNING, 2)
+				end
+				-- it was cancelled, but the body is still at its value
+			else
+				local status = coroutine.status(thread)
+				if status == "dead" then
+					return { done = true }
+				elseif status ~= "suspended" then
+					error(GENERATOR_RUNNING, 2)
+				end
+				local success, message = coroutine.resume(thread, ...)
+				if not success then -- too many generators inside each other
+					error(message, 0)
+				end
+			end
+
+			if not result then
+				consumer = coroutine.running()
+				coroutine.yield()
+			end
+			consumer = nil
+
+			local current = result
+			result = nil
+			if failed then
+				failed = false
+				error(current.value, 0)
+			end
+			return current
+		end,
+	}
+end
+
+-- for packages compiled by roblox-ts, whose generators call coroutine.yield themselves
 function TS.generator(callback)
 	local co = coroutine.create(callback)
 	return {

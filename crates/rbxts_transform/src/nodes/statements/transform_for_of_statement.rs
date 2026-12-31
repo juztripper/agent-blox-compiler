@@ -204,6 +204,31 @@ fn transform_tuple_while_loop(
     prereqs.statements
 }
 
+/// Loops over a generator. rbxts-rs: roblox-ts writes `for _result in iterator.next do`, but Luau doesn't let the
+/// iterator of a `for … in` loop wait, and `next()` waits when the generator's body does.
+fn transform_generator_loop(
+    state: &mut TransformState<'_>,
+    mut prereqs: Prereqs,
+    initializer: P<Node>,
+    expression: Expr,
+    statements: Vec<Stmt>,
+) -> Vec<Stmt> {
+    let next = prereqs.push_to_var(create::property(convert_to_indexable_expression(expression), "next"), "next");
+    let result = temp_id("result");
+    let mut bindings = Vec::new();
+    bind_value(state, initializer, &mut bindings, create::property(result.clone().into(), "value"));
+    prepend_binding_hoists(state, initializer, &mut bindings);
+
+    let mut body = vec![
+        create::local(result.clone(), Some(create::call(next, Vec::new()))),
+        break_if(create::property(result.into(), "done")),
+    ];
+    body.extend(bindings);
+    body.extend(statements);
+    prereqs.push(create::while_stmt(create::bool(true), body));
+    prereqs.statements
+}
+
 /// How a value of the expression's type is iterated.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LoopKind {
@@ -383,14 +408,7 @@ pub fn transform_for_of_statement(state: &mut TransformState<'_>, node: P<Node>)
                 bind_tuple(state, initializer, &mut initializers, get_fixed_tuple_ids(tuple))
             }
         },
-        LoopKind::Generator => {
-            let result = temp_id("result");
-            expression = create::property(convert_to_indexable_expression(expression), "next");
-            initializers.push(break_if(create::property(result.clone().into(), "done")));
-            let value = create::property(result.clone().into(), "value");
-            bind_value(state, initializer, &mut initializers, value);
-            vec![AnyIdentifier::Temporary(result)]
-        }
+        LoopKind::Generator => return transform_generator_loop(state, prereqs, initializer, expression, statements),
         LoopKind::Unsupported => {
             add_unsupported_iteration_diagnostic(state, for_of.expression, t);
             return prereqs.statements;
@@ -437,8 +455,9 @@ pub(crate) fn live_head(state: &mut TransformState<'_>, node: P<Node>) -> (u32, 
                 None => return (2 + for_initializer_locals(state, initializer), 0),
             },
         },
-        // `local x = result.value`, or the pattern's temporary
-        LoopKind::Generator => (1, value_binding_locals(state, initializer)),
+        // `local _next = iterator.next` before a `while` loop, `local _result = _next()` in it, then `local x =
+        // _result.value` or the pattern's temporary
+        LoopKind::Generator => return (2 + value_binding_locals(state, initializer), 0),
         LoopKind::Unsupported => return (0, 0),
     };
     (variables + locals, crate::plugins::live::generic_for_hidden(variables))

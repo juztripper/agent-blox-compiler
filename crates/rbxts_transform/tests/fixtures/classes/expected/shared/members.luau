@@ -31,7 +31,7 @@ do
 		return 1
 	end
 	function Members:generator()
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			return 1
 		end)
 	end
@@ -39,7 +39,7 @@ do
 		return 1
 	end)
 	function Members:staticGenerator()
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			return 2
 		end)
 	end

@@ -139,13 +139,15 @@ local function iterableFunctions(instance, values)
 	end
 end
 local function generator()
-	return TS.generator(function()
-		coroutine.yield(1)
-		coroutine.yield(2)
+	return TS.makeGenerator(function(_yield)
+		_yield(1)
+		_yield(2)
 	end)
 end
 local function generators()
-	for _result in generator().next do
+	local _next = generator().next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -153,7 +155,9 @@ local function generators()
 		print(n)
 	end
 	local last = 0
-	for _result in generator().next do
+	local _next_1 = generator().next
+	while true do
+		local _result = _next_1()
 		if _result.done then
 			break
 		end

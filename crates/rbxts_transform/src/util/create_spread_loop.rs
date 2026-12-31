@@ -120,11 +120,13 @@ pub fn create_value_loop(
     } else if is_definitely_type(state, t, &[&is_iterable_function_type]) {
         single_value("result", expression)
     } else if is_definitely_type(state, t, &[&is_generator_type]) {
-        let result = temp_id("result");
-        let mut statements = vec![break_if(create::property(result.clone().into(), "done"))];
-        statements.extend(body(create::property(result.clone().into(), "value")));
-        let next = create::property(convert_to_indexable_expression(expression), "next");
-        vec![create::for_in(vec![AnyIdentifier::Temporary(result)], next, statements)]
+        // rbxts-rs: not `for _result in iterator.next do`, whose iterator can't wait (`transform_generator_loop`)
+        let next = prereqs.push_to_var(create::property(convert_to_indexable_expression(expression), "next"), "next");
+        let mut statements = Prereqs::new();
+        let result = statements.push_to_var(create::call(next, Vec::new()), "result");
+        statements.push(break_if(create::property(result.clone(), "done")));
+        statements.push_list(body(create::property(result, "value")));
+        vec![create::while_stmt(create::bool(true), statements.statements)]
     } else {
         add_unsupported_iteration_diagnostic(state, node, t);
         Vec::new()

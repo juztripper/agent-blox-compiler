@@ -2,16 +2,16 @@
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Hand-written exprs fixture: yield and yield*.
 local function counter(n)
-	return TS.generator(function()
-		coroutine.yield()
-		coroutine.yield(n)
-		local received = coroutine.yield(n + 1)
+	return TS.makeGenerator(function(_yield)
+		_yield()
+		_yield(n)
+		local received = _yield(n + 1)
 		print(received)
 		return 5
 	end)
 end
 local function delegating(n)
-	return TS.generator(function()
+	return TS.makeGenerator(function(_yield)
 		local _next = counter(n).next
 		local _currentInput
 		while true do
@@ -19,7 +19,7 @@ local function delegating(n)
 			if _result.done then
 				break
 			end
-			_currentInput = coroutine.yield(_result.value)
+			_currentInput = _yield(_result.value)
 		end
 		local _next_1 = counter(n + 1).next
 		local _currentInput_1
@@ -30,16 +30,16 @@ local function delegating(n)
 				_returnValue = _result.value
 				break
 			end
-			_currentInput_1 = coroutine.yield(_result.value)
+			_currentInput_1 = _yield(_result.value)
 		end
 		local result = _returnValue
 		print(result)
 	end)
 end
 local arrowLike = function()
-	return TS.generator(function()
-		local x = coroutine.yield(1)
-		coroutine.yield(x * 2)
+	return TS.makeGenerator(function(_yield)
+		local x = _yield(1)
+		_yield(x * 2)
 	end)
 end
 return {

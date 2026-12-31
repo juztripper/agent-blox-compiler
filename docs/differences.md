@@ -20,6 +20,7 @@ same, letter for letter.
 | `catch (error)`, `catch (end)` | `throw` in it calls the caught value, or the compiler crashes | the variable gets another name (`_error`) |
 | Parameters of a generator with a default, a pattern or `...rest` | are read at the first `next()` instead of the call, and `...rest` makes the file fail to load | read at the call |
 | `yield*` over a list, set, map, string or iterable function | calls a `next` that they don't have | yields each value; over a union of such types, an error |
+| A generator that waits (`task.wait`, `InvokeServer`, a promise's `expect`) | each wait counts as a `yield` of `undefined`, and the real value is lost | `next()` waits too. Generators use `TS.makeGenerator`, and loops over them call `next` themselves, because Luau doesn't let the iterator of `for … in` wait |
 | Loop variables such as `table` or `type`, where roblox-ts allows them (`for (const [type, n] of map)`) | can break methods such as `push` in the loop | the variable gets another name (`_table`) |
 | Loop variables that Luau can't have, such as `$i` | can crash the compiler | an error at the name |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |

@@ -64,7 +64,9 @@ end
 local spreadMap = _array_8
 local _array_9 = {}
 local _length_8 = #_array_9
-for _result in gen.next do
+local _next = gen.next
+while true do
+	local _result = _next()
 	if _result.done then
 		break
 	end

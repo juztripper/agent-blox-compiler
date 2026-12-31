@@ -4,18 +4,20 @@ local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):
 -- that `next` anyway, and for a string literal the file didn't even load.
 local function list()
 	local function numbers(more)
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			for _, _value in { 1, 2 } do
-				coroutine.yield(_value)
+				_yield(_value)
 			end
 			for _, _value in more do
-				coroutine.yield(_value)
+				_yield(_value)
 			end
 		end)
 	end
 	local _array = {}
 	local _length = #_array
-	for _result in numbers({ 3 }).next do
+	local _next = numbers({ 3 }).next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -26,17 +28,19 @@ local function list()
 end
 local function set()
 	local function values()
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			for _v in {
 				[4] = true,
 			} do
-				coroutine.yield(_v)
+				_yield(_v)
 			end
 		end)
 	end
 	local _array = {}
 	local _length = #_array
-	for _result in values().next do
+	local _next = values().next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -47,17 +51,19 @@ local function set()
 end
 local function map()
 	local function entries()
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			for _k, _v in {
 				a = 1,
 			} do
-				coroutine.yield({ _k, _v })
+				_yield({ _k, _v })
 			end
 		end)
 	end
 	local _array = {}
 	local _length = #_array
-	for _result in entries().next do
+	local _next = entries().next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -68,18 +74,20 @@ local function map()
 end
 local function characters()
 	local function each(text)
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			for _char in string.gmatch("aé", utf8.charpattern) do
-				coroutine.yield(_char)
+				_yield(_char)
 			end
 			for _char in string.gmatch(text, utf8.charpattern) do
-				coroutine.yield(_char)
+				_yield(_char)
 			end
 		end)
 	end
 	local _array = {}
 	local _length = #_array
-	for _result in each("bc").next do
+	local _next = each("bc").next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -101,15 +109,17 @@ local function iterableFunction()
 		return _result
 	end)
 	local function numbers()
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			for _result in read do
-				coroutine.yield(_result)
+				_yield(_result)
 			end
 		end)
 	end
 	local _array = {}
 	local _length = #_array
-	for _result in numbers().next do
+	local _next = numbers().next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -127,15 +137,17 @@ local function order()
 		return source
 	end
 	local function numbers()
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			for _, _value in read() do
-				coroutine.yield(_value)
+				_yield(_value)
 			end
 			local result = nil
 			table.insert(log, tostring(result))
 		end)
 	end
-	for _result in numbers().next do
+	local _next = numbers().next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -149,22 +161,26 @@ local function order()
 end
 local function branches()
 	local function numbers(first)
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			for _, _value in if first then { 1, 2 } else { 3 } do
-				coroutine.yield(_value)
+				_yield(_value)
 			end
 		end)
 	end
 	local _array = {}
 	local _length = #_array
-	for _result in numbers(true).next do
+	local _next = numbers(true).next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
 		_length += 1
 		_array[_length] = _result.value
 	end
-	for _result in numbers(false).next do
+	local _next_1 = numbers(false).next
+	while true do
+		local _result = _next_1()
 		if _result.done then
 			break
 		end
@@ -175,8 +191,8 @@ local function branches()
 end
 local function generators()
 	local function walk(tree)
-		return TS.generator(function()
-			coroutine.yield(tree.value)
+		return TS.makeGenerator(function(_yield)
+			_yield(tree.value)
 			for _, child in tree.children do
 				local _next = walk(child).next
 				local _currentInput
@@ -185,14 +201,14 @@ local function generators()
 					if _result.done then
 						break
 					end
-					_currentInput = coroutine.yield(_result.value)
+					_currentInput = _yield(_result.value)
 				end
 			end
 		end)
 	end
 	local _array = {}
 	local _length = #_array
-	for _result in walk({
+	local _next = walk({
 		value = 1,
 		children = { {
 			value = 2,
@@ -204,7 +220,9 @@ local function generators()
 			value = 4,
 			children = {},
 		} },
-	}).next do
+	}).next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -216,13 +234,13 @@ end
 -- a parameter of type `Iterable` can only be something with a `next`
 local function iterable()
 	local function two()
-		return TS.generator(function()
-			coroutine.yield(1)
-			coroutine.yield(2)
+		return TS.makeGenerator(function(_yield)
+			_yield(1)
+			_yield(2)
 		end)
 	end
 	local function all(values)
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			local _next = values.next
 			local _currentInput
 			while true do
@@ -230,13 +248,15 @@ local function iterable()
 				if _result.done then
 					break
 				end
-				_currentInput = coroutine.yield(_result.value)
+				_currentInput = _yield(_result.value)
 			end
 		end)
 	end
 	local _array = {}
 	local _length = #_array
-	for _result in all(two()).next do
+	local _next = all(two()).next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end

@@ -81,9 +81,9 @@ end
 -- yield inside other expressions
 local inner
 local function yields(flag)
-	return TS.generator(function()
-		local v = if flag then coroutine.yield(1) else 2
-		print((coroutine.yield(v)))
+	return TS.makeGenerator(function(_yield)
+		local v = if flag then _yield(1) else 2
+		print((_yield(v)))
 		local _next = inner().next
 		local _currentInput
 		local _returnValue
@@ -93,15 +93,15 @@ local function yields(flag)
 				_returnValue = _result.value
 				break
 			end
-			_currentInput = coroutine.yield(_result.value)
+			_currentInput = _yield(_result.value)
 		end
 		local w = _returnValue
 		return w
 	end)
 end
 function inner()
-	return TS.generator(function()
-		coroutine.yield(1)
+	return TS.makeGenerator(function(_yield)
+		_yield(1)
 		return 2
 	end)
 end

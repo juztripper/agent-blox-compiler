@@ -1,6 +1,6 @@
 //! `nodes/expressions/transformYieldExpression.ts`
 
-use rbxts_luau::{AnyIdentifier, AssignmentOperator, ElseBody, Expr, create, globals};
+use rbxts_luau::{AnyIdentifier, AssignmentOperator, ElseBody, Expr, create};
 use tsrs_ast::Node;
 use tsrs_core::P;
 
@@ -13,6 +13,11 @@ use crate::util::create_spread_loop::create_value_loop;
 use crate::util::symbols::is_used_as_statement;
 use crate::util::types::{is_any_type, is_array_type, is_definitely_type, is_iterable_type};
 
+/// rbxts-rs: the function that yields a value, a parameter of the generator's body (`transform_generator_body`).
+fn yield_function(state: &TransformState<'_>) -> Expr {
+    state.yield_ids.last().expect("a yield is in a generator").clone().into()
+}
+
 /// rbxts-rs: `yield*` over a value that has no `next` when the code runs: a loop that yields each value. roblox-ts calls
 /// that `next` anyway.
 fn yield_each_value(
@@ -22,8 +27,8 @@ fn yield_each_value(
     expression_node: P<Node>,
     expression: Expr,
 ) -> Expr {
-    let yield_value =
-        |value: Expr| vec![create::call_statement(create::call(globals::coroutine::r#yield(), vec![value]))];
+    let yield_function = yield_function(state);
+    let yield_value = |value: Expr| vec![create::call_statement(create::call(yield_function.clone(), vec![value]))];
     let t = state.get_type(expression_node);
     let statements = if is_definitely_type(state, t, &[&is_array_type]) {
         let value = temp_id("value");
@@ -36,17 +41,17 @@ fn yield_each_value(
     if is_used_as_statement(node) { Expr::None } else { Expr::Nil }
 }
 
-/// `yield x`: `coroutine.yield(x)`. `yield* it` steps the delegate iterator in a loop, passing each received value
+/// `yield x`: `_yield(x)`. `yield* it` steps the delegate iterator in a loop, passing each received value
 /// on, and evaluates to the delegate's return value.
 pub fn transform_yield_expression(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>) -> Expr {
     let yield_expression = node.as_yield_expression();
     let Some(expression_node) = yield_expression.expression else {
-        return create::call(globals::coroutine::r#yield(), Vec::new());
+        return create::call(yield_function(state), Vec::new());
     };
 
     let expression = transform_expression(state, prereqs, expression_node);
     if yield_expression.asterisk_token.is_none() {
-        return create::call(globals::coroutine::r#yield(), vec![expression]);
+        return create::call(yield_function(state), vec![expression]);
     }
 
     let t = state.get_type(expression_node);
@@ -76,7 +81,7 @@ pub fn transform_yield_expression(state: &mut TransformState<'_>, prereqs: &mut 
         evaluated = return_value;
     }
 
-    let yield_call = create::call(globals::coroutine::r#yield(), vec![create::property(result.clone(), "value")]);
+    let yield_call = create::call(yield_function(state), vec![create::property(result.clone(), "value")]);
 
     prereqs.push(create::while_stmt(
         create::bool(true),

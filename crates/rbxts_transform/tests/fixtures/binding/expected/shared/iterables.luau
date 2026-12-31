@@ -1,10 +1,10 @@
 -- Compiled with roblox-ts v3.0.0
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 local function values()
-	return TS.generator(function()
-		coroutine.yield(1)
-		coroutine.yield(2)
-		coroutine.yield(3)
+	return TS.makeGenerator(function(_yield)
+		_yield(1)
+		_yield(2)
+		_yield(3)
 	end)
 end
 local function strings()

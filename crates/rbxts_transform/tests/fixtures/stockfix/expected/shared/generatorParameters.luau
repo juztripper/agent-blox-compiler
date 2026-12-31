@@ -4,19 +4,21 @@ local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):
 -- at the call, and wrote `{ ... }` into the inner function, where `...` doesn't exist: the module didn't load.
 local function list(first, ...)
 	local rest = { ... }
-	return TS.generator(function()
-		coroutine.yield(first)
+	return TS.makeGenerator(function(_yield)
+		_yield(first)
 		for _, x in rest do
-			coroutine.yield(x)
+			_yield(x)
 		end
 		rest = { #rest }
-		coroutine.yield(rest[1])
+		_yield(rest[1])
 	end)
 end
 local function rest()
 	local _array = {}
 	local _length = #_array
-	for _result in list(1, 2, 3).next do
+	local _next = list(1, 2, 3).next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -38,9 +40,9 @@ local function defaults()
 		if b == nil then
 			b = a + 1
 		end
-		return TS.generator(function()
-			coroutine.yield(a)
-			coroutine.yield(b)
+		return TS.makeGenerator(function(_yield)
+			_yield(a)
+			_yield(b)
 		end)
 	end
 	local iterator = numbers()
@@ -52,9 +54,9 @@ local function destructured()
 		local a = _param.a
 		local _binding = _param.b
 		local c = _binding[1]
-		return TS.generator(function()
-			coroutine.yield(a)
-			coroutine.yield(c)
+		return TS.makeGenerator(function(_yield)
+			_yield(a)
+			_yield(c)
 		end)
 	end
 	local source = {
@@ -86,10 +88,10 @@ do
 			from = self.step
 		end
 		local more = { ... }
-		return TS.generator(function()
-			coroutine.yield(from)
-			coroutine.yield(self.step)
-			coroutine.yield(#more)
+		return TS.makeGenerator(function(_yield)
+			_yield(from)
+			_yield(self.step)
+			_yield(#more)
 		end)
 	end
 end
@@ -108,8 +110,8 @@ local function throwsAtCall()
 		if a == nil then
 			a = fail()
 		end
-		return TS.generator(function()
-			coroutine.yield(a)
+		return TS.makeGenerator(function(_yield)
+			_yield(a)
 		end)
 	end
 	local made = false
@@ -127,14 +129,16 @@ local function closure()
 				return a
 			end
 		end
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			a += 1
-			coroutine.yield(read())
+			_yield(read())
 		end)
 	end
 	local _array = {}
 	local _length = #_array
-	for _result in numbers(1).next do
+	local _next = numbers(1).next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
@@ -146,12 +150,12 @@ end
 local function nested()
 	local function outer(...)
 		local a = { ... }
-		return TS.generator(function()
+		return TS.makeGenerator(function(_yield)
 			local inner = function(...)
 				local b = { ... }
-				return TS.generator(function()
-					coroutine.yield(#a)
-					coroutine.yield(#b)
+				return TS.makeGenerator(function(_yield_1)
+					_yield_1(#a)
+					_yield_1(#b)
 				end)
 			end
 			local _next = inner(1, 2).next
@@ -161,13 +165,15 @@ local function nested()
 				if _result.done then
 					break
 				end
-				_currentInput = coroutine.yield(_result.value)
+				_currentInput = _yield(_result.value)
 			end
 		end)
 	end
 	local _array = {}
 	local _length = #_array
-	for _result in outer(1, 2, 3).next do
+	local _next = outer(1, 2, 3).next
+	while true do
+		local _result = _next()
 		if _result.done then
 			break
 		end
