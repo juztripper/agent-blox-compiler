@@ -110,6 +110,7 @@ impl<'r> Walker<'r> {
                         | Stmt::Call(_)
                         | Stmt::Comment(_)
                         | Stmt::Break
+                        | Stmt::Continue // everything in a loop is conditional
                 ),
                 "unexpected statement in a macro expansion"
             );

@@ -5,15 +5,19 @@
 
 use rbxts_luau::evaluation::node::{LuauNode, for_each_child};
 use rbxts_luau::{
-    AnyIdentifier, BinaryOperator, CallExpression, Expr, FunctionExpression, Stmt, TemporaryIdentifier, UnaryOperator,
-    create,
+    AnyIdentifier, BinaryOperator, CallExpression, ElseBody, Expr, FunctionExpression, Stmt, TemporaryIdentifier,
+    UnaryOperator, create,
 };
 use rustc_hash::FxHashMap;
+use tsrs_ast::{Kind, Node};
+use tsrs_core::P;
 
 use crate::classes::prereqs::temp_id;
+use crate::classes::transform_state::TransformState;
 use crate::util::evaluation::facts::mark_constant_reference;
 use crate::util::evaluation::substitute::substitute_stmt;
 use crate::util::offset::offset;
+use crate::util::traversal::skip_downwards;
 use crate::util::wrap_expression_statement::wrap_expression_statement;
 
 /// The methods whose expansion is a loop that calls the callback first: `for k, v in list` with `(v, k - 1, list)`,
@@ -56,6 +60,85 @@ pub fn argument_count(method: &str, callback: &Expr) -> Option<usize> {
             Some(function.parameters.len())
         }
         _ => None,
+    }
+}
+
+/// Whether the callback of the call `node` to `method` adds values to the list that the method goes over: `list.push(…)`,
+/// `list.unshift(…)`, `list.insert(…)` or `list[list.size()] = …`. JavaScript visits none of them.
+pub fn adds_to_list(state: &mut TransformState<'_>, method: &str, node: P<Node>) -> bool {
+    fn is_same(state: &mut TransformState<'_>, a: P<Node>, b: P<Node>) -> bool {
+        let (a, b) = (skip_downwards(a), skip_downwards(b));
+        match (a.kind(), b.kind()) {
+            (Kind::ThisKeyword, Kind::ThisKeyword) => true,
+            (Kind::Identifier, Kind::Identifier) => {
+                a.text() == b.text()
+                    && state.checker.get_symbol_at_location_exported(a)
+                        == state.checker.get_symbol_at_location_exported(b)
+            }
+            (Kind::PropertyAccessExpression, Kind::PropertyAccessExpression) => {
+                let (a, b) = (a.as_property_access_expression(), b.as_property_access_expression());
+                a.name.text() == b.name.text() && is_same(state, a.expression, b.expression)
+            }
+            _ => false,
+        }
+    }
+    /// `list.name(…)` with one of the names
+    fn is_call_on(state: &mut TransformState<'_>, node: P<Node>, list: P<Node>, names: &[&str]) -> bool {
+        let callee = match node.kind() {
+            Kind::CallExpression => skip_downwards(node.expression().expect("a call has a callee")),
+            _ => return false,
+        };
+        callee.kind() == Kind::PropertyAccessExpression
+            && names.contains(&callee.as_property_access_expression().name.text())
+            && is_same(state, callee.as_property_access_expression().expression, list)
+    }
+    fn any(node: P<Node>, is_it: &mut dyn FnMut(P<Node>) -> bool) -> bool {
+        is_it(node) || node.for_each_child(&mut |child| any(child, is_it))
+    }
+
+    let (Some(callback), Some(callee)) = (node.arguments().first(), node.expression()) else { return false };
+    let callback = skip_downwards(*callback);
+    if !LOOPS.contains(&method)
+        || !method.starts_with("ReadonlyArray.")
+        || !matches!(callback.kind(), Kind::ArrowFunction | Kind::FunctionExpression)
+        || !tsrs_ast::is_access_expression(skip_downwards(callee))
+    {
+        return false;
+    }
+    let list = skip_downwards(callee).expression().expect("an access has a receiver");
+    any(callback, &mut |node| {
+        if node.kind() == Kind::BinaryExpression {
+            let assignment = node.as_binary_expression();
+            let target = skip_downwards(assignment.left());
+            return assignment.operator_token.kind() == Kind::EqualsToken
+                && target.kind() == Kind::ElementAccessExpression
+                && is_same(state, target.as_element_access_expression().expression, list)
+                && any(target.as_element_access_expression().argument_expression, &mut |node| {
+                    is_call_on(state, node, list, &["size"])
+                });
+        }
+        is_call_on(state, node, list, &["push", "unshift", "insert"])
+    })
+}
+
+/// Makes the loop of a method over `list` end with the values that the list has at its start: `for k = 1, #list do`.
+/// A value can be gone by the time that the loop reads it.
+pub fn end_at_first_length(statements: &mut [Stmt]) {
+    for statement in statements {
+        let Stmt::For(the_loop) = statement else { continue };
+        let [AnyIdentifier::Temporary(key), AnyIdentifier::Temporary(value)] = &the_loop.ids[..] else { continue };
+        let (key, value, list) = (key.clone(), value.clone(), the_loop.expression.clone());
+        let mut body = vec![
+            create::local(value.clone(), Some(create::computed_index(list.clone(), key.clone().into()))),
+            create::if_stmt(
+                create::binary(value.into(), BinaryOperator::Eq, Expr::Nil),
+                vec![create::continue_stmt()],
+                ElseBody::default(),
+            ),
+        ];
+        body.append(&mut the_loop.statements);
+        let length = create::unary(UnaryOperator::Len, list);
+        *statement = create::numeric_for(key.into(), create::number(1.0), length, None, body);
     }
 }
 

@@ -90,8 +90,12 @@ pub fn transform_macro_call(
         return Expr::None;
     }
 
+    let adds_to_list = callbacks::adds_to_list(state, name, node);
     // rbxts-rs: a callback written here gets the arguments it takes, and a small one is written into the loop
-    let count = operands.get(1).and_then(|callback| callbacks::argument_count(name, &callback.expression));
+    let count = operands
+        .get(1)
+        .filter(|_| !adds_to_list)
+        .and_then(|callback| callbacks::argument_count(name, &callback.expression));
     let small = count
         .filter(|_| state.plugin_file.live_asked == live_asked)
         .and_then(|_| callbacks::take_small(name, &mut operands[1].expression));
@@ -110,6 +114,9 @@ pub fn transform_macro_call(
                 wrap_comments(name, transform, state, expansion_prereqs, node, receiver, args)
             }
         };
+        if adds_to_list {
+            callbacks::end_at_first_length(&mut expansion_prereqs.statements);
+        }
         if let Some((callback, count)) = callback {
             callbacks::drop_arguments(&mut expansion_prereqs.statements, callback, count);
         }
