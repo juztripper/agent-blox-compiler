@@ -246,9 +246,8 @@ diagnostics.
   same error, place and exit code, a shorter underline.
 
 ## Luau behaviour that roblox-ts output can meet
-**Project rule: rbxts-rs only transpiles, 1:1 like roblox-ts, and never works around Luau behaviour.** Where stock's
-output meets the Luau behaviour below, rbxts-rs emits the same output: the `luau_o2` fixture pins it as stock's.
-Lune 0.10.5's Luau and Studio's differ in places, as noted.
+**Project rule: rbxts-rs doesn't work around Luau behaviour.** Where stock's output meets the Luau behaviour below,
+rbxts-rs's does too: the `luau_o2` fixture pins it. Lune 0.10.5's Luau and Studio's differ in places, as noted.
 
 - **Fast calls read a local argument late (by design).** Luau compiles a call of a builtin (`math.max`,
   `table.insert`, `bit32.bor`, `string.sub`, `tonumber`, `buffer.writestring`, …) with at most three arguments to a

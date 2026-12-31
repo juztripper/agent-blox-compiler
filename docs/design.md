@@ -8,9 +8,8 @@ Why rbxts-rs is built the way it is. [`internals.md`](internals.md) describes th
 
 1. **Load:** read the tsconfig, then read, parse, bind and resolve the program in parallel.
 2. **Check:** report the errors of the project's own files. Declaration files are only checked as far as the project
-   uses them. The files that pass are still transformed after an error, to report
-   theirs too. This is the only check: plugins read its diagnostics, and never check
-   again.
+   uses them. The files that pass are still transformed after an error, to report theirs too. This is the only check:
+   plugins read its diagnostics, and never check again.
 3. **Set up plugins:** each plugin reads its configuration and makes the state that its hooks share.
 4. **Transform:** each file becomes a Luau tree, diagnostics, and one part per plugin.
 5. **Finish plugins:** each plugin merges its parts in file order, fills in its late strings and queues its artifacts.
@@ -97,10 +96,10 @@ that no plugin claims is an error. Files and environment variables are read thro
 inputs of the build.
 
 **Luau's limits.** Luau allows 200 locals in a function and has a few more limits. Luau's own compiler reads every file
-we write, and a file that it refuses is an error at the code that causes it. Values from
-`hoist_spillable` move into one table before it reports an error. `live_before_statement` tells a plugin exactly how
-many locals and registers are in use at a statement; `tests/live.rs` compares its answers with Luau's own compiler.
-A small callback in which it was asked is not written into its loop, because that would change the answer.
+we write, and a file that it refuses is an error at the code that causes it. Values from `hoist_spillable` move into one
+table before it reports an error. `live_before_statement` tells a plugin exactly how many locals and registers are in
+use at a statement; `tests/live.rs` compares its answers with Luau's own compiler. A small callback in which it was
+asked is not written into its loop, because that would change the answer.
 
 **Registration.** A project with plugins has a small crate of its own:
 
