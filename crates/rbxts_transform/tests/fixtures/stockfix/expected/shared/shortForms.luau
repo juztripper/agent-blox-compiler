@@ -58,7 +58,7 @@ local function parentheses(a, b, c)
 		return value
 	end
 	local only = #{ (select(2, pair())), none() or 0 }
-	local numbers = { get().value, get().next().value, (a + b) * c, a + (b - c), a - b - c, (a ^ b) ^ c, a ^ (b ^ c), (-a) ^ 2, - -a, (if a > b then a else b) + 1 }
+	local numbers = { get().value, get().next().value, (a + b) * c, a + (b - c), a - b - c, (a ^ b) ^ c, a ^ (b ^ c), (-a) ^ 2, - -a, (a * b) % c, (if a > b then a else b) + 1 }
 	local truths = { (a < b) == (b < c), a ~= b, if a > b then (if b > c then 1 else 2) else 3 }
 	local _array = table.clone(numbers)
 	local _length = #_array

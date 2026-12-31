@@ -35,15 +35,19 @@ fn is_comparison(operator: BinaryOperator) -> bool {
     matches!(operator, Eq | Ne | Lt | Le | Gt | Ge)
 }
 
-/// Whether the parentheses are an operand of `===` or `!==`.
-fn is_compared(node: P<Node>) -> bool {
-    skip_upwards(node).parent().is_some_and(|parent| {
-        parent.kind() == Kind::BinaryExpression
-            && matches!(
-                parent.as_binary_expression().operator_token.kind(),
-                Kind::EqualsEqualsEqualsToken | Kind::ExclamationEqualsEqualsToken
-            )
-    })
+/// The operator that the parentheses are an operand of.
+fn outer_operator(node: P<Node>) -> Option<Kind> {
+    let parent = skip_upwards(node).parent().filter(|parent| parent.kind() == Kind::BinaryExpression)?;
+    Some(parent.as_binary_expression().operator_token.kind())
+}
+
+/// Whether parentheses that Luau doesn't need help who reads it: `(a < b) == c`, `(a * b) % c`.
+fn helps_reader(inner: BinaryOperator, outer: Option<Kind>) -> bool {
+    match outer {
+        Some(Kind::EqualsEqualsEqualsToken | Kind::ExclamationEqualsEqualsToken) => is_comparison(inner),
+        Some(Kind::PercentToken) => matches!(inner, BinaryOperator::Mul | BinaryOperator::Div),
+        _ => false,
+    }
 }
 
 /// `(x)`: parentheses are kept unless the inner expression is simple or an array.
@@ -59,8 +63,7 @@ pub fn transform_parenthesized_expression(
     let expression = transform_expression(state, prereqs, skip_downwards(inner));
     let has_meaning = match &expression {
         Expr::Call(_) | Expr::MethodCall(_) | Expr::VarArgs => !takes_one_value(node),
-        // `(a < b) == c` reads better than `a < b == c`, which is the same
-        Expr::Binary(binary) => is_comparison(binary.operator) && is_compared(node),
+        Expr::Binary(binary) => helps_reader(binary.operator, outer_operator(node)),
         _ => false,
     };
     if has_meaning { create::paren(expression) } else { expression }

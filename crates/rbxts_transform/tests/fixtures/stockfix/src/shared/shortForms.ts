@@ -46,6 +46,7 @@ export function parentheses(a: number, b: number, c: number) {
 		a ** (b ** c),
 		(-a) ** 2,
 		-(-a),
+		(a * b) % c,
 		(a > b ? a : b) + 1,
 	];
 	const truths = [(a < b) === (b < c), !(a === b), a > b ? (b > c ? 1 : 2) : 3];
