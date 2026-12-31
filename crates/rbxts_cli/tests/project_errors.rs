@@ -41,9 +41,14 @@ impl Project {
         let output = command.args(args).current_dir(self.root.path()).env("NO_COLOR", "1").output().unwrap();
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.is_empty(), "stderr: {stderr}");
-        let stdout = String::from_utf8_lossy(&output.stdout).replace('\\', "/");
-        let dir = self.root.path().to_string_lossy().replace('\\', "/");
-        (output.status.code().unwrap_or(-1), stdout.replace(&dir, "<dir>"))
+        let mut stdout = String::from_utf8_lossy(&output.stdout).replace('\\', "/");
+        // the folder of temporary files is a link on macOS, and where `A` and `a` are one file, some of TypeScript's
+        // errors have the path in small letters
+        for dir in [self.root.path().canonicalize().unwrap(), self.root.path().to_path_buf()] {
+            let dir = dir.to_string_lossy().replace('\\', "/").replace("//?/", "");
+            stdout = stdout.replace(&dir, "<dir>").replace(&dir.to_lowercase(), "<dir>");
+        }
+        (output.status.code().unwrap_or(-1), stdout)
     }
 
     /// A build that fails with this output, and writes nothing.

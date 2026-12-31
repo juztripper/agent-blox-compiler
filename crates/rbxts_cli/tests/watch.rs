@@ -1301,9 +1301,12 @@ fn a_replaced_directory_is_watched_again() {
     std::fs::remove_file(root.join("out/shared/new0.luau")).unwrap();
     watcher.until_ok();
     assert!(root.join("out/shared/new0.luau").is_file(), "an output deleted after the folder was made again");
-    std::fs::rename(root.join("out"), base.join("moved")).unwrap();
-    watcher.until_ok();
-    assert!(root.join("out/shared/new0.luau").is_file(), "the output folder moved away");
+    // Windows refuses to rename a folder while a folder in it is watched
+    if !cfg!(windows) {
+        std::fs::rename(root.join("out"), base.join("moved")).unwrap();
+        watcher.until_ok();
+        assert!(root.join("out/shared/new0.luau").is_file(), "the output folder moved away");
+    }
     for link in links {
         unlink(&link);
     }
