@@ -8,7 +8,7 @@ use tsrs_core::P;
 use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::shared::diagnostics::errors;
-use crate::util::types::{is_definitely_type, is_roblox_type, is_shared_table_type, walk_types};
+use crate::util::types::{has_type, is_roblox_userdata_type};
 
 /// `createObjectRest`: `{ ...rest }` of `source`, a table of the members whose keys are not in `keys` (the keys the
 /// pattern has already extracted). Returns the rest table.
@@ -20,13 +20,8 @@ pub fn create_object_rest(
     source: Expr,
     keys: &[Expr],
 ) -> Expr {
-    let is_unsupported =
-        |state: &mut TransformState<'_>, t: P<Type>| is_roblox_type(state, t) && !is_shared_table_type(state, t);
-    let mut unsupported = false;
-    walk_types(state, t, &mut |state, t| {
-        unsupported = unsupported || is_definitely_type(state, t, &[&is_unsupported]);
-    });
-    if unsupported {
+    // rbxts-rs: only what isn't a table; roblox-ts refuses every type of `@rbxts/types`, such as `RequestAsyncResponse`
+    if has_type(state, t, is_roblox_userdata_type) {
         state.add_diagnostic(errors::no_rest_spreading_of_roblox_types(node));
         return Expr::None;
     }

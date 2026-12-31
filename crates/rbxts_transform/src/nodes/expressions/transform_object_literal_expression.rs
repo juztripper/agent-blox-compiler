@@ -12,7 +12,9 @@ use crate::nodes::transform_property_name::transform_property_name;
 use crate::shared::diagnostics::errors;
 use crate::util::create_truthiness_checks::create_truthiness_checks;
 use crate::util::pointer::{MapPointer, assign_to_map_pointer, create_map_pointer, disable_map_inline};
-use crate::util::types::{get_first_defined_symbol, is_definitely_type, is_object_type};
+use crate::util::types::{
+    get_first_defined_symbol, has_type, is_definitely_type, is_object_type, is_roblox_userdata_type, is_shared_table_type,
+};
 use crate::util::validate_method_assignment::validate_method_assignment;
 
 /// `transformPropertyAssignment`: `name: initializer` (or a shorthand `name`, whose initializer is the name).
@@ -66,9 +68,16 @@ pub fn transform_spread_assignment(
         state.add_diagnostic(errors::no_macro_object_spread(property));
     }
 
-    let definitely_object = is_definitely_type(state, t, &[&is_object_type]);
+    // rbxts-rs: roblox-ts calls `table.clone` on these, which is an error at run time
+    if has_type(state, non_optional_type, is_roblox_userdata_type) {
+        state.add_diagnostic(errors::no_rest_spreading_of_roblox_types(property));
+        return None;
+    }
 
-    if definitely_object && matches!(&ptr.value, Expr::Map(fields) if fields.is_empty()) {
+    let definitely_object = is_definitely_type(state, t, &[&is_object_type]);
+    let can_clone = definitely_object && !has_type(state, non_optional_type, is_shared_table_type);
+
+    if can_clone && matches!(&ptr.value, Expr::Map(fields) if fields.is_empty()) {
         let spread = transform_expression(state, prereqs, expression);
         let clone = create::call(globals::table::clone(), vec![spread]);
         // explicitly remove the metatable, because things like classes can be spread

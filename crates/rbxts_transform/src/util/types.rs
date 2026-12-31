@@ -290,6 +290,31 @@ pub fn is_roblox_type(state: &mut TransformState<'_>, t: P<Type>) -> bool {
     symbol.declarations().iter().any(|&d| is_in_rbxts_types(state, d))
 }
 
+/// rbxts-rs: a Roblox value with members that isn't a table, such as a Vector3 or an Instance, also behind a type that
+/// extends one. `@rbxts/types` marks each with a property `_nominal_…`; its other types, such as the response of
+/// `RequestAsync`, are tables. A SharedTable isn't one either, but `for … in` goes through it like through a table.
+pub fn is_roblox_userdata_type(state: &mut TransformState<'_>, t: P<Type>) -> bool {
+    if is_shared_table_type(state, t) {
+        return false;
+    }
+    let properties = state.checker.get_properties_of_type_exported(t);
+    properties.iter().any(|property| {
+        property.name().starts_with("_nominal_")
+            && property.declarations().iter().any(|&d| is_in_rbxts_types(state, d))
+    })
+}
+
+/// Whether a part of the type passes `check` ([`walk_types`]).
+pub fn has_type(
+    state: &mut TransformState<'_>,
+    t: P<Type>,
+    check: fn(&mut TransformState<'_>, P<Type>) -> bool,
+) -> bool {
+    let mut found = false;
+    walk_types(state, t, &mut |state, t| found = found || check(state, t));
+    found
+}
+
 /// Whether `declaration` is in `node_modules/@rbxts/types` (cached per file): its file lies under the
 /// `@rbxts/types` of one of the project's `package_dirs`, or under that folder's real path.
 ///
