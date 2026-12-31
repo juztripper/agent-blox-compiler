@@ -17,6 +17,7 @@ take one of these.
 | **Names of async functions in stack traces**: `local function load() … end`, then `load = TS.async(load)`. | stack traces | One more line for each, and the local is no constant any more |
 | **`_item` for `{ id }: Item`** instead of `_param`, and `local id, count = _item.id, _item.count` on one line. | looks only | A type without a name |
 | **The name of the source file in the first line** instead of the version of roblox-ts. | looks only | Tools that compare with roblox-ts skip the line |
+| **`list.filter(f).isEmpty()` that stops at the first match.** | depends on the list | The callback must have no effects. Until then: `!list.some(f)` |
 | **`a // b` for `math.floor(a / b)`.** | looks only, a fifth of the time of this operation | Numbers only |
 
 What JavaScript's rules cost, and will: lists that start at 0 (`list[i + 1]`), `map.size()` counts, `i < list.size()` is

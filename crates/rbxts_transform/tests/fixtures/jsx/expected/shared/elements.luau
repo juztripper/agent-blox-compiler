@@ -25,7 +25,11 @@ local function List()
 	-- children arrays from map, keyed
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#items)
+	local _firstNew = #items + 1
 	for _k, item in items do
+		if _k == _firstNew then
+			break
+		end
 		local i = _k - 1
 		_newValue[_k] = React.createElement("textlabel", {
 			Key = item,
@@ -182,7 +186,11 @@ local _exp = React.createElement("textlabel", {
 })
 -- ▼ ReadonlyArray.map ▼
 local _newValue = table.create(#items)
+local _firstNew = #items + 1
 for _k, item in items do
+	if _k == _firstNew then
+		break
+	end
 	_newValue[_k] = React.createElement("textlabel", {
 		Key = item,
 		Text = item,

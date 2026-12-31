@@ -14,7 +14,7 @@ use tsrs_core::{CompilerOptions, P, TextRange};
 use crate::classes::diagnostic_service::DiagnosticService;
 use crate::classes::macro_manager::MacroManager;
 use crate::classes::multi_transform_state::MultiTransformState;
-use crate::macros::growing_lists::Growth;
+use crate::macros::growing_lists::{ListUse, Reach};
 use crate::shared::constants::PARENT_FIELD;
 use crate::shared::diagnostics::{errors, internal_error, warnings};
 use crate::util::create_get_service::create_get_service;
@@ -107,8 +107,10 @@ pub struct TransformState<'a> {
     /// rbxts-rs: the function that sets the properties of the class, for each `super(…)` of the constructor to call after
     /// it. None where they follow the only `super(…)`.
     pub after_super: Option<TemporaryIdentifier>,
-    /// rbxts-rs: which lists each function adds to, for those that were asked about.
-    pub growth_by_function: FxHashMap<P<Node>, Rc<Growth>>,
+    /// rbxts-rs: whether each function adds to lists, for those that were asked about.
+    pub reach_by_function: FxHashMap<P<Node>, Rc<Reach>>,
+    /// rbxts-rs: the uses of the local lists that were asked about.
+    pub list_uses: FxHashMap<P<Symbol>, Rc<Vec<ListUse>>>,
     /// `usesRuntimeLib`: the file needs the `TS` import.
     pub uses_runtime_lib: bool,
     /// rbxts-rs: how many times `TS` was used, so that an import elided for a plugin at the end of the file can take
@@ -171,7 +173,8 @@ impl<'a> TransformState<'a> {
             self_references: FxHashSet::default(),
             statement_orders: FxHashMap::default(),
             after_super: None,
-            growth_by_function: FxHashMap::default(),
+            reach_by_function: FxHashMap::default(),
+            list_uses: FxHashMap::default(),
             switch_continue_flags: FxHashMap::default(),
             if_chain_switches: FxHashSet::default(),
             dropped_breaks: FxHashSet::default(),

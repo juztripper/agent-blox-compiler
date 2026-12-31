@@ -215,11 +215,7 @@ local function reduced(list)
 	local _length = #_array
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#kept)
-	for _k = 1, #kept do
-		local read = kept[_k]
-		if read == nil then
-			continue
-		end
+	for _k, read in kept do
 		_newValue[_k] = read()
 	end
 	-- ▲ ReadonlyArray.map ▲

@@ -198,21 +198,25 @@ local function receivers(getArr, f)
 	for _, v in getArr() do
 		print(v)
 	end
-	local _exp = getArr()
+	local _list = getArr()
 	-- ▼ ReadonlyArray.map ▼
-	local mapped = table.create(#_exp)
-	for _k, v in _exp do
+	local mapped = table.create(#_list)
+	local _firstNew = #_list + 1
+	for _k, v in _list do
+		if _k == _firstNew then
+			break
+		end
 		mapped[_k] = v + f()
 	end
 	-- ▲ ReadonlyArray.map ▲
-	local _exp_1 = getArr()
+	local _exp = getArr()
 	-- ▼ Array.unorderedRemove ▼
 	local _index = f() + 1
-	local _length = #_exp_1
-	local _value = _exp_1[_index]
+	local _length = #_exp
+	local _value = _exp[_index]
 	if _value ~= nil then
-		_exp_1[_index] = _exp_1[_length]
-		_exp_1[_length] = nil
+		_exp[_index] = _exp[_length]
+		_exp[_length] = nil
 	end
 	-- ▲ Array.unorderedRemove ▲
 	return mapped

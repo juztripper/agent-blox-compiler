@@ -14,7 +14,6 @@ use tsrs_core::P;
 
 use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::TransformState;
-use crate::macros::growing_lists::end_at_first_length;
 use crate::nodes::statements::transform_return_statement::is_tuple_macro;
 use crate::plugins::luau_walk::{Visit, walk_statements};
 use crate::util::evaluation::facts::mark_constant_reference;
@@ -41,10 +40,10 @@ pub const LOOPS: [&str; 10] = [
 ];
 
 /// Its loop is `for i = 1, #list` with `result = callback(result, list[i], i - 1, list)`.
-const REDUCE: &str = "ReadonlyArray.reduce";
+pub const REDUCE: &str = "ReadonlyArray.reduce";
 
 /// The function goes on when its call is over: it is `async` or a generator.
-fn goes_on_later(function: P<Node>) -> bool {
+pub fn goes_on_later(function: P<Node>) -> bool {
     has_syntactic_modifier(function, ModifierFlags::Async)
         || function.body_data().is_some_and(|body| body.asterisk_token.is_some())
 }
@@ -236,12 +235,15 @@ pub fn drop_arguments(statements: &mut [Stmt], id: u32, count: usize) {
 }
 
 impl InlineCallback {
-    /// Puts the callback in the place of its call in the loop, one of `statements` from `start` on. `grows`: the callback
-    /// may add to the list.
+    /// Puts the callback in the place of its call in the loop, one of `statements` from `start` on. `grows`: the loop
+    /// first tests whether the callback added to the list.
     pub fn write(self, all: &mut Vec<Stmt>, start: usize, grows: bool) {
         let id = self.id.id;
         let calls_it = |statement: &mut Stmt| match statement {
-            Stmt::For(the_loop) => the_loop.statements.first_mut().is_some_and(|first| call_in(first, id).is_some()),
+            Stmt::For(the_loop) => {
+                let first = the_loop.statements.get_mut(usize::from(grows));
+                first.is_some_and(|first| call_in(first, id).is_some())
+            }
             Stmt::NumericFor(the_loop) => {
                 the_loop.statements.first_mut().is_some_and(|first| call_in(first, id).is_some())
             }
@@ -254,6 +256,7 @@ impl InlineCallback {
             return;
         }
         let Stmt::For(the_loop) = &mut all[position] else { unreachable!() };
+        let is_new = grows.then(|| the_loop.statements.remove(0));
         let Some(AnyIdentifier::Temporary(value)) = the_loop.ids.last() else { panic!("the loop has a value") };
         let value = value.clone();
         let FunctionExpression { parameters, statements: mut body, .. } = self.function;
@@ -323,13 +326,10 @@ impl InlineCallback {
             }
         }
         body.append(&mut the_loop.statements);
+        body.splice(..0, is_new);
         the_loop.statements = body;
 
         drop_unused_key(the_loop);
-        if grows {
-            let Stmt::For(the_loop) = all.remove(position) else { unreachable!() };
-            all.splice(position..position, end_at_first_length(*the_loop));
-        }
     }
 }
 

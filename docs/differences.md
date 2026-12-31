@@ -32,7 +32,7 @@ is the same, letter for letter.
 | `0 in list` | looks for the element before the first | looks for the first element, as `list[0]` |
 | `list["label"]` of an array with a field of its own (`number[] & { label: string }`) | adds 1 to the name, which is an error | reads the field |
 | `value[0]` where `value` is an array or another object (<code>number[] \| { [n: number]: number }</code>) | reads the wrong item of the array | an error, because the two start at different keys |
-| `list.forEach(…)`, `map`, `filter` and the like, where the callback adds to `list`: itself, through a function or method of the same file (`this.add(item)`), or by calling what the list holds (`listeners.forEach((run) => run())`) | visits the new values too, which may never end | visits the values that were there at the start, as in JavaScript. A method of another file that adds isn't seen |
+| `list.forEach(…)`, `map`, `filter` and the like, where the callback adds to `list`, in any way: itself, by calling something of another file, or while it waits | visits the new values too, which may never end | visits the values that were there at the start, as in JavaScript ([how](#loops-over-lists-that-grow)) |
 | `list.push(f()!)`, where `f` ends without a `return` | an error, because `table.insert` gets no value | gets `nil` |
 | `list?.join()` on a list of other values than strings | an error, because the values aren't converted | converts them, as without `?.` |
 | `{ ...position }` of a Vector3, an Instance or another Roblox value | an error at run time | an error, as in `const { ...rest } = position` |
@@ -93,6 +93,29 @@ built with roblox-ts. Packages built with roblox-ts work here.
 | Packages behind a link (pnpm, Bun, workspaces) | Roblox's types aren't recognised, which changes the output | the same output as without links |
 | Runtime library (`include`) | the one of the roblox-ts that runs; a `.lua` file of an older release stays beside it | always the one that this compiler's Luau needs, whichever roblox-ts is in `node_modules`; the older file goes |
 | `rbxtsc -p` with a path that doesn't exist | builds the project in a folder above it | an error |
+
+### Loops over lists that grow
+
+What a callback calls can do anything, so the loop then stops at the first place that was free when it started:
+
+```lua
+local _listeners = self.listeners
+local _firstNew = #_listeners + 1
+for _k, listener in _listeners do
+	if _k == _firstNew then
+		break
+	end
+	listener(event)
+end
+```
+
+This takes 5 % of the time of a call that does nothing (Luau alone), so nothing beside one that does something. A loop is
+plain where it is certain that the list stays as long as it is: the callback only calls functions of the same file whose
+calls are known too, Luau's libraries, and methods such as `FindFirstChild`, or nothing else has the list
+(`players.GetPlayers().forEach(…)`, `const names = list.map(…)`). In a list with gaps, which has no certain length in
+Luau, values behind a new gap (`list[list.size() + 3] = value`) are still visited, and the loop can end at a gap that the
+callback fills. `reduce` takes the length at the start, as with roblox-ts, and gets `nil` for an item that its callback
+removed.
 
 ## More of TypeScript
 

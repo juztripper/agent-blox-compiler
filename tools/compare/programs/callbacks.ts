@@ -456,7 +456,7 @@ check([-1]);
 const out: string[] = []; ["a", "b"].forEach((name, i) => { [1, 2].forEach((lvl) => { task.spawn(() => { task.wait(); out.push(name + i + lvl); }); }); }); task.wait(0.05); print(out.join("|"));
 
 //@ yield in callback mutating outer list during yield
-//= kept: nothing in JavaScript can wait
+//= fixed: values that are added while the callback waits are not visited
 const l = [1, 2, 3]; task.delay(0.01, () => l.push(9)); let s = ""; l.forEach((x) => { task.wait(0.02); s += x; }); print(s);
 
 //@ generic function item type map
@@ -1407,6 +1407,17 @@ print(new Pool().tick());
 //@ a function adds to the list
 //= fixed: values that the callback adds are not visited
 const l = [1, 2]; let n = 0; const add = (x: number) => { if (n++ < 20) l.push(x); }; l.forEach((x) => add(x)); print(l.size()); l.forEach(add); print(l.size());
+
+//@ a method of another file adds to the list
+//= fixed: values that the callback adds are not visited
+import { Bag } from "./bag";
+const bag = new Bag(); bag.items.forEach((x) => bag.add(x)); print(bag.items.join()); print(bag.items.map((x) => bag.add(x)).join(), bag.items.size());
+bag.emit(() => bag.on(() => print("late"))); bag.on(() => bag.on(() => print("later"))); bag.emit(); bag.emit();
+//@@ bag
+export class Bag { items = [1, 2, 3]; private left = 5; private handlers = new Array<() => void>(); add(x: number) { if (this.left-- > 0) this.items.push(x * 10); return x; } on(f: () => void) { this.handlers.push(f); } emit(first?: () => void) { if (first) this.on(first); this.handlers.forEach((f) => f()); } }
+
+//@ lists with a place for each id are visited as before
+const a: number[] = []; a[70] = 1; a[5000] = 2; const show = (x: number) => print(x); const f = [show]; let sum = 0; a.forEach((x, i) => { f[0](x); sum += i; }); print(sum);
 
 //@ the next index is written
 //= fixed: values that the callback adds are not visited

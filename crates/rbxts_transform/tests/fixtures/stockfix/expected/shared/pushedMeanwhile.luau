@@ -4,10 +4,10 @@
 local function forEach()
 	local list = { 1, 2, 3 }
 	local calls = 0
-	for _k = 1, #list do
-		local x = list[_k]
-		if x == nil then
-			continue
+	local _firstNew = #list + 1
+	for _k, x in list do
+		if _k == _firstNew then
+			break
 		end
 		local _original = calls
 		calls += 1
@@ -26,10 +26,10 @@ local function values()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#list)
-	for _k = 1, #list do
-		local x = list[_k]
-		if x == nil then
-			continue
+	local _firstNew = #list + 1
+	for _k, x in list do
+		if _k == _firstNew then
+			break
 		end
 		table.insert(list, x)
 		_newValue[_k] = x * 2
@@ -38,10 +38,10 @@ local function values()
 	-- ▼ ReadonlyArray.filter ▼
 	local _newValue_1 = {}
 	local _length = 0
-	for _k = 1, #list do
-		local x = list[_k]
-		if x == nil then
-			continue
+	local _firstNew_1 = #list + 1
+	for _k, x in list do
+		if _k == _firstNew_1 then
+			break
 		end
 		table.insert(list, 3)
 		if x == 3 then
@@ -53,10 +53,10 @@ local function values()
 	-- ▼ ReadonlyArray.mapFiltered ▼
 	local _newValue_2 = {}
 	local _length_1 = 0
-	for _k = 1, #list do
-		local x = list[_k]
-		if x == nil then
-			continue
+	local _firstNew_2 = #list + 1
+	for _k, x in list do
+		if _k == _firstNew_2 then
+			break
 		end
 		local function add()
 			table.insert(list, 1, 0)
@@ -89,10 +89,10 @@ local function searches()
 	end
 	-- ▼ ReadonlyArray.find ▼
 	local found
-	for _k = 1, #list do
-		local x = list[_k]
-		if x == nil then
-			continue
+	local _firstNew = #list + 1
+	for _i, x in list do
+		if _i == _firstNew then
+			break
 		end
 		table.insert(list, 5)
 		if x == 5 then
@@ -112,10 +112,10 @@ local function searches()
 	-- ▲ ReadonlyArray.findIndex ▲
 	-- ▼ ReadonlyArray.some ▼
 	local some = false
-	for _k = 1, #list do
-		local x = list[_k]
-		if x == nil then
-			continue
+	local _firstNew_1 = #list + 1
+	for _k, x in list do
+		if _k == _firstNew_1 then
+			break
 		end
 		list[#list + 1] = 6
 		if x == 6 then
@@ -126,10 +126,10 @@ local function searches()
 	-- ▲ ReadonlyArray.some ▲
 	-- ▼ ReadonlyArray.every ▼
 	local every = true
-	for _k = 1, #list do
-		local x = list[_k]
-		if x == nil then
-			continue
+	local _firstNew_2 = #list + 1
+	for _k, x in list do
+		if _k == _firstNew_2 then
+			break
 		end
 		table.insert(list, #list + 1, 7)
 		if x == 7 then
@@ -156,11 +156,11 @@ function Queue:constructor()
 end
 function Queue:run()
 	local seen = {}
-	local _list = self.jobs
-	for _k = 1, #_list do
-		local job = _list[_k]
-		if job == nil then
-			continue
+	local _jobs = self.jobs
+	local _firstNew = #_jobs + 1
+	for _k, job in _jobs do
+		if _k == _firstNew then
+			break
 		end
 		table.insert(seen, job)
 		table.remove(self.jobs, 1)
@@ -195,19 +195,19 @@ function Pool:add(item)
 	end
 end
 function Pool:throughMethod()
-	local _list = self.items
-	for _k = 1, #_list do
-		local item = _list[_k]
-		if item == nil then
-			continue
+	local _items = self.items
+	local _firstNew = #_items + 1
+	for _k, item in _items do
+		if _k == _firstNew then
+			break
 		end
 		self:add(item)
 	end
 	local items = self.items
-	for _k = 1, #items do
-		local item = items[_k]
-		if item == nil then
-			continue
+	local _firstNew_1 = #items + 1
+	for _k, item in items do
+		if _k == _firstNew_1 then
+			break
 		end
 		self:add(item)
 	end
@@ -226,17 +226,17 @@ local function throughFunction()
 			table.insert(list, x)
 		end
 	end
-	for _k = 1, #list do
-		local x = list[_k]
-		if x == nil then
-			continue
+	local _firstNew = #list + 1
+	for _k, x in list do
+		if _k == _firstNew then
+			break
 		end
 		add(x)
 	end
-	for _k = 1, #list do
-		local _v = list[_k]
-		if _v == nil then
-			continue
+	local _firstNew_1 = #list + 1
+	for _k, _v in list do
+		if _k == _firstNew_1 then
+			break
 		end
 		add(_v, _k - 1, list)
 	end
@@ -263,27 +263,27 @@ local function throughCallbacks()
 		end
 	end
 	table.insert(plain, again)
-	for _k = 1, #plain do
-		local run = plain[_k]
-		if run == nil then
-			continue
+	local _firstNew = #plain + 1
+	for _k, run in plain do
+		if _k == _firstNew then
+			break
 		end
 		run()
 	end
 	table.insert(listeners, {
 		run = listen,
 	})
-	for _k = 1, #listeners do
-		local listener = listeners[_k]
-		if listener == nil then
-			continue
+	local _firstNew_1 = #listeners + 1
+	for _k, listener in listeners do
+		if _k == _firstNew_1 then
+			break
 		end
 		listener.run()
 	end
-	for _k = 1, #listeners do
-		local _param = listeners[_k]
-		if _param == nil then
-			continue
+	local _firstNew_2 = #listeners + 1
+	for _k, _param in listeners do
+		if _k == _firstNew_2 then
+			break
 		end
 		local run = _param.run
 		run()
@@ -292,10 +292,10 @@ local function throughCallbacks()
 end
 local function byIndex()
 	local list = { 1, 2 }
-	for _k = 1, #list do
-		local x = list[_k]
-		if x == nil then
-			continue
+	local _firstNew = #list + 1
+	for _k, x in list do
+		if _k == _firstNew then
+			break
 		end
 		local i = _k - 1
 		if i < 9 then
@@ -303,7 +303,11 @@ local function byIndex()
 		end
 	end
 	local same = { 1, 2 }
+	local _firstNew_1 = #same + 1
 	for _k, x in same do
+		if _k == _firstNew_1 then
+			break
+		end
 		local i = _k - 1
 		same[i + 1] = x * 2
 	end
@@ -316,17 +320,104 @@ end
 local function replaced()
 	local list = { 1, 2 }
 	local seen = {}
-	local _list = list
-	for _k = 1, #_list do
-		local x = _list[_k]
-		if x == nil then
-			continue
+	local _exp = list
+	local _firstNew = #_exp + 1
+	for _k, x in _exp do
+		if _k == _firstNew then
+			break
 		end
 		table.insert(seen, x)
 		table.insert(list, x)
 		list = { 7, 8, 9 }
 	end
 	return seen
+end
+-- what the callback calls isn't known here: a method of another file, or a function that somebody gave
+local Shelf = setmetatable({}, {
+	__tostring = function()
+		return "Shelf"
+	end,
+})
+Shelf.__index = Shelf
+function Shelf.new(pool, sold)
+	local self = setmetatable({}, Shelf)
+	self:constructor(pool, sold)
+	return self
+end
+function Shelf:constructor(pool, sold)
+	self.pool = pool
+	self.sold = sold
+end
+function Shelf:sell()
+	local _items = self.pool.items
+	local _firstNew = #_items + 1
+	for _k, item in _items do
+		if _k == _firstNew then
+			break
+		end
+		self.sold(item)
+	end
+	local _items_1 = self.pool.items
+	-- ▼ ReadonlyArray.filter ▼
+	local _newValue = {}
+	local _length = 0
+	local _firstNew_1 = #_items_1 + 1
+	for _k, item in _items_1 do
+		if _k == _firstNew_1 then
+			break
+		end
+		self.sold(item)
+		if item > 0 then
+			_length += 1
+			_newValue[_length] = item
+		end
+	end
+	-- ▲ ReadonlyArray.filter ▲
+	return _newValue
+end
+local function throughOthers()
+	local pool = Pool.new()
+	return Shelf.new(pool, function(item)
+		return pool:add(item)
+	end):sell()
+end
+-- a list that nothing else has, and one that has a place for each id
+local function ownLists(list, call)
+	-- ▼ ReadonlyArray.map ▼
+	local doubles = table.create(#list)
+	for _k, x in list do
+		doubles[_k] = x * 2
+	end
+	-- ▲ ReadonlyArray.map ▲
+	local results = {}
+	for _, x in doubles do
+		table.insert(results, call(x))
+	end
+	local byId = {}
+	byId[71] = 1
+	byId[9001] = 2
+	local sum = 0
+	for _k, x in byId do
+		local id = _k - 1
+		local _readable = sum
+		sum = _readable + call(x) * id
+	end
+	local _firstNew = #list + 1
+	for _k, x in list do
+		if _k == _firstNew then
+			break
+		end
+		call(x)
+	end
+	local _length = #results
+	local _array = table.move(results, 1, _length, 1, table.create(_length + 1))
+	_array[_length + 1] = sum
+	return _array
+end
+local function runOwnLists()
+	return ownLists({ 1, 2 }, function(x)
+		return x + 1
+	end)
 end
 return {
 	forEach = forEach,
@@ -336,8 +427,12 @@ return {
 	throughCallbacks = throughCallbacks,
 	byIndex = byIndex,
 	replaced = replaced,
+	ownLists = ownLists,
 	Queue = Queue,
 	runQueue = runQueue,
 	Pool = Pool,
 	throughMethod = throughMethod,
+	Shelf = Shelf,
+	throughOthers = throughOthers,
+	runOwnLists = runOwnLists,
 }
