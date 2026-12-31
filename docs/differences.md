@@ -82,6 +82,7 @@ built with roblox-ts. Packages built with roblox-ts work here.
 | | roblox-ts | here |
 | --- | --- | --- |
 | A file past Luau's limits, such as 200 local variables in a function | builds, and then fails to load in Roblox | an error at the code. Luau's own compiler reads every file |
+| Expressions that leave locals behind (`get()?.a?.b`, `list.map(…)`) in a function that comes close to 200 | the file fails to load | they get a `do … end` with the statement that they are for |
 | `//!native` after a licence or another comment | stands below `local TS`, where Luau ignores it | stands above the first code, like every directive that leads the file |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
 | JSX entity that is no character (`&#x110000;`) | the compiler crashes | an error at its place |

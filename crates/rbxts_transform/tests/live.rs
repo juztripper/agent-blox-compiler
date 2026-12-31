@@ -254,7 +254,9 @@ fn hoists_and_root_insertions_keep_call_order() {
     );
     let spilled = luau("spilled.luau");
     assert!(
-        spilled.contains("local __first = 0\nlocal _spill = {}\n_spill.named = 2\nlocal __second = _spill.named\n"),
+        spilled.contains(
+            "local __first = 0\nlocal __second\ndo\n\tlocal _spill = {}\n\t_spill.named = 2\n\t__second = _spill.named\nend\n"
+        ),
         "{spilled}"
     );
 }

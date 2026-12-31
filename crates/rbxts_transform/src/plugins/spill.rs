@@ -31,6 +31,7 @@ use super::luau_walk::{Visit, walk_statements};
 use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::TransformState;
 use crate::shared::diagnostics::{internal_error, named_message, node_range, suggestion};
+use crate::util::narrow_locals::narrow_locals;
 
 /// The most local registers Luau allows in one function, the main chunk included.
 pub const LUAU_MAX_LOCALS: u32 = 200;
@@ -228,6 +229,13 @@ fn main_pressure(statements: &[Stmt]) -> Pressure {
     most
 }
 
+/// Whether a function comes close to Luau's limits. (The count can be a little less than Luau's.)
+pub(crate) fn is_crowded(statements: &[Stmt], parameters: usize) -> bool {
+    let mut most = Pressure::default();
+    block_pressure(statements, parameters as u32, &mut most);
+    most.locals > LUAU_MAX_LOCALS - 20 || most.registers > LUAU_MAX_REGISTERS - 20
+}
+
 /// The level a `--!optimize N` directive among the file's leading comments sets, if it has one.
 fn optimize_directive(statements: &[Stmt]) -> Option<u32> {
     statements
@@ -271,10 +279,13 @@ pub(crate) fn check_main_chunk(state: &mut TransformState<'_>, statements: &mut 
             spilled_at = spill(state, statements);
         }
     }
-    state.plugin_file.load_check = Some(LoadCheck {
-        statement_ends: statement_ends(state, spilled_at),
-        directive: optimize_directive(statements),
-    });
+    let mut statement_ends = statement_ends(state, spilled_at);
+    if let Some(places) = narrow_locals(statements) {
+        for (end, _) in &mut statement_ends {
+            *end = end.checked_sub(1).and_then(|last| places.get(last)).map_or(*end, |place| place + 1);
+        }
+    }
+    state.plugin_file.load_check = Some(LoadCheck { statement_ends, directive: optimize_directive(statements) });
 }
 
 /// Where Luau refused a file.
@@ -594,6 +605,7 @@ fn spill(state: &mut TransformState<'_>, statements: &mut Vec<Stmt>) -> Option<u
                 _ => false,
             }
         }
+        Visit::Body { .. } => {}
         Visit::Expr(expr) => {
             let field = match &*expr {
                 Expr::TemporaryIdentifier(t) => spill.fields.get(&SpillableLocal::Temporary(t.id)),

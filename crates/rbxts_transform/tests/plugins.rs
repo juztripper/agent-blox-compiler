@@ -816,16 +816,17 @@ fn luau_decides_every_file_plugins_emitted_into() {
     at_line(&report, "export const v201 = [201];");
     assert!(!project.out_exists());
 
-    // 197 tables, a hoist, an import and its use: 200, and `local TS` (added after the transform) makes 201
+    // 198 tables, an import and its use: 200, and `local TS` (added after the transform) makes 201. (The hoist is only
+    // there for its `print`.)
     let report = build(
         &("import { impl } from \"./runtime\";\n".to_owned()
-            + &tables(197)
+            + &tables(198)
             + "print(probeHoist([0]));\nexport const u = impl(\"\", 0);\n"),
     );
     fails(&report);
 
     // `local la, lb = 1, mk()` takes two
-    let report = build(&(tables(198) + "const [la, lb] = [1, mk()];\nprint(la, lb, probeHoist([0]));\n"));
+    let report = build(&(tables(199) + "const [la, lb] = [1, mk()];\nprint(la, lb, probeHoist([0]));\n"));
     fails(&report);
 
     // locals a plugin's prereqs add: one `compile_call` binds (`nx ?? …`), one inside a `do` block, two at once

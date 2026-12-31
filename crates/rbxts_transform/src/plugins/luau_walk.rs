@@ -11,6 +11,13 @@ pub(crate) enum Visit<'a> {
     Declared(&'a [AnyIdentifier]),
     /// The name of a `local function`, before it is walked as an expression.
     LocalFunction(&'a Expr),
+    /// The statements of a function, before they are walked, and the number of its parameters.
+    Body {
+        /// With `self`.
+        parameters: usize,
+        /// The visitor may change them.
+        statements: &'a mut Vec<Stmt>,
+    },
 }
 
 /// Walks `statements` in order, nested blocks and function bodies included.
@@ -59,11 +66,13 @@ fn walk_statement(statement: &mut Stmt, f: &mut dyn FnMut(Visit<'_>)) {
             }
             walk_expr(&mut d.name, f);
             f(Visit::Declared(&d.parameters));
+            f(Visit::Body { parameters: d.parameters.len(), statements: &mut d.statements });
             walk_statements(&mut d.statements, f);
         }
         Stmt::MethodDeclaration(m) => {
             walk_expr(&mut m.expression, f);
             f(Visit::Declared(&m.parameters));
+            f(Visit::Body { parameters: m.parameters.len() + 1, statements: &mut m.statements });
             walk_statements(&mut m.statements, f);
         }
         Stmt::VariableDeclaration(v) => {
@@ -122,6 +131,7 @@ fn walk_expr(expr: &mut Expr, f: &mut dyn FnMut(Visit<'_>)) {
         Expr::Parenthesized(p) => walk_expr(&mut p.expression, f),
         Expr::Function(function) => {
             f(Visit::Declared(&function.parameters));
+            f(Visit::Body { parameters: function.parameters.len(), statements: &mut function.statements });
             walk_statements(&mut function.statements, f);
         }
         Expr::Binary(b) => {

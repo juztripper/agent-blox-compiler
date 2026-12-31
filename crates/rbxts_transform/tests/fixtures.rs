@@ -704,16 +704,25 @@ fn luau_limits() {
     let folder = project.root.join("src/shared");
     std::fs::remove_dir_all(&folder).unwrap();
     std::fs::create_dir_all(&folder).unwrap();
-    // each `filter` leaves its variables in the function
-    let filters =
-        |count: usize| (0..count).map(|i| format!("\t\tprint(list.filter(x => x > {i}));\n")).collect::<String>();
-    let class = |count| format!("export class Shop {{\n\topen(list: number[]) {{\n{}\t}}\n}}\n", filters(count));
-    std::fs::write(folder.join("fits.ts"), format!("print(1);\n{}", class(60))).unwrap();
-    std::fs::write(folder.join("large.ts"), format!("print(1);\n{}", class(120))).unwrap();
+    let class = |body: &str| format!("print(1);\nexport class Shop {{\n\topen(list: number[]) {{\n{body}\t}}\n}}\n");
+    let lines = |count: usize, line: &str| {
+        (0..count).map(|i| format!("\t\t{}\n", line.replace('$', &i.to_string()))).collect::<String>()
+    };
+    // what these leave behind in the function goes into blocks, but not the variables of the program
+    let get = "declare function get(i: number): { a?: { b?: { c?: number } } } | undefined;\n";
+    let chains =
+        lines(120, "if (get($)?.a?.b?.c) print($);") + &lines(90, "const v$ = get($)?.a?.b?.c ?? list.size();");
+    let filters = lines(120, "print(list.filter((x) => x > $));") + &lines(90, "const l$ = list.map((x) => x + $);");
+    std::fs::write(folder.join("fits.ts"), get.to_owned() + &class(&chains)).unwrap();
+    std::fs::write(folder.join("fitsToo.ts"), class(&filters)).unwrap();
+    // the file's own statements
+    std::fs::write(folder.join("fitsAsWell.ts"), format!("{get}{}export {{}};\n", chains.replace("list.size()", "1")))
+        .unwrap();
+    std::fs::write(folder.join("large.ts"), class(&lines(210, "const v$ = list.size();"))).unwrap();
     let report = build(&project.root, false, &[]);
     for file in &report.files {
         let messages: Vec<_> = file.diagnostics.iter().map(|d| flatten_diagnostic_message(*d, "\n")).collect();
-        if file.file_name.ends_with("fits.ts") {
+        if !file.file_name.ends_with("large.ts") {
             assert!(messages.is_empty(), "{messages:?}");
             continue;
         }
@@ -723,7 +732,7 @@ fn luau_limits() {
             assert!(message.contains(part), "{message}");
         }
     }
-    assert_eq!(report.files.len(), 2);
+    assert_eq!(report.files.len(), 4);
 }
 
 /// What `stockfix/src/shared/luauTuples.ts` may do with Luau code is a mistake with a TypeScript function. A misplaced
