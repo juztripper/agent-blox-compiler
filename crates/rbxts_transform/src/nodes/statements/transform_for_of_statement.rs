@@ -26,6 +26,7 @@ use crate::util::convert_to_indexable_expression::convert_to_indexable_expressio
 use crate::util::create_hoist_declaration::create_hoist_declaration;
 use crate::util::create_spread_loop::add_unsupported_iteration_diagnostic;
 use crate::util::ensure_transform_order::ensure_transform_order;
+use crate::util::generator_loops::{EarlyExits, close_generator};
 use crate::util::get_literal_number_value::get_literal_number_value;
 use crate::util::symbols::{check_unvalidated_loop_name, validate_identifier};
 use crate::util::traversal::skip_downwards;
@@ -209,10 +210,17 @@ fn transform_tuple_while_loop(
 fn transform_generator_loop(
     state: &mut TransformState<'_>,
     mut prereqs: Prereqs,
-    initializer: P<Node>,
-    expression: Expr,
+    node: P<Node>,
+    mut expression: Expr,
     statements: Vec<Stmt>,
 ) -> Vec<Stmt> {
+    let for_of = node.as_for_in_or_of_statement();
+    let initializer = for_of.initializer;
+    let iterator = state.generator_loops.get(&node).cloned();
+    if let Some(iterator) = &iterator {
+        prereqs.push(create::local(iterator.clone(), Some(expression)));
+        expression = iterator.clone().into();
+    }
     let next = prereqs.push_to_var(create::property(convert_to_indexable_expression(expression), "next"), "next");
     let result = temp_id("result");
     let mut bindings = Vec::new();
@@ -226,6 +234,11 @@ fn transform_generator_loop(
     body.extend(bindings);
     body.extend(statements);
     prereqs.push(create::while_stmt(create::bool(true), body));
+    if let Some(iterator) = iterator
+        && EarlyExits::of(for_of.statement).breaks
+    {
+        prereqs.push(create::call_statement(close_generator(state, node, iterator)));
+    }
     prereqs.statements
 }
 
@@ -378,6 +391,10 @@ pub fn transform_for_of_statement(state: &mut TransformState<'_>, node: P<Node>)
     let live = crate::plugins::live::push(state, || {
         LiveFrame::with_extra(&prereqs.statements, crate::plugins::live::Extra::ForOf(node))
     });
+    // rbxts-rs: before the body, whose `return`s close the iterator
+    if kind == LoopKind::Generator && EarlyExits::of(for_of.statement).any() {
+        state.generator_loops.insert(node, temp_id("iterator"));
+    }
     let mut statements = transform_body(state, for_of.statement);
     crate::plugins::live::pop(state, live);
 
@@ -408,7 +425,7 @@ pub fn transform_for_of_statement(state: &mut TransformState<'_>, node: P<Node>)
                 bind_tuple(state, initializer, &mut initializers, get_fixed_tuple_ids(tuple))
             }
         },
-        LoopKind::Generator => return transform_generator_loop(state, prereqs, initializer, expression, statements),
+        LoopKind::Generator => return transform_generator_loop(state, prereqs, node, expression, statements),
         LoopKind::Unsupported => {
             add_unsupported_iteration_diagnostic(state, for_of.expression, t);
             return prereqs.statements;
@@ -455,9 +472,12 @@ pub(crate) fn live_head(state: &mut TransformState<'_>, node: P<Node>) -> (u32, 
                 None => return (2 + for_initializer_locals(state, initializer), 0),
             },
         },
-        // `local _next = iterator.next` before a `while` loop, `local _result = _next()` in it, then `local x =
-        // _result.value` or the pattern's temporary
-        LoopKind::Generator => return (2 + value_binding_locals(state, initializer), 0),
+        // `local _next = iterator.next` before a `while` loop (after `local _iterator = …` when it is closed), `local
+        // _result = _next()` in it, then `local x = _result.value` or the pattern's temporary
+        LoopKind::Generator => {
+            let iterator = u32::from(EarlyExits::of(for_of.statement).any());
+            return (2 + iterator + value_binding_locals(state, initializer), 0);
+        }
         LoopKind::Unsupported => return (0, 0),
     };
     (variables + locals, crate::plugins::live::generic_for_hidden(variables))

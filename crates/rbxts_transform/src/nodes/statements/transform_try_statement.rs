@@ -11,6 +11,7 @@ use crate::nodes::binding::transform_binding_name::transform_binding_name;
 use crate::nodes::statements::transform_continue_statement::create_continue;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::plugins::live::LiveFrame;
+use crate::util::generator_loops::close_loops_around;
 use crate::util::is_blocked_by_try_statement::{is_break_blocked_by_try_statement, is_return_blocked_by_try_statement};
 use crate::util::symbols::rename_unusable_identifier;
 
@@ -150,19 +151,22 @@ fn transform_flow_control(
             flow_control_cases.push(FlowControlCase {
                 condition: create_flow_control_condition(state, node, exit_type_id, "TRY_RETURN"),
                 statements: vec![Stmt::Return(ReturnStatement {
-                    expressions: vec![exit_type_id.clone(), returns_id.clone()],
+                    expressions: close_loops_around(state, parent, vec![exit_type_id.clone(), returns_id.clone()]),
                 })],
             });
             if break_blocked {
                 return collapse_flow_control_cases(exit_type_id, flow_control_cases);
             }
         } else {
+            let values = create::call(
+                globals::unpack(),
+                vec![returns_id.clone(), create::number(1.0), create::property(returns_id.clone(), "n")],
+            );
             flow_control_cases.push(FlowControlCase {
                 condition: create_flow_control_condition(state, node, exit_type_id, "TRY_RETURN"),
-                statements: vec![create::return_stmt(create::call(
-                    globals::unpack(),
-                    vec![returns_id.clone(), create::number(1.0), create::property(returns_id.clone(), "n")],
-                ))],
+                statements: vec![Stmt::Return(ReturnStatement {
+                    expressions: close_loops_around(state, parent, vec![values]),
+                })],
             });
         }
     }

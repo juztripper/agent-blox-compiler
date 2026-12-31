@@ -84,18 +84,7 @@ local function yields(flag)
 	return TS.makeGenerator(function(_yield)
 		local v = if flag then _yield(1) else 2
 		print((_yield(v)))
-		local _next = inner().next
-		local _currentInput
-		local _returnValue
-		while true do
-			local _result = _next(_currentInput)
-			if _result.done then
-				_returnValue = _result.value
-				break
-			end
-			_currentInput = _yield(_result.value)
-		end
-		local w = _returnValue
+		local w = TS.yieldAll(_yield, inner())
 		return w
 	end)
 end

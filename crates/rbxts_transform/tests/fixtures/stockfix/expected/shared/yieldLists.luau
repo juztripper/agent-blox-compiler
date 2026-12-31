@@ -194,15 +194,7 @@ local function generators()
 		return TS.makeGenerator(function(_yield)
 			_yield(tree.value)
 			for _, child in tree.children do
-				local _next = walk(child).next
-				local _currentInput
-				while true do
-					local _result = _next(_currentInput)
-					if _result.done then
-						break
-					end
-					_currentInput = _yield(_result.value)
-				end
+				TS.yieldAll(_yield, walk(child))
 			end
 		end)
 	end
@@ -241,15 +233,7 @@ local function iterable()
 	end
 	local function all(values)
 		return TS.makeGenerator(function(_yield)
-			local _next = values.next
-			local _currentInput
-			while true do
-				local _result = _next(_currentInput)
-				if _result.done then
-					break
-				end
-				_currentInput = _yield(_result.value)
-			end
+			TS.yieldAll(_yield, values)
 		end)
 	end
 	local _array = {}

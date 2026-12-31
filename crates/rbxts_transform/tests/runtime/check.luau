@@ -8,6 +8,7 @@ local task = require("@lune/task")
 local runtime = require("./load")
 
 local suites = {
+	cleanup = require("./cleanup_spec"),
 	import = require("./import_spec"),
 	instanceof = require("./instanceof_spec"),
 	Promise = require("./promise_spec"),

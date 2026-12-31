@@ -158,15 +158,7 @@ local function nested()
 					_yield_1(#b)
 				end)
 			end
-			local _next = inner(1, 2).next
-			local _currentInput
-			while true do
-				local _result = _next(_currentInput)
-				if _result.done then
-					break
-				end
-				_currentInput = _yield(_result.value)
-			end
+			TS.yieldAll(_yield, inner(1, 2))
 		end)
 	end
 	local _array = {}

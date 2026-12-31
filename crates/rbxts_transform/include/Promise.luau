@@ -13,7 +13,8 @@
 	6. An error in an `onCancel` hook is reported, and the cancellation goes on.
 	7. `retry` and `retryWithDelay` try again when the callback throws before it returns a promise.
 	8. The error of `timeout` has the exact seconds.
-	9. `expect` throws the rejection value as it is, without this file's position before a string.
+	9. RuntimeLib replaces `_closeThread`, so that closing a thread runs the `finally` blocks that it is inside of.
+	10. `expect` throws the rejection value as it is, without this file's position before a string.
 ]]
 
 local ERROR_NON_PROMISE_IN_LIST = "Non-promise value passed into %s at index %s"
@@ -237,6 +238,7 @@ local Promise = {
 	_getTime = os.clock,
 	_timeEvent = game:GetService("RunService").Heartbeat,
 	_unhandledRejectionCallbacks = {},
+	_closeThread = coroutine.close,
 }
 Promise.prototype = {}
 Promise.__index = Promise.prototype
@@ -1473,7 +1475,7 @@ function Promise.prototype:cancel()
 	-- When the promise's own thread cancels it, directly or through something that it calls, the thread can't be
 	-- closed yet. `_finalize` does that as soon as it waits.
 	if coroutine.status(self._thread) == "suspended" then
-		coroutine.close(self._thread)
+		Promise._closeThread(self._thread)
 	end
 
 	if self._parent then
@@ -1930,7 +1932,7 @@ function Promise.prototype:_finalize()
 		self._consumers = nil
 	end
 
-	task.defer(coroutine.close, self._thread)
+	task.defer(Promise._closeThread, self._thread)
 end
 
 --[=[

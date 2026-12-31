@@ -10,6 +10,7 @@ use crate::classes::prereqs::Prereqs;
 use crate::classes::transform_state::{TransformState, TryUse};
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::util::ensure_transform_order::ensure_transform_order;
+use crate::util::generator_loops::close_loops_around;
 use crate::util::is_blocked_by_try_statement::is_return_blocked_by_try_statement;
 use crate::util::traversal::skip_downwards;
 use crate::util::types::{get_first_defined_symbol, is_lua_tuple_type, is_possibly_undefined};
@@ -25,6 +26,7 @@ fn is_tuple_macro(state: &mut TransformState<'_>, expression: P<Node>) -> bool {
 fn create_return(state: &mut TransformState<'_>, node: P<Node>, expressions: Vec<Expr>) -> Stmt {
     // rbxts-rs: roblox-ts starts at `node`, which can be a function that is returned
     let parent = node.parent().expect("a returned value has a parent");
+    let expressions = close_loops_around(state, parent, expressions);
     if !is_return_blocked_by_try_statement(parent) {
         return Stmt::Return(ReturnStatement { expressions });
     }
