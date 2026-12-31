@@ -312,6 +312,42 @@ fn temporary_names_never_capture_or_hide_the_program_names() {
 }
 
 #[test]
+fn a_temporary_that_two_functions_declare_has_a_free_name_in_both() {
+    // `new(error)` and `constructor(error)`, with another temporary beside it in the second alone, and a local of the
+    // program there
+    let mut ids = TempIds::new();
+    let (parameter, other) = (ids.temp_id("error"), ids.temp_id("error"));
+    let (taken, value) = (ids.temp_id("size"), ids.temp_id("size"));
+    let statements = vec![
+        function_declaration(
+            false,
+            id("new"),
+            vec![parameter.clone().into(), taken.clone().into()],
+            false,
+            vec![print(vec![parameter.clone().into(), taken.clone().into()])],
+        ),
+        function_declaration(
+            false,
+            id("constructor"),
+            vec![parameter.clone().into(), taken.clone().into()],
+            false,
+            vec![
+                local(other.clone(), Some(number(1.0))),
+                local(any_id("_size"), Some(number(2.0))),
+                local(value.clone(), Some(number(3.0))),
+                print(vec![parameter.into(), other.into(), taken.into(), value.into(), id("_size")]),
+            ],
+        ),
+    ];
+    assert_eq!(
+        render_lines(statements),
+        "function new(_error, _size_1)\n\tprint(_error, _size_1)\nend\n\
+         function constructor(_error, _size_1)\n\tlocal _error_1 = 1\n\tlocal _size = 2\n\tlocal _size_2 = 3\n\t\
+         print(_error, _error_1, _size_1, _size_2, _size)\nend\n"
+    );
+}
+
+#[test]
 fn blocks_and_empty_bodies() {
     let statements = vec![
         do_stmt(vec![]),

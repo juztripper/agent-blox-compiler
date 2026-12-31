@@ -23,6 +23,10 @@
 //!   S, before that use: it would hide the temporary from it;
 //! - S is a `for` loop with a variable of that name beside the temporary, which is read.
 //!
+//! A temporary can be declared more than once: a constructor's parameter in `new` and in `constructor`, or a local in
+//! the increment of a `for` loop, which is written before each `continue`. Its name has to be free in each of these scopes,
+//! and is taken in each of them.
+//!
 //! A temporary without a name that nothing reads (the key of `for _, v in list`) may hide another one of these, or an
 //! outer `_` of the program that isn't used below it, so that a loop in a loop or in `function(_, input)` has `_` too.
 //!
@@ -96,23 +100,28 @@ pub(crate) fn solve_temp_ids(root: Root) -> TempNames {
         let mut input = format!("_{}", temp.name);
         // TypeScript records the last try under the name it settled on, so this only helps a name that was free
         let mut i = last_try.get(&(scope, input.clone())).copied().unwrap_or(1);
+        let scopes = solver.declaring_scopes(scope, &appearances[&temp.id]);
         let is_unused = temp.name.is_empty() && appearances[&temp.id].len() == 1 && !iterated.contains_key(&temp.id);
         let is_taken = |name: &str| {
-            let declared = if is_unused {
-                solver.is_taken_for_unused(scope, name)
-            } else {
-                solver.has_id(scope, name) || solver.user_declares(scope, name)
+            let is_taken_in = |&scope: &usize| {
+                let declared = if is_unused {
+                    solver.is_taken_for_unused(scope, name)
+                } else {
+                    solver.has_id(scope, name) || solver.user_declares(scope, name)
+                };
+                declared || captures.get(name).is_some_and(|scopes| scopes.contains(scope))
             };
-            declared
-                || captures.get(name).is_some_and(|scopes| scopes.contains(scope))
-                || appearances[&temp.id].iter().any(|&(used_in, seq)| solver.hides(used_in, seq, scope, name))
+            scopes.iter().any(is_taken_in)
+                || appearances[&temp.id].iter().any(|&(used_in, seq)| solver.hides(used_in, seq, &scopes, name))
         };
         while is_taken(&input) {
             input = format!("_{}{separator}{i}", temp.name);
             i += 1;
         }
         last_try.insert((scope, input.clone()), i);
-        solver.declare(scope, Cow::Owned(input.clone()));
+        for &scope in &scopes {
+            solver.declare(scope, Cow::Owned(input.clone()));
+        }
         if is_unused {
             solver.unused.insert((scope, input.clone()), ());
         }
@@ -300,11 +309,23 @@ impl<'a> Solver<'a> {
         captures
     }
 
-    /// rbxts-rs: whether the program declares `id` before `seq` in `scope` or a scope around it below `top`, hiding a
-    /// temporary of scope `top` named `id` from its appearance at `seq`.
-    fn hides(&self, mut scope: usize, seq: usize, top: usize, id: &str) -> bool {
+    /// rbxts-rs: the scope that a temporary was met in first, and each other one that isn't inside of those before it.
+    fn declaring_scopes(&self, first: usize, appearances: &[(usize, usize)]) -> Vec<usize> {
+        let mut scopes = vec![first];
+        for &(used_in, _) in appearances {
+            let mut around = std::iter::successors(Some(used_in), |&s| self.parents[s]);
+            if !around.any(|scope| scopes.contains(&scope)) {
+                scopes.push(used_in);
+            }
+        }
+        scopes
+    }
+
+    /// rbxts-rs: whether the program declares `id` before `seq` in `scope` or a scope around it below one of `tops`, hiding
+    /// a temporary of those scopes named `id` from its appearance at `seq`.
+    fn hides(&self, mut scope: usize, seq: usize, tops: &[usize], id: &str) -> bool {
         let Some(declarations) = self.user_declarations.get(id) else { return false };
-        while scope != top {
+        while !tops.contains(&scope) {
             if declarations.iter().any(|&(s, declared_at)| s == scope && declared_at < seq) {
                 return true;
             }

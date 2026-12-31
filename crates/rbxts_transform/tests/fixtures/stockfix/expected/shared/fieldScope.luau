@@ -212,6 +212,45 @@ local function unusableNames()
 	local item = Item.new(3)
 	return { item.size, item["end"] }
 end
+-- the constructor has temporaries of its own, which must not hide a renamed parameter
+local result = 3
+local function besideTemporaries()
+	local Item = setmetatable({}, {
+		__tostring = function()
+			return "Item"
+		end,
+	})
+	Item.__index = Item
+	function Item.new(_result, run, _error)
+		local self = setmetatable({}, Item)
+		self:constructor(_result, run, _error)
+		return self
+	end
+	function Item:constructor(_result, run, _error)
+		local _exp = { 1, 2 }
+		local _arg0 = function(a, b)
+			return a + b
+		end
+		-- ▼ ReadonlyArray.reduce ▼
+		local _result_1 = result
+		for _i = 1, #_exp do
+			_result_1 = _arg0(_result_1, _exp[_i], _i - 1, _exp)
+		end
+		-- ▲ ReadonlyArray.reduce ▲
+		self.total = _result_1
+		local _success, _error_1 = pcall(function()
+			run()
+		end)
+		if not _success then
+			self.total += _error_1
+		end
+		self.message = `{_error} {_result}`
+	end
+	local item = Item.new(7, function()
+		error(10, 0)
+	end, "not enough")
+	return { item.total, item.message }
+end
 return {
 	parameter = parameter,
 	parameterProperty = parameterProperty,
@@ -219,4 +258,5 @@ return {
 	beforeSuper = beforeSuper,
 	ownName = ownName,
 	unusableNames = unusableNames,
+	besideTemporaries = besideTemporaries,
 }

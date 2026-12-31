@@ -100,3 +100,32 @@ export function unusableNames() {
 	const item = new Item(3);
 	return [item.size, item.end];
 }
+
+// the constructor has temporaries of its own, which must not hide a renamed parameter
+const result = 3;
+export function besideTemporaries() {
+	class Item {
+		total = [1, 2].reduce((a, b) => a + b, result);
+		message: unknown;
+		constructor(
+			result: number,
+			run: () => void,
+			error: string,
+		) {
+			try {
+				run();
+			} catch (error) {
+				this.total += error as number;
+			}
+			this.message = `${error} ${result}`;
+		}
+	}
+	const item = new Item(
+		7,
+		() => {
+			throw 10;
+		},
+		"not enough",
+	);
+	return [item.total, item.message];
+}

@@ -6,5 +6,6 @@ return {
 		{ call = "beforeSuper", expect = { "local made", "local", "outer", "outer made", " made" } },
 		{ call = "ownName", expect = { 5, 3 } },
 		{ call = "unusableNames", expect = { 40, 7 } },
+		{ call = "besideTemporaries", expect = { 16, "not enough 7" } },
 	},
 }

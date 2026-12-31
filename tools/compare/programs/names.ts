@@ -1079,3 +1079,17 @@ class A { c = 0; run() { for (let i = 0; this.c < 3; this.c++) { const self = th
 //@ reserved name
 //= allowed: names that Luau reserves or can't have are renamed
 const n = [3][0]; for (let type = 0; type < n; type++) { print(type); const f = () => type; f(); }
+
+//@ a renamed parameter beside temporaries
+//= allowed: names that Luau reserves or can't have are renamed
+class Purchase { message: string; constructor(run: () => void, error: string) { try { run(); } catch (error) { print(typeIs(error, "table")); } this.message = error; } }
+print(new Purchase(() => { throw { code: 1 }; }, "Not enough coins").message);
+function* steps() { yield 1; yield 2; }
+class Tour { constructor(next: () => void, self: string) { for (const x of steps()) print(x, self); next(); } }
+new Tour(() => print("next"), "me");
+
+//@ a parameter that an initializer hides, beside temporaries
+//= fixed: a property initializer reads the variable around the class, not the constructor's
+const result = 3; const value = 4;
+class Inv { total = [1, 2].reduce((a, b) => a + b, result); list = [5].map((x) => x + value); got: number[]; constructor(result: number, value: number) { this.got = [result, value]; } }
+const inv = new Inv(7, 8); print(inv.total, inv.list[0], inv.got[0], inv.got[1]);
