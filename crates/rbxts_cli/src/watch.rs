@@ -66,7 +66,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -299,6 +299,9 @@ struct Watched {
     stamps: FxHashMap<String, Vec<Loaded>>,
     /// The plugins' recorded inputs.
     inputs: inputs::InputWatches,
+    /// The links to files among the sources, by the path key of the file that each leads to. An event names that file,
+    /// which counts as the link.
+    file_links: FxHashMap<String, Vec<String>>,
     /// Path keys of the plugin state files the last committed build left: an event counts when the file no longer
     /// holds what that build left (deleted or edited; this watcher's own write never counts), wherever it is (an
     /// output root included), before every other rule.
@@ -693,6 +696,55 @@ impl Watched {
         self.package_of(path_key).is_some()
     }
 
+    /// The links among the sources, which no watch of the folder around them follows for good: a linked file, whose own
+    /// folder is watched, and a linked folder, which is watched like a source root (one made while watching has no
+    /// watch otherwise).
+    fn add_links(&mut self, root_dirs: &[String], program_files: &[String]) {
+        let mut links = Vec::new();
+        let mut entered = FxHashSet::default();
+        let mut stack: Vec<String> = root_dirs.iter().map(|r| nodepath::resolve(&[r])).collect();
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let Ok(file_type) = entry.file_type() else { continue };
+                if name == "node_modules" || name == ".git" || file_type.is_file() {
+                    continue;
+                }
+                let path = nodepath::join(&[&dir, &name]);
+                if !file_type.is_symlink() {
+                    stack.push(path);
+                } else if let Some(real) = link_target(Path::new(&path)) {
+                    let first = !real.is_dir() || entered.insert(real.clone());
+                    if first && real.is_dir() {
+                        stack.push(path.clone());
+                    }
+                    links.push((path, real));
+                }
+            }
+        }
+        // the program's files beside the source roots (a folder of declarations)
+        let roots: Vec<String> = root_dirs.iter().map(|r| key(&nodepath::resolve(&[r]))).collect();
+        for file in program_files {
+            let k = key(file);
+            if !roots.iter().any(|root| is_under(&k, root))
+                && package_root(file).is_none()
+                && std::fs::symlink_metadata(file).is_ok_and(|m| m.file_type().is_symlink())
+                && let Some(real) = link_target(Path::new(file))
+            {
+                links.push((file.clone(), real));
+            }
+        }
+        for (link, real) in links {
+            if real.is_dir() {
+                self.recursive.insert(link);
+            } else if let Some(folder) = real.parent() {
+                self.flat.insert(path_text(folder));
+                self.file_links.entry(key(&path_text(&real))).or_default().push(link);
+            }
+        }
+    }
+
     /// One watch per directory, whatever its spelling; none for a directory inside a recursive watch, which goes to
     /// `covered` instead (watched itself while that recursive watch is not active).
     fn dedupe(&mut self) {
@@ -872,6 +924,7 @@ fn watched_set(session: &BuildSession<'_>) -> Option<Watched> {
     for (log, reads) in logs.iter().zip(reads) {
         watched.add_reads(log, reads, &mut dirs);
     }
+    watched.add_links(&root_dirs, &program_files);
     watched.add_rojo_dirs(session.rojo_partitions(), &mut dirs);
     watched.add_loaded(session);
     watched.inputs = inputs::InputWatches::of(session);
@@ -941,6 +994,7 @@ fn add_referenced_project(watched: &mut Watched, session: &BuildSession<'_>, dir
     for (log, reads) in logs.iter().zip(reads) {
         watched.add_reads(log, reads, dirs);
     }
+    watched.add_links(&root_dirs, &program_files);
     watched.add_rojo_dirs(session.rojo_partitions(), dirs);
     watched.add_loaded(session);
     let inputs = inputs::InputWatches::of(session);
@@ -1389,11 +1443,14 @@ fn watch(
             let mut lost: Vec<String> = Vec::new();
             let collected = collect(&receiver, build.use_polling, |path, kind| {
                 let path = subscriptions.spelled(path);
+                let k = key(&path);
                 let ends_watch = subscriptions.ends_watch(&path, kind);
+                let links = watched.current().file_links.get(&k).cloned().unwrap_or_default();
+                let counts = ends_watch || watched.current().may_count(&k);
                 if ends_watch {
-                    lost.push(key(&path));
+                    lost.push(k);
                 }
-                (ends_watch || watched.current().may_count(&key(&path))).then_some(path)
+                links.into_iter().chain(counts.then_some(path)).collect()
             });
             let Some((events, first)) = collected else { return 0 };
             // after lost events, any watched directory may have been replaced
@@ -1458,7 +1515,7 @@ fn watch(
 }
 
 /// Waits for an event that may count, then for the burst to end (each such event restarts the wait); the paths of the
-/// burst as `counted` spells them (`None` for an event that cannot count: it is dropped), sorted, each flagged
+/// burst as `counted` spells them (none for an event that cannot count: it is dropped), sorted, each flagged
 /// when all its events were modifications of an existing directory (see [`relevant`]). A directory created,
 /// moved in or renamed is a plain event (on Windows a directory moved in is one event for the directory). Whether a
 /// path is a directory is looked at once the burst ended, not while it runs: opening a directory being deleted leaves
@@ -1467,7 +1524,7 @@ fn watch(
 fn collect(
     receiver: &Receiver<notify::Result<Event>>,
     polling: bool,
-    mut counted: impl FnMut(String, &EventKind) -> Option<String>,
+    mut counted: impl FnMut(String, &EventKind) -> Vec<String>,
 ) -> Option<(Vec<(String, bool)>, Instant)> {
     let mut paths: BTreeMap<String, bool> = BTreeMap::new();
     // adds what an event says to the burst; whether it says anything
@@ -1498,7 +1555,7 @@ fn collect(
             );
             // a path's flag: every event of it so far was a modification
             let mut counts = false;
-            for path in event.paths.iter().filter_map(|path| counted(path_text(path), &event.kind)) {
+            for path in event.paths.iter().flat_map(|path| counted(path_text(path), &event.kind)) {
                 let entry = paths.entry(path).or_insert(modify);
                 *entry &= modify;
                 counts = true;
@@ -1533,6 +1590,14 @@ fn collect(
 fn path_text(path: &Path) -> String {
     let text = path.to_string_lossy();
     text.strip_prefix(r"\\?\").unwrap_or(&text).to_owned()
+}
+
+/// Where a link leads, also when nothing is there now (a checkout in progress in another repository).
+fn link_target(link: &Path) -> Option<PathBuf> {
+    std::fs::canonicalize(link).ok().or_else(|| {
+        let target = link.parent()?.join(std::fs::read_link(link).ok()?);
+        Some(std::fs::canonicalize(target.parent()?).ok()?.join(target.file_name()?))
+    })
 }
 
 /// The path a wanted directory is watched at (its real path for an alias, [`Subscriptions::aliases`]).

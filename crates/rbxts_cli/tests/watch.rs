@@ -1329,3 +1329,46 @@ fn polling_builds_once_beside_a_link_to_nowhere() {
     drop(watcher);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// Edits behind links in the sources: a linked file, written in place, replaced and gone for a while, and a folder
+/// linked while watching.
+#[cfg(unix)]
+#[test]
+fn edits_behind_links_in_the_sources_are_seen() {
+    let Some((base, root, links)) = linked_project("src-links") else { return };
+    let link = |to: &Path, at: &str| std::os::unix::fs::symlink(to, root.join(at)).unwrap();
+    let outside = base.join("outside");
+    write(&outside.join("one.ts"), "export const o = 1;\n");
+    write(&outside.join("lib/z.ts"), "export const z = 1;\n");
+    link(&outside.join("one.ts"), "src/shared/one.ts");
+    let watcher = start(&root);
+    assert_eq!(watcher.build_end(0)["ok"], true);
+    watcher.settle();
+    let output = |name: &str| std::fs::read_to_string(root.join("out/shared").join(name)).unwrap();
+
+    write(&outside.join("one.ts"), "export const o = 2;\n");
+    watcher.until_ok();
+    assert!(output("one.luau").contains("local o = 2"));
+    write(&outside.join("new.ts"), "export const o = 3;\n");
+    std::fs::rename(outside.join("new.ts"), outside.join("one.ts")).unwrap();
+    watcher.until_ok();
+    assert!(output("one.luau").contains("local o = 3"));
+    std::fs::remove_file(outside.join("one.ts")).unwrap();
+    watcher.until_ok();
+    write(&outside.join("one.ts"), "export const o = 4;\n");
+    watcher.until_ok();
+    assert!(output("one.luau").contains("local o = 4"));
+
+    link(&outside.join("lib"), "src/shared/lib");
+    watcher.until_ok();
+    write(&outside.join("lib/z.ts"), "export const z = 2;\n");
+    watcher.until_ok();
+    assert!(output("lib/z.luau").contains("local z = 2"));
+    write(&outside.join("unrelated.ts"), "");
+    watcher.assert_quiet(Duration::from_millis(500));
+    for link in links {
+        unlink(&link);
+    }
+    drop(watcher);
+    let _ = std::fs::remove_dir_all(&base);
+}
