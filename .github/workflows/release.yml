@@ -1,153 +1,41 @@
-name: Release
+name: release
 
-# Every push to main keeps release-plz's draft release pull request up to date. Marking it ready runs
-# the checks on it (ci.yml). Merging it pushes a commit titled `chore: release ...`, and only that
-# commit gets a tag, a GitHub release and the programs for each system.
+# A person publishes a version: on GitHub, "Releases", "Draft a new release", with the tag v<version of Cargo.toml>.
+# Then this tests and builds everything once more and adds the packages that games install.
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Build and upload the programs of an existing release again (for example v0.2.0)"
-        required: true
-
-concurrency:
-  group: release
-  cancel-in-progress: false
+    tags: ["v*"]
 
 permissions:
   contents: read
 
 jobs:
-  release-pr:
-    if: "github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore: release')"
+  version:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: release-plz/action@v0.5
-        with:
-          command: release-pr
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: The tag is the version in Cargo.toml
+        run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
 
-  release:
-    if: "github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: release')"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: read
-    outputs:
-      created: ${{ steps.release-plz.outputs.releases_created }}
-      tag: ${{ steps.release-plz.outputs.releases_created == 'true' && fromJSON(steps.release-plz.outputs.releases)[0].tag || '' }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - id: release-plz
-        uses: release-plz/action@v0.5
-        with:
-          command: release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  tests:
+    needs: version
+    uses: ./.github/workflows/ci.yml
 
-  build:
-    needs: release
-    if: always() && (github.event_name == 'workflow_dispatch' || needs.release.outputs.created == 'true')
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, name: linux-x64 }
-          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, name: linux-arm64 }
-          - { os: macos-26-intel, target: aarch64-apple-darwin, name: darwin-arm64 }
-          - { os: macos-26-intel, target: x86_64-apple-darwin, name: darwin-x64 }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc, name: win32-x64 }
-    runs-on: ${{ matrix.os }}
-    env:
-      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.TAG }}
-      - run: rustup target add ${{ matrix.target }}
-      - run: cargo build --release --locked --bin rbxtsc --target ${{ matrix.target }}
-      - name: Package
-        shell: bash
-        run: |
-          mkdir dist
-          cp LICENSE THIRD-PARTY-NOTICES.md dist/
-          if [ "$RUNNER_OS" = Windows ]; then
-            cp target/${{ matrix.target }}/release/rbxtsc.exe dist/
-            (cd dist && 7z a -tzip ../rbxtsc-${{ matrix.name }}.zip . >/dev/null)
-          else
-            cp target/${{ matrix.target }}/release/rbxtsc dist/
-            tar -C dist -czf rbxtsc-${{ matrix.name }}.tar.gz .
-          fi
-      - uses: actions/upload-artifact@v7
-        with:
-          name: rbxtsc-${{ matrix.name }}
-          path: rbxtsc-${{ matrix.name }}.*
-          if-no-files-found: error
+  programs:
+    needs: version
+    uses: ./.github/workflows/programs.yml
 
-  upload:
-    needs: [release, build]
-    # one system failing leaves the run red, but the others are still uploaded
-    if: always() && !cancelled() && needs.build.result != 'skipped'
+  publish:
+    needs: [tests, programs]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
-      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release.outputs.tag }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@v8
         with:
-          path: dist
-          merge-multiple: true
-      - run: cd dist && sha256sum rbxts* | tee SHA256SUMS
-      - run: gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
-
-  # npm trusts this workflow (`npm trust list rbxts-rs`), so there is no token to keep.
-  # A version on npm can't be replaced, so it is published only with the program of every system.
-  npm:
-    needs: [release, build, upload]
-    if: always() && !cancelled() && needs.build.result == 'success' && needs.upload.result == 'success'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release.outputs.tag }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.TAG }}
-      - run: gh release download "$TAG" --pattern 'rbxtsc-*' --dir archives --repo "$GITHUB_REPOSITORY"
-      - run: npm/pack.sh "${TAG#v}" archives packages
-      - name: Try the packages
-        run: |
-          mkdir trial && cd trial && npm init -y >/dev/null
-          npm install --no-audit --no-fund ../packages/rbxts-rs-linux-x64.tgz ../packages/rbxts-rs.tgz
-          npx --no-install rbxtsc --build-info | grep "rbxts-rs-version: ${TAG#v}"
-      - name: Publish
-        run: |
-          has() { npm view "$1@${TAG#v}" version --prefer-online >/dev/null 2>&1; }
-          publish() { if has "$1"; then echo "npm has $1 already"; else npm publish "./packages/$2.tgz"; fi; }
-          systems=$(cd packages && ls rbxts-rs-*.tgz | sed 's/^rbxts-rs-//; s/\.tgz$//')
-          for system in $systems; do publish "@rbxts-rs/$system" "rbxts-rs-$system"; done
-          # npm takes a while to show a new version, and an install without the program of its system would not say so
-          for system in $systems; do
-            for _ in {1..90}; do has "@rbxts-rs/$system" && break; sleep 20; done
-            has "@rbxts-rs/$system"
-          done
-          publish rbxts-rs rbxts-rs
+          name: packages
+          path: packages
+      - run: cd packages && sha256sum *.tgz | tee SHA256SUMS
+      - run: gh release upload "$GITHUB_REF_NAME" packages/* --clobber --repo "$GITHUB_REPOSITORY"

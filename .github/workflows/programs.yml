@@ -1,0 +1,91 @@
+name: programs
+
+# Builds the program for every system, packs it, and installs and tries it on a machine of its kind. Publishes nothing:
+# the packages stay with this run for a few days. A release uses the same steps.
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [main]
+    paths: ["crates/**", "npm/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".github/workflows/programs.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # zig links the programs for Linux against an old glibc, so that they run on every distribution since 2018
+          - { name: linux-x64, os: ubuntu-latest, target: x86_64-unknown-linux-gnu, glibc: "2.28" }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, glibc: "2.28" }
+          - { name: darwin-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: darwin-x64, os: macos-latest, target: x86_64-apple-darwin }
+          - { name: win32-x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add ${{ matrix.target }}
+      - if: matrix.glibc
+        run: |
+          python3 -m venv ~/zig
+          ~/zig/bin/pip install ziglang==0.15.2 cargo-zigbuild==0.25.1
+          echo "$HOME/zig/bin" >> "$GITHUB_PATH"
+      - if: matrix.glibc
+        run: cargo zigbuild --release --locked --bin rbxtsc --target ${{ matrix.target }}.${{ matrix.glibc }}
+      - if: ${{ !matrix.glibc }}
+        run: cargo build --release --locked --bin rbxtsc --target ${{ matrix.target }}
+      - shell: bash
+        run: |
+          mkdir programs
+          cp target/${{ matrix.target }}/release/rbxtsc* programs/
+          rm -f programs/*.d programs/*.pdb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rbxtsc-${{ matrix.name }}
+          path: programs/
+          if-no-files-found: error
+          retention-days: 7
+
+  pack:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: programs
+          pattern: rbxtsc-*
+      - run: node npm/pack.mjs programs packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: packages/
+          retention-days: 7
+
+  try:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-22.04 }
+          - { name: linux-arm64, os: ubuntu-22.04-arm }
+          - { name: darwin-arm64, os: macos-latest }
+          - { name: win32-x64, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+      - run: node npm/try.mjs packages ${{ matrix.name }}

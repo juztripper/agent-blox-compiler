@@ -1,6 +1,6 @@
-# rbxts-rs
+# agent-blox-compiler
 
-A TypeScript to Luau compiler for Roblox in Rust, a descendant of roblox-ts. The README says what it aims for,
+A TypeScript to Luau compiler for Roblox in Rust: our copy of rbxts-rs, a descendant of roblox-ts. The README says what it aims for,
 [`docs/internals.md`](docs/internals.md) how it works and where everything is.
 
 ## Rules
@@ -14,9 +14,23 @@ A TypeScript to Luau compiler for Roblox in Rust, a descendant of roblox-ts. The
   `rbxts_test_support::temp_dir()`.
 - **Fix a flaky test, don't run it again.** With watch mode it can be a real bug.
 - **This repository is public.** Try changes on real projects, but keep the names, code and output of private ones out
-  of commits, issues and pull requests.
+  of commits and issues.
 - Plugins build on `rbxts_plugin`, and scripts on what `rbxtsc` takes and prints. Both are public interfaces.
 - Keep docs short, and write them for people who use roblox-ts.
+
+## In the code
+
+- Every error says what to write instead: `suggestion(...)` in `shared/diagnostics.rs`. A test checks that.
+- A variable's name comes from `transform_identifier_defined` or `local_identifier`, never from its text. One that Luau
+  reserves (`end`, `type`) has another name in the output.
+- A condition goes through `transform_condition`, a value through `transform_expression`. `is_used_as_statement` says whether
+  anybody takes the value.
+- Functions and imports can move up in their block, so go through `state.statements_in_order`, not the block's statements.
+- Luau's own compiler reads every file of a build. If it refuses one within Luau's limits, that is our mistake.
+- The runtime library in `crates/rbxts_transform/include` also runs packages that roblox-ts built. Its specs are in
+  `crates/rbxts_transform/tests/runtime`.
+- A bug of roblox-ts that is fixed here has a file in the `stockfix` fixture, and in its `runtime` folder the results that
+  JavaScript gives for the same calls.
 
 ## Commands
 
@@ -24,12 +38,13 @@ A TypeScript to Luau compiler for Roblox in Rust, a descendant of roblox-ts. The
 - `just build`: an optimized `rbxtsc` in `target/measure`, quicker to build than a release.
 - `just test [filter]`: the tests.
 - `just test-roblox-ts [ref]`: roblox-ts's own tests, built with rbxtsc. `tools/roblox-ts-commit` is the commit we are level with.
-- `just ci`: everything a pull request is checked for. Run it before you call a change done.
+- `just ci`: every check. Run it before you call a change done.
 
-## Pull requests and releases
+## Commits and releases
 
-- Never commit to `main`. Work on a branch of your own, in a git worktree if others work here too, and leave the
-  branches and pull requests of others alone.
-- The title is a conventional commit (`fix: ...`), because it becomes the commit and the line in the changelog.
-- Merging the pull request titled `chore: release` publishes a version, so leave that to a maintainer.
+- A commit's title says what changed for the user of the compiler: `fix: ...`, `feat: ...`, `perf: ...`. Its text says why.
+- Others may work here too: use a git worktree of your own, and leave their branches alone.
+- Publishing a version is up to the maintainer: they draft a release on GitHub. The README has the steps.
+- New versions of rbxts-rs: `git fetch https://github.com/apemallet/rbxts-rs main`, merge, write the fixtures again and read
+  the diff. Their history is in ours.
 - [`docs/tsrs.md`](docs/tsrs.md) has the steps to update tsrs, the type checker.

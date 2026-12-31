@@ -1,12 +1,12 @@
 {
-  "name": "rbxts-rs",
-  "version": "0.0.0",
-  "description": "The roblox-ts compiler rewritten in Rust: TypeScript to Luau, many times faster",
-  "keywords": ["roblox", "roblox-ts", "typescript", "luau", "compiler"],
-  "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/apemallet/rbxts-rs.git" },
-  "type": "module",
-  "bin": { "rbxtsc": "rbxtsc.mjs" },
-  "engines": { "node": ">=18" },
-  "optionalDependencies": {}
+	"name": "agent-blox-compiler",
+	"version": "0.0.0",
+	"description": "TypeScript to Luau for Roblox, for projects that AI agents work on. Based on rbxts-rs and roblox-ts",
+	"keywords": ["roblox", "roblox-ts", "typescript", "luau", "compiler"],
+	"license": "MIT",
+	"repository": { "type": "git", "url": "git+https://github.com/juztripper/agent-blox-compiler.git" },
+	"type": "module",
+	"bin": { "rbxtsc": "rbxtsc.mjs" },
+	"engines": { "node": ">=18" },
+	"optionalDependencies": {}
 }
