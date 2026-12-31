@@ -12,7 +12,7 @@ use crate::macros::types::{CallMacro, Macro, PropertyCallMacro};
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::shared::diagnostics::errors;
 use crate::util::evaluation::plan::{EvaluationOperand, plan_evaluation};
-use crate::util::types::is_possibly_undefined;
+use crate::util::types::{get_first_construct_symbol, get_first_defined_symbol, is_possibly_undefined};
 use crate::util::wrap_return_if_lua_tuple::wrap_macro_return_if_lua_tuple;
 
 /// Which table the macro came from.
@@ -22,6 +22,24 @@ pub enum MacroKind {
     Call(Macro<CallMacro>),
     /// A property call macro (`array.push(…)`).
     PropertyCall(Macro<PropertyCallMacro>),
+}
+
+/// rbxts-rs: whether a macro expands the call or `new` expression, which can use its arguments in any way.
+pub fn is_macro_call(state: &mut TransformState<'_>, node: P<Node>) -> bool {
+    let callee = node.expression().expect("a call has a callee");
+    if node.kind() == Kind::NewExpression {
+        return get_first_construct_symbol(state, callee)
+            .is_some_and(|symbol| state.macro_manager.get_constructor_macro(symbol).is_some());
+    }
+    if callee.kind() == Kind::SuperKeyword {
+        return false;
+    }
+    let callee_type = state.get_type(callee);
+    let t = state.checker.get_non_optional_type(callee_type);
+    get_first_defined_symbol(state, t).is_some_and(|symbol| {
+        state.macro_manager.get_call_macro(state.checker, symbol).is_some()
+            || state.macro_manager.get_property_call_macro(state.checker, symbol).is_some()
+    })
 }
 
 /// `transformMacroCall`

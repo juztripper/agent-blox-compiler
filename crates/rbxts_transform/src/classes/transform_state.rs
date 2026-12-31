@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use rbxts_luau::{AnyIdentifier, Expr, Stmt, TemporaryIdentifier, create, globals};
 use rbxts_project::{ProjectServices, ProjectType, RelativeRbxPathPart, RojoResolver};
@@ -91,6 +91,8 @@ pub struct TransformState<'a> {
     module_id_by_symbol: FxHashMap<P<Symbol>, AnyIdentifier>,
     /// `symbolToIdMap`: symbols whose identifier is replaced by a temporary (a `for` loop variable copied per iteration).
     pub symbol_to_id_map: FxHashMap<P<Symbol>, TemporaryIdentifier>,
+    /// rbxts-rs: rest parameters that have no table, because they are only passed on (`...`).
+    pub forwarded_rests: FxHashSet<P<Symbol>>,
     /// rbxts-rs: imports of variables that their module can still change, with what to read instead of a local (`_p.q`).
     pub live_imports: FxHashMap<P<Symbol>, Expr>,
     /// `loopFinalizers`: per `for` loop, the statements that carry its variables into the next iteration, needed before
@@ -142,6 +144,7 @@ impl<'a> TransformState<'a> {
             runtime_lib_uses: 0,
             module_id_by_symbol: FxHashMap::default(),
             symbol_to_id_map: FxHashMap::default(),
+            forwarded_rests: FxHashSet::default(),
             live_imports: FxHashMap::default(),
             loop_finalizers: FxHashMap::default(),
             class_element_to_object_key_map: FxHashMap::default(),

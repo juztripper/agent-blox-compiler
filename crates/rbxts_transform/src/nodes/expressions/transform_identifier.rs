@@ -188,6 +188,11 @@ pub fn transform_identifier(state: &mut TransformState<'_>, node: P<Node>) -> Ex
         return export_access;
     }
 
+    // rbxts-rs: a rest parameter without a table, for a plugin that compiles the argument of `f(...args)` itself
+    if state.forwarded_rests.contains(&symbol) {
+        return create::array(vec![create::var_args()]);
+    }
+
     check_identifier_hoist(state, node, symbol);
 
     let identifier = transform_identifier_defined(state, node);

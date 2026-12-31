@@ -70,6 +70,8 @@ Errors about unsupported syntax, such as `#name`, getters or regular expressions
 
 ## Less work at runtime
 
+- `(...args) => f(...args)` is `f(...)`. A rest parameter that is only passed on needs no table, and `undefined` at the
+  end arrives, as in JavaScript. With roblox-ts it is lost.
 - A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every` or
   `mapFiltered`, and of `forEach` on a set or map, becomes the body of the loop. In a live game such a loop over a list
   takes 3 to 28 % less time, most for `filter`. Longer ones, which gain nothing, are called with the arguments that they
