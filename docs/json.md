@@ -30,5 +30,8 @@ After the diagnostics of a build. `ok` says whether it succeeded: nothing is wri
 `deleted` are paths, `transformed` is the number of files that were compiled, and `all` whether that was every file.
 A run that can't start, because of a wrong argument or a missing tsconfig, only prints its error.
 
+A folder that the watcher can't watch, for example when the system has no file watches left, is a `diagnostic` with the
+code `watch`, which counts as no error of the build.
+
 With `--watch` there is a `build-start` before each build. `gen` counts the builds from 0, and `changes` are the paths
 that started one. `--events json` is the older form of this: the same events, with the errors as text between them.
