@@ -596,7 +596,8 @@ fn stockfix_jsx_entity() {
     let mut project = TempProject::copy_of(&fixture, "stockfix_jsx_entity");
     project.link("node_modules", &node_modules);
     let report = build(&project.root, false, &[]);
-    let message = "JSX character entity is not a valid code point (above U+10FFFF)!";
+    let message =
+        "JSX character entity is not a valid code point (above U+10FFFF)!\nSuggestion: Write the character itself.";
     assert_eq!(
         reported(&report, &project.root),
         vec![format!("error src/shared/entity.tsx: {message}"), format!("error src/shared/entity.tsx: {message}")]

@@ -1536,8 +1536,7 @@ impl<'p> BuildSession<'p> {
         let mut failing: FxHashSet<P<SourceFile>> = FxHashSet::default();
         if check_failed {
             let is_error = |d: &P<Diagnostic>| d.category() == Category::Error;
-            // the project files that failed, in the order of their first error, and the ones among them that only
-            // roblox-ts's own check failed (comment directives), which a plugin cannot explain
+            // the project files that failed, in the order of their first error
             let mut failing_order: Vec<P<SourceFile>> = Vec::new();
             let mut program_error = false;
             for d in report.diagnostics[checked_from..].iter().filter(|d| is_error(d)) {
