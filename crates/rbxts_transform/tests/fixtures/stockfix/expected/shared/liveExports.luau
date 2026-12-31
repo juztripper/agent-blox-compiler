@@ -6,6 +6,8 @@ local _liveModule = TS.import(script, game:GetService("ReplicatedStorage"), "sha
 local alsoEarly = _liveModule.alsoEarly
 local change = _liveModule.change
 local early = _liveModule.early
+local loadedAll = _liveModule.loadedAll
+local lose = _liveModule.lose
 local step = _liveModule.step
 local index = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "liveIndex")
 local function live()
@@ -34,8 +36,18 @@ end
 local function star()
 	return { index.own, index.named, index.other, index.early, index.default }
 end
+local function patterns()
+	local before = { _liveModule.lives, loadedAll, _liveModule.level }
+	lose()
+	local _length = #before
+	local _array = table.move(before, 1, _length, 1, table.create(_length + 2))
+	_array[_length + 1] = _liveModule.lives
+	_array[_length + 2] = _liveModule.level
+	return _array
+end
 return {
 	live = live,
 	loaded = loaded,
 	star = star,
+	patterns = patterns,
 }

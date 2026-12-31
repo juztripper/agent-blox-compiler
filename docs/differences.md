@@ -54,6 +54,7 @@ is the same, letter for letter.
 | An import below code that uses it | is `nil` while the file loads | is loaded before that code |
 | `import { count }` of an `export let` that its module changes later | a copy from when the module loaded | is read from the module each time. A file that exports it again gets a warning, because that is a copy |
 | `export let a = 1; export { a as b }` | only `b` is exported | both are; an error if a function assigns to it |
+| `export let [a, b] = [1, 2]` and `= pair()` | exports nothing, and changing `a` in a function is an error | exports both |
 | An import of an `export let`, exported again | is `nil` | is exported |
 | `export * from "./other"` next to an `export let` or `export { x } from` of the same name | the other module's replaces it | the file's own export stays |
 | `import("./b")` in a function of `a`, where `b` imports `a` | "circular dependency", and later imports of `a` fail too | works, because `a` has loaded |

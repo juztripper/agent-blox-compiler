@@ -5,8 +5,11 @@ use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
 use crate::util::check_variable_hoist::check_variable_hoist;
+use crate::util::symbols::is_symbol_mutable;
 
-/// `arrayBindingPatternContainsHoists`: one of the pattern's plain names is hoisted.
+/// `arrayBindingPatternContainsHoists`: one of the pattern's plain names is hoisted, so it has its local already.
+///
+/// rbxts-rs: or it is an `export let`, a field of the module's table. roblox-ts made it a local, and exported nothing.
 pub fn array_binding_pattern_contains_hoists(state: &mut TransformState<'_>, pattern: P<Node>) -> bool {
     for &element in pattern.elements() {
         // nested patterns use a temporary here; their hoisting is handled elsewhere
@@ -18,6 +21,9 @@ pub fn array_binding_pattern_contains_hoists(state: &mut TransformState<'_>, pat
             // isHoisted is marked inside checkVariableHoist
             check_variable_hoist(state, name, symbol);
             if state.is_hoisted.get(&symbol) == Some(&true) {
+                return true;
+            }
+            if is_symbol_mutable(state, symbol) && state.get_module_id_property_access(symbol).is_some() {
                 return true;
             }
         }

@@ -302,3 +302,15 @@ import("./broken").then(() => print("no"), (e) => print("failed", (tostring(e).f
 print("broken loads");
 export const x = 1;
 error("too bad", 0);
+
+//@ export let of a pattern
+//= fixed: each name of `export let [a, b] = …` is exported
+import { c, up, ok, v, a, b, x, y, z, q, d, h, get } from "./t"; print(c, ok, v, a, b, x, y, z, q, d, h); up(); print(c, v, b, x, z, q, h, get().join());
+//@@ t
+export let [c] = [5]; export let [ok, v] = pcall(() => 7); export let a = 1, [b] = [2]; export let [x, [y], { z }] = [1, [2], { z: 3 }] as const as [number, [number], { z: number }]; export let [q = 9] = [undefined as number | undefined]; export const [d] = [4];
+export let [h, , ...rest] = [1, 2, 3, 4];
+export function up() { c++; (v as number)++; b *= 10; x = y; z += 1; q += 1; h--; rest = [h, 7]; } export const get = () => rest;
+
+//@ let of a pattern in a namespace
+//= fixed: each name of `export let [a, b] = …` is exported
+namespace N { export let [a, b = 3] = [1]; export function up() { a++; b++; } } print(N.a, N.b); N.up(); print(N.a, N.b);
