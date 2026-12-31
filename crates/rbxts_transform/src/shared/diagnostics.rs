@@ -7,9 +7,11 @@
 //! rbxts-rs: `kleur` colours in suggestions and issue links are left out (plain text); the code is tsrs's ad hoc `-1`
 //! instead of roblox-ts's `" roblox-ts"`.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
-use tsrs_ast::{Diagnostic, Node, SourceFile, new_diagnostic};
+use rustc_hash::FxHashMap;
+
+use tsrs_ast::{Diagnostic, Kind, Node, SourceFile, new_diagnostic};
 use tsrs_core::{P, TextRange};
 use tsrs_diagnostics::{Category, Message};
 
@@ -25,6 +27,27 @@ const REPO_URL: &str = "https://github.com/roblox-ts/roblox-ts";
 /// tsrs did before 0.20.
 pub fn new_ad_hoc_message(text: &str) -> &'static Message {
     Box::leak(Box::new(Message::ad_hoc(Box::leak(text.into()))))
+}
+
+/// The names of roblox-ts's errors, by the address of their message ([`new_ad_hoc_message`]: never reused).
+static NAMES: Mutex<Option<FxHashMap<usize, &'static str>>> = Mutex::new(None);
+
+/// The message of the factory `name` with the text `lines`.
+pub(crate) fn named_message(name: &'static str, lines: &[String]) -> &'static Message {
+    let message = new_ad_hoc_message(&lines.join("\n"));
+    let mut names = NAMES.lock().unwrap_or_else(PoisonError::into_inner);
+    names.get_or_insert_default().insert(std::ptr::from_ref(message).addr(), name);
+    message
+}
+
+/// roblox-ts's name of a diagnostic, such as `noForInStatement`: a code that stays the same when the text changes.
+/// None for a diagnostic of another origin.
+pub fn name_of(diagnostic: P<Diagnostic>) -> Option<String> {
+    let names = NAMES.lock().unwrap_or_else(PoisonError::into_inner);
+    let name = names.as_ref()?.get(&std::ptr::from_ref(diagnostic.message()?).addr())?;
+    let mut parts = name.split('_');
+    let first = parts.next()?.to_owned();
+    Some(parts.fold(first, |all, part| all + &part[..1].to_uppercase() + &part[1..]))
 }
 
 fn suggestion(text: &str) -> String {
@@ -46,6 +69,14 @@ pub fn node_range(node: P<Node>) -> (Option<P<SourceFile>>, TextRange) {
         None => pos,
     };
     (file, TextRange::new(start, end.max(start)))
+}
+
+/// The text of a short expression, to be part of a suggestion.
+pub(crate) fn source_text(node: P<Node>) -> Option<&'static str> {
+    let (file, range) = node_range(node);
+    let (pos, end) = (range.pos().source_offset()?, range.end().source_offset()?);
+    let text = &file?.get().text()[pos as usize..end as usize];
+    (text.len() <= 40 && !text.contains(['\n', '`'])).then_some(text)
 }
 
 fn at_node(node: P<Node>, message: &'static Message, category: Category) -> P<Diagnostic> {
@@ -74,8 +105,7 @@ macro_rules! factories {
             pub fn $name(node: P<Node>) -> P<Diagnostic> {
                 static MESSAGE: OnceLock<&'static Message> = OnceLock::new();
                 let message = MESSAGE.get_or_init(|| {
-                    let lines: Vec<String> = vec![$(String::from($line)),+];
-                    new_ad_hoc_message(&lines.join("\n"))
+                    named_message(stringify!($name), &[$(String::from($line)),+])
                 });
                 at_node(node, message, Category::$category)
             }
@@ -90,8 +120,7 @@ macro_rules! name_factories {
             #[doc = concat!("roblox-ts's error `", stringify!($name), "` at the identifier `node`, with its name.")]
             pub fn $name(node: P<Node>) -> P<Diagnostic> {
                 let rename = suggestion(&format!("Give `{}` another name.", node.text()));
-                let lines: Vec<String> = vec![$(String::from($line)),+, rename];
-                at_node(node, new_ad_hoc_message(&lines.join("\n")), Category::Error)
+                at_node(node, named_message(stringify!($name), &[$(String::from($line)),+, rename]), Category::Error)
             }
         )*
     };
@@ -111,8 +140,14 @@ pub mod errors {
     );
 
     factories!(Error:
-        no_reserved_class_fields = ["Cannot use class field reserved for compiler internal usage."];
-        no_class_metamethods = ["Metamethods cannot be used in class definitions!"];
+        no_reserved_class_fields = [
+            "Cannot use class field reserved for compiler internal usage.",
+            suggestion("Give it another name."),
+        ];
+        no_class_metamethods = [
+            "Metamethods cannot be used in class definitions!",
+            suggestion("Write a method with another name, and call it."),
+        ];
         no_length_index_in_tuples = ["Cannot index member `length` in a tuple!", suggestion("Use .size() instead.")];
 
         // banned statements
@@ -135,10 +170,6 @@ pub mod errors {
             "Private identifiers are not supported!",
             suggestion("Use `private name` instead of `#name`."),
         ];
-        no_type_of_expression = [
-            "`typeof` operator is not supported!",
-            suggestion("Use `typeIs(value, type)` or `typeOf(value)` instead."),
-        ];
         no_regex = [
             "Regular expressions are not supported!",
             suggestion("Use a Luau string pattern, such as `text.match(\"%d+\")`."),
@@ -159,6 +190,7 @@ pub mod errors {
         no_auto_accessor_modifiers = [
             "Getters and Setters are not supported!",
             "The `accessor` keyword requires generating get/set accessors",
+            suggestion("Remove `accessor`."),
             issue(457),
         ];
         no_equals_equals = ["operator `==` is not supported!", suggestion("Use `===` instead.")];
@@ -194,19 +226,43 @@ pub mod errors {
             "The `instanceof` operator can only be used on classes that are written in TypeScript!",
             suggestion("Use `typeIs(value, \"Vector3\")`, or `value.IsA(\"BasePart\")` for an Instance."),
         ];
-        no_rest_spreading_of_roblox_types = ["Operator `...` is not allowed on Roblox types!"];
-        no_non_number_string_relation_operator = ["Relation operators can only be used on number or string types!"];
-        no_instance_method_collisions = ["Static methods cannot use the same name as instance methods!"];
-        no_static_method_collisions = ["Instance methods cannot use the same name as static methods!"];
+        no_rest_spreading_of_roblox_types = [
+            "Operator `...` is not allowed on Roblox types!",
+            suggestion("Read the fields that you need: `{ x: value.X, y: value.Y }`."),
+        ];
+        no_non_number_string_relation_operator = [
+            "Relation operators can only be used on number or string types!",
+            suggestion("Compare a number of each value, such as `a.Magnitude < b.Magnitude`."),
+        ];
+        no_instance_method_collisions = [
+            "Static methods cannot use the same name as instance methods!",
+            suggestion("Give one of them another name."),
+        ];
+        no_static_method_collisions = [
+            "Instance methods cannot use the same name as static methods!",
+            suggestion("Give one of them another name."),
+        ];
         no_unary_plus = ["Unary `+` is not supported!", suggestion("Use `tonumber(x)` instead.")];
-        no_non_number_unary_minus = ["Unary `-` is only supported for number types!"];
+        no_non_number_unary_minus = [
+            "Unary `-` is only supported for number types!",
+            suggestion("Write `value.mul(-1)` for a vector."),
+        ];
         no_await_for_of = [
             "`await` is not supported in for-of loops!",
             suggestion("Await each value inside the loop."),
         ];
-        no_async_generator_functions = ["Async generator functions are not supported!"];
-        no_non_string_module_specifier = ["Module specifiers must be a string literal."];
-        no_iterable_iteration = ["Iterating on Iterable<T> is not supported! You must use a more specific type."];
+        no_async_generator_functions = [
+            "Async generator functions are not supported!",
+            suggestion("Return an array of promises, or await inside a normal loop."),
+        ];
+        no_non_string_module_specifier = [
+            "Module specifiers must be a string literal.",
+            suggestion("Write the path as a string, or `require(moduleScript)` for one that is chosen at runtime."),
+        ];
+        no_iterable_iteration = [
+            "Iterating on Iterable<T> is not supported! You must use a more specific type.",
+            suggestion("Use a type such as Array<T>, Set<T>, Map<K, V> or Generator<T>."),
+        ];
         no_unsupported_iteration = [
             "Cannot iterate over this type!",
             "roblox-ts needs a supported, specific iterable type to generate the correct iteration code.",
@@ -222,7 +278,7 @@ pub mod errors {
         ];
         no_index_without_call = [
             "Cannot index a method without calling it!",
-            suggestion("Use the form `() => a.b()` instead of `a.b`."),
+            suggestion("Call it, as in `a.b()`, or write `() => a.b()` to pass it on."),
         ];
         no_comment_directives = [
             "Usage of `@ts-ignore`, `@ts-expect-error`, and `@ts-nocheck` are not supported!",
@@ -235,7 +291,10 @@ pub mod errors {
             "Macro methods can not be optionally called!",
             suggestion("Macros always exist. Use a normal call."),
         ];
-        no_constructor_macro_without_new = ["Cannot index a constructor macro without using the `new` operator!"];
+        no_constructor_macro_without_new = [
+            "Cannot index a constructor macro without using the `new` operator!",
+            suggestion("Write `new Map()`, or pass `() => new Map()`."),
+        ];
         no_macro_extends = [
             "Cannot extend from a macro class!",
             suggestion("Store an instance of the macro class in a property."),
@@ -250,10 +309,17 @@ pub mod errors {
         ];
         no_var_args_macro_spread = [
             "Macros which use variadic arguments do not support spread expressions!",
+            suggestion("Write a loop with one call for each value."),
             issue(1149),
         ];
-        no_range_macro_outside_for_of = ["$range() macro is only valid as an expression of a for-of loop!"];
-        no_tuple_macro_outside_return = ["$tuple() macro is only valid as an expression of a return statement!"];
+        no_range_macro_outside_for_of = [
+            "$range() macro is only valid as an expression of a for-of loop!",
+            suggestion("Write `for (const i of $range(1, 10))`."),
+        ];
+        no_tuple_macro_outside_return = [
+            "$tuple() macro is only valid as an expression of a return statement!",
+            suggestion("Write `return $tuple(first, second);`. For a value that is kept, write an array: `[first, second]`."),
+        ];
 
         // rbxts-rs: module syntax that roblox-ts never meets, because it compiles with `module: commonjs`
         no_import_phase = [
@@ -274,7 +340,10 @@ pub mod errors {
         ];
 
         // import/export
-        no_module_specifier_file = ["Could not find file for import. Did you forget to `npm install`?"];
+        no_module_specifier_file = [
+            "Could not find file for import. Did you forget to `npm install`?",
+            suggestion("Import a Luau file by its path, with a `.d.ts` file of the same name beside it."),
+        ];
         no_invalid_scope = [
             "You can only use npm scopes that are listed in your typeRoots.",
             suggestion("Add the scope's folder to `typeRoots` in your tsconfig.json: \"node_modules/@scope\"."),
@@ -282,6 +351,7 @@ pub mod errors {
         no_unscoped_module = [
             "Cannot import a module without a scope!",
             "roblox-ts does not support importing regular npm packages.",
+            suggestion("Use a package that is made for Roblox, such as those of @rbxts."),
         ];
         no_non_module_import = [
             "Cannot import a script! Files that end in `.server.ts` or `.client.ts` run on their own.",
@@ -297,9 +367,15 @@ pub mod errors {
         ];
 
         // jsx
-        no_preceding_jsx_spread_element = ["JSX spread expression must come last in children!"];
+        no_preceding_jsx_spread_element = [
+            "JSX spread expression must come last in children!",
+            suggestion("Put the children into one array: `{...[...first, last]}`."),
+        ];
         /// rbxts-rs: an entity past U+10FFFF (`&#x110000;`), where roblox-ts (and TypeScript's own JSX emit) crash
-        no_invalid_jsx_entity = ["JSX character entity is not a valid code point (above U+10FFFF)!"];
+        no_invalid_jsx_entity = [
+            "JSX character entity is not a valid code point (above U+10FFFF)!",
+            suggestion("Write the character itself."),
+        ];
 
         // semantic
         expected_method_got_function = [
@@ -335,6 +411,23 @@ pub mod errors {
         ];
     );
 
+    /// `noTypeOfExpression`, with what `node` (`typeof value`, mostly compared with a string) is in roblox-ts.
+    pub fn no_type_of_expression(node: P<Node>) -> P<Diagnostic> {
+        let value = node.expression().and_then(super::source_text).unwrap_or("value");
+        let compared = node.parent().filter(|p| p.kind() == Kind::BinaryExpression).and_then(|parent| {
+            let binary = parent.as_binary_expression();
+            [binary.left, binary.right()].into_iter().find(|side| side.kind() == Kind::StringLiteral)
+        });
+        let instead = match compared.map(|literal| literal.text()) {
+            Some("undefined") => format!("Compare with `undefined`: `{value} === undefined`."),
+            Some("object") => format!("Use `typeIs({value}, \"table\")` instead, or `typeIs({value}, \"Instance\")`."),
+            Some(name) => format!("Use `typeIs({value}, \"{name}\")` instead."),
+            None => format!("Use `typeIs({value}, type)` or `typeOf({value})` instead."),
+        };
+        let lines = ["`typeof` operator is not supported!".to_owned(), suggestion(&instead)];
+        at_node(node, named_message("no_type_of_expression", &lines), Category::Error)
+    }
+
     /// `failedSymlinkResolve`
     pub fn failed_symlink_resolve(
         node: P<Node>,
@@ -353,7 +446,7 @@ pub mod errors {
         }
         lines.push(format!("Path from node_modules: {relative_path}"));
         lines.push(suggestion("Install the package in this project, and check the `main` field of its package.json."));
-        at_node(node, new_ad_hoc_message(&lines.join("\n")), Category::Error)
+        at_node(node, named_message("failed_symlink_resolve", &lines), Category::Error)
     }
 
     /// `noRojoData`
@@ -368,7 +461,7 @@ pub mod errors {
             }
             None => "Add a `$path` for this file, or for a folder around it.".to_owned(),
         }));
-        at_node(node, new_ad_hoc_message(&lines.join("\n")), Category::Error)
+        at_node(node, named_message("no_rojo_data", &lines), Category::Error)
     }
 
     /// `noPackageImportWithoutScope`
@@ -381,7 +474,7 @@ pub mod errors {
                 "You might need to update your \"node_modules\" in default.project.json to match:\n\"node_modules\": {\n\t\"$className\": \"Folder\",\n\t\"@rbxts\": {\n\t\t\"$path\": \"node_modules/@rbxts\"\n\t}\n}",
             ),
         ];
-        at_node(node, new_ad_hoc_message(&lines.join("\n")), Category::Error)
+        at_node(node, named_message("no_package_import_without_scope", &lines), Category::Error)
     }
 }
 
@@ -397,11 +490,30 @@ pub mod warnings {
 
     /// `truthyChange`
     pub fn truthy_change(checks: &str, node: P<Node>) -> P<Diagnostic> {
-        at_node(node, new_ad_hoc_message(&format!("Value will be checked against {checks}")), Category::Warning)
+        at_node(
+            node,
+            named_message("truthy_change", &[format!("Value will be checked against {checks}")]),
+            Category::Warning,
+        )
     }
 }
 
 /// rbxts-rs: a compiler bug caught while transforming a file (a failed assertion or a panic).
 pub fn internal_error(node: P<Node>, message: &str) -> P<Diagnostic> {
-    at_node(node, new_ad_hoc_message(&format!("rbxts-rs internal error: {message}")), Category::Error)
+    at_node(node, named_message("internal_error", &[format!("rbxts-rs internal error: {message}")]), Category::Error)
+}
+
+#[cfg(test)]
+mod tests {
+    /// An error that does not say what to write instead sends its reader to guess.
+    #[test]
+    fn every_error_has_a_suggestion() {
+        let source = include_str!("diagnostics.rs").replace("\r\n", "\n");
+        let errors = source.split("factories!(Error:").nth(1).unwrap().split("\n    );\n").next().unwrap();
+        let entries: Vec<&str> = errors.split("];").filter(|entry| entry.contains(" = [")).collect();
+        assert!(entries.len() > 60, "{} entries", entries.len());
+        for entry in entries {
+            assert!(entry.contains("suggestion("), "no suggestion:{entry}");
+        }
+    }
 }

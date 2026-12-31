@@ -1570,6 +1570,9 @@ impl<'p> BuildSession<'p> {
                     );
                 }
             }
+            let mut checked = report.diagnostics.split_off(checked_from);
+            crate::shared::hints::add_hints(project.program, &ctx, &mut checked);
+            report.diagnostics.extend(checked);
             if program_error || self.options.write_partial {
                 return (report, summary, committed, Some(loaded));
             }

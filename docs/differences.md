@@ -47,6 +47,14 @@ The Rojo project "…/default.project.json" is missing the folder "…/include",
 Suggestion: Add "include": { "$path": "include" } to ReplicatedStorage, or change the folder with --includePath.
 ```
 
+TypeScript's errors about what Roblox doesn't have say what to write instead, and leave out its advice to change `lib`
+or to install `@types/node`:
+
+```
+src/shop.ts(4,18): error TS2339: Property 'length' does not exist on type 'Item[]'.
+  Suggestion: Write `items.size()`.
+```
+
 Errors in the tsconfig have a place and say what is wrong with it (`"outDir": 5`, a missing comma, no input files). As
 with `tsc` they are reported alone, without the errors that follow from them.
 

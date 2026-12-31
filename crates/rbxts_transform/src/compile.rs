@@ -311,7 +311,14 @@ impl CompileReport {
 /// length `range.end` (not `end - pos`), so a directive or pragma after the file's first character underlines from
 /// the comment on, past it (to the end of the file when the comment is far enough down): a stock bug, not copied.
 pub(crate) fn comment_directive_diagnostics(file: P<SourceFile>) -> Vec<P<Diagnostic>> {
-    let message = || crate::shared::diagnostics::new_ad_hoc_message(&errors_text_no_comment_directives());
+    // the text of `errors.noCommentDirectives`, which takes a node
+    let lines = [
+        "Usage of `@ts-ignore`, `@ts-expect-error`, and `@ts-nocheck` are not supported!",
+        "roblox-ts needs type and symbol info to compile correctly.",
+        "Suggestion: Consider using type assertions or `declare` statements.",
+    ]
+    .map(str::to_owned);
+    let message = || crate::shared::diagnostics::named_message("no_comment_directives", &lines);
     let mut diagnostics = Vec::new();
     for directive in file.get().comment_directives.get() {
         diagnostics.push(new_diagnostic(Some(file), directive.loc, message(), &[]));
@@ -320,16 +327,6 @@ pub(crate) fn comment_directive_diagnostics(file: P<SourceFile>) -> Vec<P<Diagno
         diagnostics.push(new_diagnostic(Some(file), pragma.comment_range.text_range, message(), &[]));
     }
     diagnostics
-}
-
-fn errors_text_no_comment_directives() -> String {
-    // the text of `errors.noCommentDirectives`, which takes a node there
-    [
-        "Usage of `@ts-ignore`, `@ts-expect-error`, and `@ts-nocheck` are not supported!",
-        "roblox-ts needs type and symbol info to compile correctly.",
-        "Suggestion: Consider using type assertions or `declare` statements.",
-    ]
-    .join("\n")
 }
 
 /// The output path, moved under `out_dir_override` when there is one.

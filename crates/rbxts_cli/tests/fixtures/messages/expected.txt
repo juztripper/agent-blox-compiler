@@ -1,3 +1,172 @@
+src/collections.ts(6,10): error TS2339: Property 'length' does not exist on type 'number[]'.
+  Suggestion: Write `list.size()`.
+src/collections.ts(6,34): error TS2339: Property 'length' does not exist on type 'readonly string[]'.
+  Suggestion: Write `names.size()`.
+src/collections.ts(7,12): error TS2339: Property 'slice' does not exist on type 'number[]'.
+  Suggestion: Copy with `[...list]`, or take a part with `list.filter((_, i) => i >= first && i < last)`.
+src/collections.ts(7,27): error TS2339: Property 'splice' does not exist on type 'number[]'.
+  Suggestion: Write `list.remove(index)` or `list.insert(index, value)`, for one value each.
+src/collections.ts(7,46): error TS2339: Property 'concat' does not exist on type 'number[]'.
+  Suggestion: Write `[...list, ...other]`.
+src/collections.ts(7,64): error TS2339: Property 'reverse' does not exist on type 'number[]'.
+  Suggestion: Write a loop that counts down from `list.size() - 1`.
+src/collections.ts(8,12): error TS2550: Property 'at' does not exist on type 'number[]'.
+  Suggestion: Write `list[index]`, and `list[list.size() - 1]` for the last value.
+src/collections.ts(8,25): error TS2550: Property 'flat' does not exist on type 'number[]'.
+  Suggestion: Write a loop that pushes the values of each list.
+src/collections.ts(8,38): error TS2550: Property 'flatMap' does not exist on type 'number[]'.
+  Suggestion: Write a loop that pushes the values of each list.
+src/collections.ts(8,64): error TS2550: Property 'fill' does not exist on type 'number[]'.
+  Suggestion: Write `new Array(count, value)`.
+src/collections.ts(8,78): error TS2339: Property 'lastIndexOf' does not exist on type 'number[]'.
+  Suggestion: Write a loop that counts down from `list.size() - 1`.
+src/collections.ts(8,99): error TS2550: Property 'keys' does not exist on type 'number[]'.
+  Suggestion: Write `list.forEach((value, index) => { ... })`.
+src/collections.ts(9,12): error TS2339: Property 'reduceRight' does not exist on type 'number[]'.
+  Suggestion: Write a loop that counts down from `list.size() - 1`.
+src/collections.ts(9,50): error TS2550: Property 'findLast' does not exist on type 'number[]'.
+  Suggestion: Write a loop that counts down from `list.size() - 1`.
+src/collections.ts(9,79): error TS2550: Property 'entries' does not exist on type 'number[]'.
+  Suggestion: Write `list.forEach((value, index) => { ... })`.
+src/collections.ts(9,95): error TS2339: Property 'toString' does not exist on type 'number[]'.
+  Suggestion: Write `list.join(", ")`.
+src/collections.ts(10,7): error TS2339: Property 'push' does not exist on type 'readonly string[]'.
+  Suggestion: A readonly array does not change. Write `[...names, value]`.
+src/collections.ts(11,7): error TS2339: Property 'sort' does not exist on type 'readonly string[]'.
+  Suggestion: A readonly array does not change. Write `[...names].sort()`.
+src/collections.ts(12,11): error TS2345: Argument of type '(a: number, b: number) => number' is not assignable to parameter of type '(a: number, b: number) => boolean'.
+  Type 'number' is not assignable to type 'boolean'.
+  Suggestion: Return whether `a` comes first: `(a, b) => a < b`.
+src/collections.ts(13,5): error TS2365: Operator '>' cannot be applied to types '(this: ReadonlyMap<string, number>) => number' and 'number'.
+  Suggestion: Call the method: `map.size()`.
+src/collections.ts(13,25): error TS2365: Operator '+' cannot be applied to types '(this: ReadonlyMap<string, number>) => number' and 'number'.
+  Suggestion: Call the method: `map.size()`.
+src/collections.ts(14,23): error TS2550: Property 'keys' does not exist on type 'Map<string, number>'.
+  Suggestion: Write `for (const [key] of map)`.
+src/collections.ts(15,25): error TS2550: Property 'values' does not exist on type 'Map<string, number>'.
+  Suggestion: Write `for (const [, value] of map)`.
+src/collections.ts(16,32): error TS2550: Property 'entries' does not exist on type 'Map<string, number>'.
+  Suggestion: Write `for (const [key, value] of map)`.
+src/collections.ts(17,11): error TS2550: Property 'values' does not exist on type 'Set<string>'.
+  Suggestion: Write `for (const value of set)`.
+src/collections.ts(17,25): error TS2339: Property 'toString' does not exist on type 'Map<string, number>'.
+src/collections.ts(18,6): error TS2339: Property 'length' does not exist on type 'number[]'.
+  Suggestion: Write `list.size()`.
+src/collections.ts(19,13): error TS2339: Property 'length' does not exist on type 'number[]'.
+  Suggestion: Write `list.size()`.
+src/globals.ts(3,1): error TS2584: Cannot find name 'console'.
+  Suggestion: Write `print(...)`.
+src/globals.ts(4,1): error TS2584: Cannot find name 'console'.
+  Suggestion: Write `warn(...)`.
+src/globals.ts(5,1): error TS2584: Cannot find name 'console'.
+  Suggestion: Write `warn(...)`, or `throw "text"` to stop.
+src/globals.ts(6,15): error TS2304: Cannot find name 'setTimeout'.
+  Suggestion: Write `task.delay(seconds, callback)`. It takes seconds, not milliseconds.
+src/globals.ts(7,1): error TS2304: Cannot find name 'clearTimeout'.
+  Suggestion: Write `task.cancel(thread)`, with the thread that `task.delay` returned.
+src/globals.ts(8,1): error TS2304: Cannot find name 'setInterval'.
+  Suggestion: Write `task.spawn(callback)`, with `while (true) { task.wait(seconds); ... }` in the callback.
+src/globals.ts(9,1): error TS2304: Cannot find name 'clearInterval'.
+  Suggestion: Write `task.cancel(thread)`, with the thread that `task.spawn` returned.
+src/globals.ts(10,1): error TS2304: Cannot find name 'requestAnimationFrame'.
+  Suggestion: Write `RunService.Heartbeat.Connect(callback)`, with `RunService` from "@rbxts/services".
+src/globals.ts(11,1): error TS2304: Cannot find name 'queueMicrotask'.
+  Suggestion: Write `task.defer(callback)`.
+src/globals.ts(12,7): error TS2304: Cannot find name 'Math'.
+  Suggestion: Write `math.floor`.
+src/globals.ts(12,24): error TS2304: Cannot find name 'Math'.
+  Suggestion: Write `math.pi`.
+src/globals.ts(12,33): error TS2304: Cannot find name 'Math'.
+  Suggestion: Write `math.random`.
+src/globals.ts(12,48): error TS2304: Cannot find name 'Math'.
+  Suggestion: Write `math.modf(value)[0]`.
+src/globals.ts(12,65): error TS2304: Cannot find name 'Math'.
+  Suggestion: Write `math.pow`.
+src/globals.ts(12,81): error TS2304: Cannot find name 'Math'.
+  Suggestion: Write `math.sqrt(x ** 2 + y ** 2)`.
+src/globals.ts(13,7): error TS2304: Cannot find name 'JSON'.
+  Suggestion: Write `HttpService.JSONEncode(value)`, with `HttpService` from "@rbxts/services".
+src/globals.ts(13,30): error TS2304: Cannot find name 'JSON'.
+  Suggestion: Write `HttpService.JSONDecode(text)`, with `HttpService` from "@rbxts/services".
+src/globals.ts(14,19): error TS2693: 'Object' only refers to a type, but is being used as a value here.
+  Suggestion: Write `for (const [key] of pairs(object))`.
+src/globals.ts(15,7): error TS2693: 'Object' only refers to a type, but is being used as a value here.
+  Suggestion: Write `for (const [, value] of pairs(object))`.
+src/globals.ts(15,29): error TS2693: 'Object' only refers to a type, but is being used as a value here.
+  Suggestion: Write `for (const [key, value] of pairs(object))`.
+src/globals.ts(15,52): error TS2693: 'Object' only refers to a type, but is being used as a value here.
+  Suggestion: Write `{ ...first, ...second }`.
+src/globals.ts(15,78): error TS2693: 'Object' only refers to a type, but is being used as a value here.
+  Suggestion: Write `table.freeze(object)`.
+src/globals.ts(16,13): error TS2339: Property 'isArray' does not exist on type 'ArrayConstructor'.
+  Suggestion: Write `typeIs(value, "table")`.
+src/globals.ts(16,35): error TS2550: Property 'from' does not exist on type 'ArrayConstructor'.
+  Suggestion: Write `[...values]`.
+src/globals.ts(17,7): error TS2304: Cannot find name 'parseInt'.
+  Suggestion: Write `tonumber(text)`, which is `undefined` when the text is no number.
+src/globals.ts(17,22): error TS2304: Cannot find name 'parseFloat'.
+  Suggestion: Write `tonumber(text)`, which is `undefined` when the text is no number.
+src/globals.ts(17,39): error TS2693: 'Number' only refers to a type, but is being used as a value here.
+  Suggestion: Write `tonumber(text)`, which is `undefined` when the text is no number.
+src/globals.ts(17,52): error TS2304: Cannot find name 'isNaN'.
+  Suggestion: Write `value !== value`, which only NaN is.
+src/globals.ts(17,62): error TS2693: 'Number' only refers to a type, but is being used as a value here.
+  Suggestion: Write `value % 1 === 0`.
+src/globals.ts(18,7): error TS2693: 'String' only refers to a type, but is being used as a value here.
+  Suggestion: Write `tostring(value)`.
+src/globals.ts(18,22): error TS2693: 'Boolean' only refers to a type, but is being used as a value here.
+  Suggestion: Write `!!value`, or compare with `undefined`.
+src/globals.ts(18,38): error TS2304: Cannot find name 'NaN'.
+  Suggestion: Write `0 / 0`.
+src/globals.ts(18,43): error TS2304: Cannot find name 'Infinity'.
+  Suggestion: Write `math.huge`.
+src/globals.ts(19,11): error TS2304: Cannot find name 'Date'.
+  Suggestion: Write `os.time()` for seconds, or `DateTime.now()`.
+src/globals.ts(19,19): error TS2304: Cannot find name 'Date'.
+  Suggestion: Write `os.time()` for seconds, or `DateTime.now().UnixTimestampMillis`.
+src/globals.ts(19,31): error TS2304: Cannot find name 'performance'.
+  Suggestion: Write `os.clock()`, which is in seconds.
+src/globals.ts(20,11): error TS2304: Cannot find name 'Error'.
+  Suggestion: Write `throw "text"`. There is no Error class in Roblox.
+src/globals.ts(21,16): error TS2304: Cannot find name 'Error'.
+  Suggestion: There is no Error class in Roblox. What is thrown and caught is mostly a string.
+src/globals.ts(22,20): error TS2693: 'RegExp' only refers to a type, but is being used as a value here.
+  Suggestion: Use a Luau string pattern, such as `text.match("%d+")`.
+src/globals.ts(22,33): error TS2349: This expression is not callable.
+  Type 'SymbolConstructor' has no call signatures.
+  Suggestion: Use a string, or an empty object `{}`, as a unique key.
+src/globals.ts(22,46): error TS2583: Cannot find name 'BigInt'.
+  Suggestion: Use a number. It holds whole numbers up to 2^53 exactly.
+src/globals.ts(23,1): error TS2304: Cannot find name 'fetch'.
+  Suggestion: Write `HttpService.RequestAsync({ Url: url })` on the server, with `HttpService` from "@rbxts/services".
+src/globals.ts(24,1): error TS2584: Cannot find name 'document'.
+  Suggestion: There is no web page. Show Instances, such as `new Instance("Frame")`, in the player's PlayerGui.
+src/globals.ts(25,1): error TS2304: Cannot find name 'window'.
+  Suggestion: There is no web page. Show Instances, such as `new Instance("Frame")`, in the player's PlayerGui.
+src/globals.ts(26,1): error TS2304: Cannot find name 'localStorage'.
+  Suggestion: Use `DataStoreService` on the server, from "@rbxts/services".
+src/globals.ts(27,20): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number | ModuleScript'.
+  Suggestion: Write `import { name } from "./module"`.
+src/globals.ts(28,1): error TS2591: Cannot find name 'process'.
+  Suggestion: Roblox has no processes. Keep settings in a module, or in attributes of an Instance.
+src/globals.ts(29,1): error TS2591: Cannot find name 'module'.
+  Suggestion: Write `export` before what other files import.
+src/globals.ts(30,7): error TS2304: Cannot find name 'structuredClone'.
+  Suggestion: Write `table.clone(object)`. It copies one level.
+src/globals.ts(30,31): error TS2304: Cannot find name 'crypto'.
+  Suggestion: Write `HttpService.GenerateGUID(false)` for an ID, with `HttpService` from "@rbxts/services".
+src/globals.ts(30,56): error TS2304: Cannot find name 'Proxy'.
+src/globals.ts(30,74): error TS2583: Cannot find name 'Reflect'.
+src/globals.ts(31,11): error TS2304: Cannot find name 'TypeError'.
+  Suggestion: Write `throw "text"`. There is no Error class in Roblox.
+src/globals.ts(31,31): error TS2304: Cannot find name 'Uint8Array'.
+  Suggestion: Write `buffer.create(size)`.
+src/globals.ts(31,50): error TS2552: Cannot find name 'Buffer'.
+  Suggestion: Write `buffer.create(size)`.
+src/globals.ts(31,67): error TS2304: Cannot find name 'URL'.
+src/globals.ts(31,81): error TS2304: Cannot find name 'AbortController'.
+src/globals.ts(31,104): error TS2304: Cannot find name 'EventEmitter'.
+  Suggestion: Use a BindableEvent, or the package @rbxts/signal.
 src/modules.ts(1,8): error TS roblox-ts: `import defer` and `import source` are not supported!
 Suggestion: Use a normal import, or `await import("./module")` where the module is needed.
 src/modules.ts(2,8): error TS roblox-ts: `import defer` and `import source` are not supported!
@@ -14,3 +183,242 @@ src/modules.ts(11,25): error TS roblox-ts: Import attributes are not supported!
 Suggestion: Remove `with { ... }`.
 src/modules.ts(16,9): error TS roblox-ts: `new.target` is not supported!
 Suggestion: Give the constructor a parameter that says which class is made.
+src/refused.tsx(9,7): error TS roblox-ts: `typeof` operator is not supported!
+Suggestion: Use `typeIs(value, "string")` instead.
+src/refused.tsx(9,47): error TS roblox-ts: `typeof` operator is not supported!
+Suggestion: Use `typeIs(value, "table")` instead, or `typeIs(value, "Instance")`.
+src/refused.tsx(9,61): error TS roblox-ts: `typeof` operator is not supported!
+Suggestion: Compare with `undefined`: `value === undefined`.
+src/refused.tsx(9,91): error TS roblox-ts: `typeof` operator is not supported!
+Suggestion: Use `typeIs(value, type)` or `typeOf(value)` instead.
+src/refused.tsx(10,7): error TS roblox-ts: `null` is not supported!
+Suggestion: Use `undefined` instead.
+src/refused.tsx(10,13): error TS roblox-ts: Regular expressions are not supported!
+Suggestion: Use a Luau string pattern, such as `text.match("%d+")`.
+src/refused.tsx(10,18): error TS roblox-ts: BigInt literals are not supported!
+Suggestion: Use a number. It holds whole numbers up to 2^53 exactly.
+src/refused.tsx(10,22): error TS roblox-ts: Unary `+` is not supported!
+Suggestion: Use `tonumber(x)` instead.
+src/refused.tsx(10,28): error TS roblox-ts: Unary `-` is only supported for number types!
+Suggestion: Write `value.mul(-1)` for a vector.
+src/refused.tsx(10,39): error TS roblox-ts: `globalThis` is not supported!
+Suggestion: Use `_G`, or export the value from a module.
+src/refused.tsx(10,51): error TS roblox-ts: Relation operators can only be used on number or string types!
+Suggestion: Compare a number of each value, such as `a.Magnitude < b.Magnitude`.
+src/refused.tsx(11,7): error TS roblox-ts: operator `==` is not supported!
+Suggestion: Use `===` instead.
+src/refused.tsx(11,27): error TS roblox-ts: operator `!=` is not supported!
+Suggestion: Use `!==` instead.
+src/refused.tsx(11,47): error TS roblox-ts: Cannot index a method without calling it!
+Suggestion: Call it, as in `a.b()`, or write `() => a.b()` to pass it on.
+src/refused.tsx(11,57): error TS roblox-ts: Cannot index a method without calling it!
+Suggestion: Call it, as in `a.b()`, or write `() => a.b()` to pass it on.
+src/refused.tsx(11,86): error TS roblox-ts: The `instanceof` operator can only be used on classes that are written in TypeScript!
+Suggestion: Use `typeIs(value, "Vector3")`, or `value.IsA("BasePart")` for an Instance.
+src/refused.tsx(12,7): error TS roblox-ts: $range() macro is only valid as an expression of a for-of loop!
+Suggestion: Write `for (const i of $range(1, 10))`.
+src/refused.tsx(12,21): error TS roblox-ts: $tuple() macro is only valid as an expression of a return statement!
+Suggestion: Write `return $tuple(first, second);`. For a value that is kept, write an array: `[first, second]`.
+src/refused.tsx(12,21): error TS roblox-ts: This generic expects one value, but LuaTuple represents multiple returns.
+Suggestion: Use an ordinary tuple type for stored data or constrain the type parameter to LuaTuple for multiple returns.
+src/refused.tsx(12,32): error TS roblox-ts: Module specifiers must be a string literal.
+Suggestion: Write the path as a string, or `require(moduleScript)` for one that is chosen at runtime.
+src/refused.tsx(12,50): error TS roblox-ts: Cannot index a constructor macro without using the `new` operator!
+Suggestion: Write `new Map()`, or pass `() => new Map()`.
+src/refused.tsx(13,12): error TS roblox-ts: Macros which use variadic arguments do not support spread expressions!
+Suggestion: Write a loop with one call for each value.
+More information: https://github.com/roblox-ts/roblox-ts/issues/1149
+src/refused.tsx(14,1): error TS roblox-ts: `var` keyword is not supported!
+Suggestion: Use `let` or `const` instead.
+src/refused.tsx(15,1): error TS roblox-ts: for-in loop statements are not supported!
+Suggestion: Use `for (const [key, value] of pairs(object))` instead.
+src/refused.tsx(16,20): error TS roblox-ts: Iterating on Iterable<T> is not supported! You must use a more specific type.
+Suggestion: Use a type such as Array<T>, Set<T>, Map<K, V> or Generator<T>.
+src/refused.tsx(17,1): error TS roblox-ts: Labels are not supported!
+Suggestion: Move the loops into a function and leave them with `return`.
+src/refused.tsx(21,1): error TS roblox-ts: `debugger` is not supported!
+Suggestion: Use a breakpoint in Roblox Studio instead.
+src/refused.tsx(22,1): error TS roblox-ts: Enum merging is not supported!
+Suggestion: Put all members into one declaration.
+src/refused.tsx(28,1): error TS roblox-ts: Namespace merging is not supported!
+Suggestion: Put everything into one declaration.
+src/refused.tsx(34,24): error TS roblox-ts: Function expression names are not supported!
+Suggestion: Leave the name out, or declare the function in a statement of its own.
+src/refused.tsx(35,9): error TS roblox-ts: `arguments` is not supported!
+Suggestion: Use a rest parameter: `(...args: Array<unknown>)`.
+src/refused.tsx(37,23): error TS roblox-ts: Spread element must come last in a list of arguments!
+Suggestion: Put the arguments into one array: `f(...[...first, second])`.
+src/refused.tsx(38,1): error TS roblox-ts: Private identifiers are not supported!
+Suggestion: Use `private name` instead of `#name`.
+src/refused.tsx(40,2): error TS roblox-ts: Cannot use class field reserved for compiler internal usage.
+Suggestion: Give it another name.
+src/refused.tsx(41,2): error TS roblox-ts: Getters and Setters are not supported!
+The `accessor` keyword requires generating get/set accessors
+Suggestion: Remove `accessor`.
+More information: https://github.com/roblox-ts/roblox-ts/issues/457
+src/refused.tsx(42,2): error TS roblox-ts: Getters and Setters are not supported!
+Suggestion: Use methods, such as `getValue()` and `setValue(value)`.
+More information: https://github.com/roblox-ts/roblox-ts/issues/457
+src/refused.tsx(45,2): error TS roblox-ts: Static methods cannot use the same name as instance methods!
+Suggestion: Give one of them another name.
+src/refused.tsx(46,2): error TS roblox-ts: Instance methods cannot use the same name as static methods!
+Suggestion: Give one of them another name.
+src/refused.tsx(47,2): error TS roblox-ts: Metamethods cannot be used in class definitions!
+Suggestion: Write a method with another name, and call it.
+src/refused.tsx(49,19): error TS roblox-ts: `prototype` is not supported!
+Suggestion: Declare the method in the class.
+src/refused.tsx(50,24): error TS roblox-ts: Cannot extend from a macro class!
+Suggestion: Store an instance of the macro class in a property.
+src/refused.tsx(52,1): error TS roblox-ts: Async generator functions are not supported!
+Suggestion: Return an array of promises, or await inside a normal loop.
+src/refused.tsx(56,2): error TS roblox-ts: `await` is not supported in for-of loops!
+Suggestion: Await each value inside the loop.
+src/refused.tsx(64,24): error TS roblox-ts: Attempted to assign a method where a callback was expected. A callback gets no `this`.
+Suggestion: Write it as a callback, `name: () => {}`, or declare the type as a method, `name(): void`.
+src/refused.tsx(65,14): error TS roblox-ts: Macro methods can not be optionally called!
+Suggestion: Macros always exist. Use a normal call.
+src/refused.tsx(75,14): error TS roblox-ts: JSX spread expression must come last in children!
+Suggestion: Put the children into one array: `{...[...first, last]}`.
+src/refused.tsx(75,42): error TS roblox-ts: JSX character entity is not a valid code point (above U+10FFFF)!
+Suggestion: Write the character itself.
+src/roblox.ts(5,7): error TS2365: Operator '+' cannot be applied to types 'Vector3' and 'Vector3'.
+  Suggestion: Write `new Vector3(1, 2, 3).add(position)`.
+src/roblox.ts(5,40): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `position.sub(position)`.
+src/roblox.ts(5,51): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `position.sub(position)`.
+src/roblox.ts(5,61): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `position.mul(2)`.
+src/roblox.ts(5,75): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `position.div(2)`.
+src/roblox.ts(5,89): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `frame.mul(position)`.
+src/roblox.ts(5,97): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `frame.mul(position)`.
+src/roblox.ts(5,107): error TS2365: Operator '+' cannot be applied to types 'UDim2' and 'UDim2'.
+  Suggestion: Write `size.add(size)`.
+src/roblox.ts(7,15): error TS2339: Property 'new' does not exist on type 'Vector3Constructor'.
+  Suggestion: Write `new Vector3(...)`.
+src/roblox.ts(7,38): error TS2339: Property 'new' does not exist on type 'InstanceConstructor'.
+  Suggestion: Write `new Instance(...)`.
+src/roblox.ts(7,58): error TS2339: Property 'new' does not exist on type 'CFrameConstructor'.
+  Suggestion: Write `new CFrame(...)`.
+src/roblox.ts(7,72): error TS2339: Property 'new' does not exist on type 'Color3Constructor'.
+  Suggestion: Write `new Color3(...)`.
+src/roblox.ts(8,11): error TS2693: 'Part' only refers to a type, but is being used as a value here.
+  Suggestion: Write `new Instance("Part")` to make one, and `value.IsA("Part")` to test for one.
+src/roblox.ts(8,34): error TS2693: 'BasePart' only refers to a type, but is being used as a value here.
+  Suggestion: Write `hit.IsA("BasePart")`.
+src/roblox.ts(9,7): error TS2693: 'Players' only refers to a type, but is being used as a value here.
+  Suggestion: Write `import { Players } from "@rbxts/services"`.
+src/roblox.ts(9,28): error TS2693: 'Workspace' only refers to a type, but is being used as a value here.
+  Suggestion: Write `import { Workspace } from "@rbxts/services"`.
+src/roblox.ts(9,49): error TS2304: Cannot find name 'workspace'.
+  Suggestion: Write `import { Workspace } from "@rbxts/services"`.
+src/roblox.ts(9,70): error TS18048: 'script.Parent' is possibly 'undefined'.
+src/roblox.ts(9,90): error TS2693: 'ReplicatedStorage' only refers to a type, but is being used as a value here.
+  Suggestion: Write `import { ReplicatedStorage } from "@rbxts/services"`.
+src/roblox.ts(10,11): error TS2339: Property 'Position' does not exist on type 'Instance'.
+  Suggestion: Test the class first: `if (hit.IsA("BasePart"))`.
+src/roblox.ts(10,25): error TS2339: Property 'position' does not exist on type 'Instance'.
+  Suggestion: Write `hit.Position`, after a test of the class: `if (hit.IsA("BasePart"))`.
+src/roblox.ts(10,39): error TS2551: Property 'Destory' does not exist on type 'Instance'. Did you mean 'Destroy'?
+src/roblox.ts(10,54): error TS2339: Property 'onTouched' does not exist on type 'Instance'.
+src/roblox.ts(11,1): error TS18046: 'hit.Changed' is of type 'unknown'.
+  Suggestion: Test what it is first, as in `if (typeIs(hit.Changed, "string"))`.
+src/roblox.ts(12,5): error TS2339: Property 'addEventListener' does not exist on type 'Instance'.
+  Suggestion: Connect to one of its events: `hit.AncestryChanged.Connect(callback)`.
+src/roblox.ts(13,17): error TS2345: Argument of type '"Playrs"' is not assignable to parameter of type 'keyof Services'.
+src/roblox.ts(19,8): error TS18046: 'problem' is of type 'unknown'.
+  Suggestion: What is caught is mostly a string: write `tostring(problem)`.
+src/roblox.ts(21,12): error TS2551: Property 'PI' does not exist on type 'typeof math'. Did you mean 'pi'?
+src/roblox.ts(21,22): error TS2339: Property 'insert' does not exist on type 'typeof table'.
+  Suggestion: Write `list.push(value)`, or `list.insert(index, value)`.
+src/roblox.ts(21,38): error TS2304: Cannot find name 'nil'.
+  Suggestion: Write `undefined`.
+src/roblox.ts(21,43): error TS2304: Cannot find name 'self'.
+  Suggestion: Write `this`.
+src/roblox.ts(21,61): error TS2339: Property 'length' does not exist on type 'string'.
+  Suggestion: Write `tostring(1).size()`.
+src/roblox.ts(21,76): error TS2339: Property 'len' does not exist on type 'typeof string'.
+  Suggestion: Write `text.size()`.
+src/roblox.ts(22,27): error TS2307: Cannot find module 'lodash' or its corresponding type declarations.
+  Suggestion: Packages of npm and Node do not run in Roblox. Use one that is made for it, such as those of @rbxts.
+src/roblox.ts(23,16): error TS2591: Cannot find name 'fs'.
+  Suggestion: Packages of npm and Node do not run in Roblox. Use one that is made for it, such as those of @rbxts.
+src/roblox.ts(24,21): error TS2307: Cannot find module '@rbxts/not-installed' or its corresponding type declarations.
+  Suggestion: Install the package: `npm install @rbxts/not-installed`.
+src/roblox.ts(25,23): error TS2307: Cannot find module './not-there' or its corresponding type declarations.
+src/roblox.ts(26,7): error TS2552: Cannot find name 'React'.
+  Suggestion: Write `import React from "@rbxts/react"`.
+src/roblox.ts(26,37): error TS2304: Cannot find name 'useState'.
+  Suggestion: Write `import { useState } from "@rbxts/react"`.
+src/strings.ts(4,12): error TS2339: Property 'length' does not exist on type 'string'.
+  Suggestion: Write `text.size()`.
+src/strings.ts(4,25): error TS2339: Property 'toUpperCase' does not exist on type 'string'.
+  Suggestion: Write `text.upper()`.
+src/strings.ts(4,45): error TS2339: Property 'toLowerCase' does not exist on type 'string'.
+  Suggestion: Write `text.lower()`.
+src/strings.ts(4,65): error TS2339: Property 'trim' does not exist on type 'string'.
+  Suggestion: Write `text.gsub("^%s*(.-)%s*$", "%1")[0]`.
+src/strings.ts(4,78): error TS2339: Property 'charAt' does not exist on type 'string'.
+  Suggestion: Write `text.sub(place, place)`. The first character has the place 1.
+src/strings.ts(4,94): error TS2339: Property 'charCodeAt' does not exist on type 'string'.
+  Suggestion: Write `text.byte(place)[0]`. The first character has the place 1.
+src/strings.ts(5,12): error TS2339: Property 'indexOf' does not exist on type 'string'.
+  Suggestion: Write `text.find(part, 1, true)[0]`. It is `undefined` when the part is missing, and counts from 1.
+src/strings.ts(5,31): error TS2550: Property 'includes' does not exist on type 'string'.
+  Suggestion: Write `text.find(part, 1, true)[0] !== undefined`.
+src/strings.ts(5,51): error TS2550: Property 'startsWith' does not exist on type 'string'.
+  Suggestion: Write `text.sub(1, part.size()) === part`.
+src/strings.ts(5,73): error TS2550: Property 'endsWith' does not exist on type 'string'.
+  Suggestion: Write `text.sub(-part.size()) === part`.
+src/strings.ts(6,12): error TS2339: Property 'slice' does not exist on type 'string'.
+  Suggestion: Write `text.sub(first, last)`. It counts from 1, and includes the last character.
+src/strings.ts(6,27): error TS2339: Property 'substring' does not exist on type 'string'.
+  Suggestion: Write `text.sub(first, last)`. It counts from 1, and includes the last character.
+src/strings.ts(6,49): error TS2339: Property 'substr' does not exist on type 'string'.
+  Suggestion: Write `text.sub(first, last)`. It counts from 1, and includes the last character.
+src/strings.ts(6,65): error TS2339: Property 'replace' does not exist on type 'string'.
+  Suggestion: Write `text.gsub(pattern, by, 1)[0]`, with a Luau string pattern.
+src/strings.ts(6,89): error TS2550: Property 'replaceAll' does not exist on type 'string'.
+  Suggestion: Write `text.gsub(pattern, by)[0]`, with a Luau string pattern.
+src/strings.ts(7,12): error TS2550: Property 'padStart' does not exist on type 'string'.
+  Suggestion: Write `string.format("%05d", value)` for zeros, or `" ".rep(count) + text`.
+src/strings.ts(7,35): error TS2550: Property 'padEnd' does not exist on type 'string'.
+  Suggestion: Write `text + " ".rep(count)`.
+src/strings.ts(7,51): error TS2550: Property 'repeat' does not exist on type 'string'.
+  Suggestion: Write `text.rep(count)`.
+src/strings.ts(7,67): error TS2339: Property 'concat' does not exist on type 'string'.
+  Suggestion: Write `text + other`.
+src/strings.ts(7,91): error TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'string'.
+  Suggestion: Use a Luau string pattern, such as `"%d+"`.
+src/strings.ts(7,102): error TS2339: Property 'toString' does not exist on type 'string'.
+  Suggestion: It is a string already.
+src/strings.ts(8,12): error TS2550: Property 'trimStart' does not exist on type 'string'.
+  Suggestion: Write `text.gsub("^%s+", "")[0]`.
+src/strings.ts(8,30): error TS2550: Property 'trimEnd' does not exist on type 'string'.
+  Suggestion: Write `text.gsub("%s+$", "")[0]`.
+src/strings.ts(8,46): error TS2339: Property 'localeCompare' does not exist on type 'string'.
+  Suggestion: Write `text < other`.
+src/strings.ts(8,71): error TS2550: Property 'at' does not exist on type 'string'.
+  Suggestion: Write `text.sub(place, place)`. The first character has the place 1, the last one -1.
+src/strings.ts(8,83): error TS2339: Property 'search' does not exist on type 'string'.
+  Suggestion: Write `text.find(pattern)[0]`, with a Luau string pattern.
+src/strings.ts(8,102): error TS2339: Property 'length' does not exist on type '"a" | "b"'.
+  Property 'length' does not exist on type '"a"'.
+  Suggestion: Write `part.size()`.
+src/strings.ts(9,7): error TS2693: 'String' only refers to a type, but is being used as a value here.
+  Suggestion: Write `string.char(code)`.
+src/strings.ts(9,38): error TS2339: Property 'toFixed' does not exist on type 'number'.
+  Suggestion: Write `string.format("%.2f", count)`.
+src/strings.ts(9,56): error TS2339: Property 'toString' does not exist on type 'number'.
+  Suggestion: Write `tostring(count)`.
+src/strings.ts(9,68): error TS2693: 'Number' only refers to a type, but is being used as a value here.
+  Suggestion: Write `math.huge`.
+src/strings.ts(9,92): error TS2339: Property 'toLocaleString' does not exist on type 'number'.
+  Suggestion: Write `tostring(count)`.
+src/strings.ts(10,17): error TS2339: Property 'length' does not exist on type 'string'.
+  Suggestion: Write `value.size()`.
+src/strings.ts(10,35): error TS2339: Property 'toUpperCase' does not exist on type '"literal"'.
+  Suggestion: Write `"literal".upper()`.
