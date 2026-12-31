@@ -57,6 +57,8 @@ Errors about unsupported syntax, such as `#name`, getters or regular expressions
   type parameter), it is `if flag == nil then true else flag`. roblox-ts uses a variable and an `if` statement for
   numbers, strings and booleans.
 - `name || "none"`, with its check for `""`, is one `if` expression too.
+- `{ name, ids: list.map(…) }` stays one table: the loop goes before it. Only where that could change the fields before
+  it, the table is filled field by field, with `_object.ids = …` instead of `_object[_left] = …`.
 
 ## Less work at runtime
 

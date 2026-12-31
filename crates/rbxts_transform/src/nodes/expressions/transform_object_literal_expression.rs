@@ -11,7 +11,10 @@ use crate::nodes::transform_method_declaration::transform_method_declaration;
 use crate::nodes::transform_property_name::transform_property_name;
 use crate::shared::diagnostics::errors;
 use crate::util::create_truthiness_checks::create_truthiness_checks;
-use crate::util::pointer::{MapPointer, assign_to_map_pointer, create_map_pointer, disable_map_inline};
+use crate::util::evaluation::effects::{get_effects, get_effects_of_statements};
+use crate::util::pointer::{
+    MapPointer, assign_to_map_pointer, create_map_pointer, disable_map_inline, push_field_statements,
+};
 use crate::util::types::{
     get_first_defined_symbol, has_type, is_definitely_type, is_object_type, is_roblox_userdata_type, is_shared_table_type,
 };
@@ -28,7 +31,7 @@ fn transform_property_assignment(
     build: &mut Option<&mut BuildValue<'_>>,
 ) {
     let mut left_prereqs = Prereqs::new();
-    let mut left = match edit.key {
+    let left = match edit.key {
         Some(key) => key,
         None => transform_property_name(state, &mut left_prereqs, name),
     };
@@ -39,13 +42,27 @@ fn transform_property_assignment(
         None => transform_expression(state, &mut right_prereqs, initializer),
     };
 
-    if !left_prereqs.statements.is_empty() || !right_prereqs.statements.is_empty() {
+    add_field(prereqs, ptr, left_prereqs, left, right_prereqs, right);
+}
+
+/// The key and the value of a field, each after the statements it needs.
+fn add_field(
+    prereqs: &mut Prereqs,
+    ptr: &mut MapPointer,
+    left_prereqs: Prereqs,
+    mut left: Expr,
+    right_prereqs: Prereqs,
+    right: Expr,
+) {
+    // rbxts-rs: a key that is written as it is needs no variable, and the table can stay in one piece
+    if left_prereqs.statements.is_empty() && left.is_simple_primitive() {
+        push_field_statements(prereqs, ptr, right_prereqs.statements, get_effects, get_effects_of_statements);
+    } else if !left_prereqs.statements.is_empty() || !right_prereqs.statements.is_empty() {
         disable_map_inline(prereqs, ptr);
         prereqs.push_list(left_prereqs.statements);
         left = prereqs.push_to_var(left, "left");
+        prereqs.push_list(right_prereqs.statements);
     }
-
-    prereqs.push_list(right_prereqs.statements);
 
     assign_to_map_pointer(prereqs, ptr, left, right);
 }
@@ -208,17 +225,11 @@ pub fn transform_object_literal_ordered(
         if i >= written {
             match append[i - written].take().expect("each appended field once") {
                 (key, EditValue::Ready(value)) => assign_to_map_pointer(prereqs, &mut ptr, key, value),
-                // `transformPropertyAssignment` of the generated field: a value with statements moves the table into
-                // a local and binds the key first
-                (mut key, EditValue::Deferred(index)) => {
+                // `transformPropertyAssignment` of the generated field
+                (key, EditValue::Deferred(index)) => {
                     let mut right_prereqs = Prereqs::new();
                     let value = build_value(state, &mut right_prereqs, &mut build, index);
-                    if !right_prereqs.statements.is_empty() {
-                        disable_map_inline(prereqs, &mut ptr);
-                        key = prereqs.push_to_var(key, "left");
-                    }
-                    prereqs.push_list(right_prereqs.statements);
-                    assign_to_map_pointer(prereqs, &mut ptr, key, value);
+                    add_field(prereqs, &mut ptr, Prereqs::new(), key, right_prereqs, value);
                 }
             }
             continue;

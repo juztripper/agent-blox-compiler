@@ -1,7 +1,7 @@
 //! `util/pointer.ts`: a table under construction, built inline (`{ … }`) for as long as it can be, then moved into
 //! a temporary and filled by assignments.
 
-use rbxts_luau::{AssignmentOperator, Expr, MapField, create};
+use rbxts_luau::{AssignmentOperator, Effects, Expr, MapField, Stmt, create};
 
 use crate::classes::prereqs::Prereqs;
 use crate::util::evaluation::effects::{effects_commute, get_effects, is_late_read};
@@ -55,6 +55,22 @@ pub fn assign_to_map_pointer(prereqs: &mut Prereqs, ptr: &mut Pointer, mut left:
             right,
         ));
     }
+}
+
+/// rbxts-rs: puts the statements of the next field's value before the table. An inline map moves into a temporary only if
+/// they could change what is in it already, or the other way round. roblox-ts always moves it, so that
+/// `{ name: "a", id: next?.id }` was filled field by field.
+pub fn push_field_statements(
+    prereqs: &mut Prereqs,
+    ptr: &mut MapPointer,
+    statements: Vec<Stmt>,
+    effects_of: fn(&Expr) -> Effects,
+    effects_of_statements: fn(&[Stmt]) -> Effects,
+) {
+    if !statements.is_empty() && !effects_commute(&effects_of(&ptr.value), &effects_of_statements(&statements)) {
+        disable_map_inline(prereqs, ptr);
+    }
+    prereqs.push_list(statements);
 }
 
 /// `disableMapInline`: moves an inline map into a temporary (`local _name = { … }`).
