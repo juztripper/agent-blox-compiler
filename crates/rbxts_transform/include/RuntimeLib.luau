@@ -49,9 +49,10 @@ function TS.getModule(context, scope, moduleName)
 	error(OUTPUT_PREFIX .. "Could not find module: " .. moduleName, 2)
 end
 
--- This is a hash which TS.import uses as a kind of linked-list-like history of [Script who Loaded] -> Library
+-- the module that each script is importing right now
 local currentlyLoading = {}
 local registeredLibraries = {}
+local loadedModules = {}
 
 function TS.import(context, module, ...)
 	for i = 1, select("#", ...) do
@@ -62,32 +63,9 @@ function TS.import(context, module, ...)
 		error(OUTPUT_PREFIX .. "Failed to import! Expected ModuleScript, got " .. module.ClassName, 2)
 	end
 
-	currentlyLoading[context] = module
-
-	-- Check to see if a case like this occurs:
-	-- module -> Module1 -> Module2 -> module
-
-	-- WHERE currentlyLoading[module] is Module1
-	-- and currentlyLoading[Module1] is Module2
-	-- and currentlyLoading[Module2] is module
-
-	local currentModule = module
-	local depth = 0
-
-	while currentModule do
-		depth = depth + 1
-		currentModule = currentlyLoading[currentModule]
-
-		if currentModule == module then
-			local str = currentModule.Name -- Get the string traceback
-
-			for _ = 1, depth do
-				currentModule = currentlyLoading[currentModule]
-				str = str .. "  ⇒ " .. currentModule.Name
-			end
-
-			error(OUTPUT_PREFIX .. "Failed to import! Detected a circular dependency chain: " .. str, 2)
-		end
+	-- nothing that a loaded module imports, now or later, can be a circular import of it
+	if loadedModules[module] then
+		return require(module) :: any
 	end
 
 	if not registeredLibraries[module] then
@@ -105,12 +83,32 @@ function TS.import(context, module, ...)
 		registeredLibraries[module] = true -- register as already loaded for subsequent calls
 	end
 
-	local data = require(module) :: any
+	currentlyLoading[context] = module
 
-	if currentlyLoading[context] == module then -- Thread-safe cleanup!
+	-- follow what `module` is importing, and what that is importing, back to `module`
+	local chain = module.Name
+	local current = currentlyLoading[module]
+	while current do
+		chain ..= "  ⇒ " .. current.Name
+		if current == module then
+			currentlyLoading[context] = nil
+			error(OUTPUT_PREFIX .. "Failed to import! Detected a circular dependency chain: " .. chain, 2)
+		end
+		current = currentlyLoading[current]
+	end
+
+	local success, data = pcall(require :: any, module)
+
+	-- another thread of the script can have started an import since
+	if currentlyLoading[context] == module then
 		currentlyLoading[context] = nil
 	end
 
+	if not success then
+		error(data, 0)
+	end
+
+	loadedModules[module] = true
 	return data
 end
 
