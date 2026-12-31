@@ -103,3 +103,23 @@ fn a_watcher_prints_only_json() {
     let _ = child.kill();
     let _ = child.wait();
 }
+
+/// A warning of a file that a later build doesn't compile again has the same code there.
+#[test]
+fn a_warning_keeps_its_code_in_the_next_build() {
+    let Some(root) = project("json-replay") else { return };
+    let tsconfig = std::fs::read_to_string(root.path().join("tsconfig.json")).unwrap();
+    let incremental = tsconfig.replacen("\"compilerOptions\": {", "\"compilerOptions\": { \"incremental\": true,", 1);
+    assert_ne!(tsconfig, incremental);
+    std::fs::write(root.path().join("tsconfig.json"), incremental).unwrap();
+    std::fs::write(root.path().join("src/warned.ts"), "// !native\nprint(1);\nexport {};\n").unwrap();
+    let warning = |(code, events): (i32, Vec<Value>)| {
+        assert_eq!(code, 0, "{events:?}");
+        let warnings: Vec<Value> = events.into_iter().filter(|e| e["event"] == "diagnostic").collect();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        warnings[0].clone()
+    };
+    let first = warning(run(root.path(), &["--json"]));
+    assert_eq!(first["code"], "directiveIgnored");
+    assert_eq!(warning(run(root.path(), &["--json"])), first);
+}

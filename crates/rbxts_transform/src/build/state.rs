@@ -53,6 +53,8 @@ pub struct DiskDiagnostic {
     pub related: Vec<(Option<String>, u32, u32, u8, String)>,
     /// A plugin diagnostic's TypeScript code (`PluginDiagnostic::code`), which takes the code slot.
     pub code: Option<u32>,
+    /// roblox-ts's name of it (`shared::diagnostics::name_of`), which is its code in `--json`.
+    pub name: Option<String>,
 }
 
 impl DiskDiagnostic {
@@ -62,7 +64,18 @@ impl DiskDiagnostic {
             .iter()
             .map(|(file, pos, end, category, text)| json!([file, pos, end, category, text]))
             .collect();
-        json!([self.file, self.pos, self.end, self.category, self.text, self.source, self.plugin, related, self.code])
+        json!([
+            self.file,
+            self.pos,
+            self.end,
+            self.category,
+            self.text,
+            self.source,
+            self.plugin,
+            related,
+            self.code,
+            self.name
+        ])
     }
 
     fn from_json(value: &Value) -> Option<DiskDiagnostic> {
@@ -93,6 +106,7 @@ impl DiskDiagnostic {
                 None | Some(Value::Null) => None,
                 Some(code) => Some(u32::try_from(code.as_u64()?).ok()?),
             },
+            name: optional_string(value.get(9)?)?,
         })
     }
 }
@@ -480,6 +494,7 @@ mod tests {
                             (None, 0, 0, 3, "x".into()),
                         ],
                         code: Some(1117),
+                        name: None,
                     },
                     DiskDiagnostic {
                         file: None,
@@ -491,6 +506,7 @@ mod tests {
                         plugin: false,
                         related: vec![],
                         code: None,
+                        name: Some("truthyChange".into()),
                     },
                 ],
                 no_replay: false,

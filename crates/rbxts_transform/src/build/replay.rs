@@ -6,7 +6,7 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use crate::shared::diagnostics::new_ad_hoc_message;
+use crate::shared::diagnostics::{name_of, named_message, new_ad_hoc_message};
 use rustc_hash::FxHashMap;
 use tsrs_ast::{Diagnostic, DiagnosticExt, SourceFile, new_diagnostic};
 use tsrs_compiler::Program;
@@ -75,6 +75,7 @@ pub fn to_disk(
             code: crate::plugins::diagnostic_code(d),
             plugin: plugin.contains(&d),
             related,
+            name: name_of(d),
         });
     }
     (kept, false)
@@ -102,8 +103,12 @@ pub fn code(diagnostic: P<Diagnostic>) -> Option<u32> {
 /// A diagnostic `file` kept, made again in `program` (one at another file, and related information, in the program's
 /// files by name). `None` when the program no longer has the other file.
 pub fn from_disk(kept: &DiskDiagnostic, file: P<SourceFile>, program: &Program) -> Option<P<Diagnostic>> {
-    let make = |file: Option<P<SourceFile>>, pos: u32, end: u32, category: u8, text: &str| {
-        let d = new_diagnostic(file, TextRange::new(pos, end), new_ad_hoc_message(text), &[]);
+    let make = |file: Option<P<SourceFile>>, pos: u32, end: u32, category: u8, text: &str, name: Option<&String>| {
+        let message = match name {
+            Some(name) => named_message(Box::leak(name.clone().into_boxed_str()), &[text.to_owned()]),
+            None => new_ad_hoc_message(text),
+        };
+        let d = new_diagnostic(file, TextRange::new(pos, end), message, &[]);
         if category_of(category) != Category::Error {
             d.set_category(category_of(category));
         }
@@ -113,7 +118,7 @@ pub fn from_disk(kept: &DiskDiagnostic, file: P<SourceFile>, program: &Program) 
         Some(name) => program.get_source_file(name)?,
         None => file,
     };
-    let d = make(Some(file), kept.pos, kept.end, kept.category, &kept.text);
+    let d = make(Some(file), kept.pos, kept.end, kept.category, &kept.text, kept.name.as_ref());
     if let Some(source) = &kept.source
         && let Some(message) = d.message()
     {
@@ -144,7 +149,7 @@ pub fn from_disk(kept: &DiskDiagnostic, file: P<SourceFile>, program: &Program) 
                     Some(name) => Some(program.get_source_file(name)?),
                     None => None,
                 };
-                Some(make(file, *pos, *end, *category, text))
+                Some(make(file, *pos, *end, *category, text, None))
             })
             .collect::<Option<_>>()?;
         d.set_related_info(&related);
@@ -187,6 +192,7 @@ mod tests {
             plugin: false,
             related: vec![(Some(format!("{cwd}/{related_file}")), 0, 6, 3, "related".into())],
             code: None,
+            name: None,
         };
         let replayed = from_disk(&kept("b.ts"), a, program).expect("both files are there");
         let related = replayed.related_information();
