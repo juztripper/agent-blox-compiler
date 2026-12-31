@@ -275,6 +275,38 @@ fn what_the_clean_would_delete_is_an_error() {
     rbxts_test_support::unlink_dir(&linked);
 }
 
+/// An output folder that is a link (to another drive, a RAM disk) is cleaned like any other. One that leads to the
+/// sources, which the clean would delete, is an error.
+#[test]
+fn a_linked_output_folder_is_cleaned() {
+    let Some(node_modules) = node_modules() else { return };
+    let fixture = Fixture::new("linked-out", &node_modules);
+    let out = fixture.game.join("out");
+    std::fs::create_dir_all(fixture.root.join("disk/old")).unwrap();
+    std::fs::write(fixture.root.join("disk/old/deleted.server.luau"), "").unwrap();
+    rbxts_test_support::link_dir(&out, &fixture.root.join("disk"));
+    assert_eq!(fixture.build(&[]), (0, String::new()));
+    let extra = fixture.game.join("src/server/extra.server.ts");
+    std::fs::write(&extra, "print(1);\n").unwrap();
+    assert_eq!(fixture.build(&[]), (0, String::new()));
+    assert!(fixture.root.join("disk/server/extra.server.luau").is_file());
+    std::fs::remove_file(&extra).unwrap();
+    assert_eq!(fixture.build(&[]), (0, String::new()));
+    assert_eq!(fixture.files("out"), ["server/main.server.luau", "shared/greet.luau"]);
+    assert!(!fixture.root.join("disk/old").exists());
+    rbxts_test_support::unlink_dir(&out);
+
+    rbxts_test_support::link_dir(&out, &fixture.game.join("src"));
+    let expected = text_error(&format!(
+        "Output directory \"{}\" contains source directory \"{}\".",
+        out.display(),
+        fixture.game.join("src").display()
+    ));
+    assert_eq!(fixture.build(&[]), (1, expected));
+    assert!(fixture.game.join("src/server/main.server.ts").is_file());
+    rbxts_test_support::unlink_dir(&out);
+}
+
 #[test]
 fn errors_write_nothing_and_print_as_roblox_ts() {
     let Some(node_modules) = node_modules() else { return };

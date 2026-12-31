@@ -881,7 +881,7 @@ pub fn validate_deployment_paths(outputs: &[String], data: &ProjectData, copies_
 }
 
 /// `resolveProjectPath`: the real path, also of a file that isn't there yet (its nearest folder's, then the rest).
-fn resolve_project_path(path: &str) -> String {
+pub fn resolve_project_path(path: &str) -> String {
     match fs::canonicalize(path) {
         Ok(real) => real.to_string_lossy().into_owned(),
         Err(_) => match nodepath::dirname(path) {

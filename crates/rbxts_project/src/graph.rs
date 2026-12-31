@@ -33,7 +33,7 @@ use crate::path_translator::PathTranslator;
 use crate::rojo::{OutputFolder, RbxPath, RojoResolver};
 use crate::setup::{
     self, ProjectData, ProjectError, ProjectOptionLayer, ProjectOptions, ProjectType, build_info_path,
-    create_path_translator, get_root_dirs, is_path_descendant_of,
+    create_path_translator, get_root_dirs, is_path_descendant_of, resolve_project_path,
 };
 
 /// `projectPathKey`: `getCanonicalFileName(path.normalize(filePath))`, the key of every path the graph compares.
@@ -537,14 +537,18 @@ impl ProjectGraph {
         let key = |path: &str| reference_key(path, case_sensitive);
         let sources: Vec<String> =
             self.nodes.iter().filter(|n| n.path_translator.is_some()).flat_map(|n| get_root_dirs(&n.options)).collect();
+        // where links lead: a project's clean would delete what is there
+        let sources: Vec<(String, String)> =
+            sources.into_iter().map(|source| (resolve_project_path(&source), source)).collect();
         let mut owners: Vec<(String, usize)> = Vec::new();
         let mut build_info_owners: Vec<(String, String, usize)> = Vec::new();
         for (index, project) in self.nodes.iter().enumerate() {
-            for root in project.output_roots() {
-                for source in &sources {
-                    if is_path_descendant_of(source, &root) {
+            for spelled in project.output_roots() {
+                let root = resolve_project_path(&spelled);
+                for (real_source, source) in &sources {
+                    if is_path_descendant_of(real_source, &root) {
                         return Err(ProjectError::new(format!(
-                            "Output directory \"{root}\" contains source directory \"{source}\"."
+                            "Output directory \"{spelled}\" contains source directory \"{source}\"."
                         ))
                         .into());
                     }
@@ -568,7 +572,7 @@ impl ProjectGraph {
                 }
             }
             for build_info in project.build_infos() {
-                let build_info_key = key(&build_info);
+                let build_info_key = key(&resolve_project_path(&build_info));
                 if build_info_owners.iter().any(|(k, _, _)| *k == build_info_key) {
                     return Err(ProjectError::new(format!(
                         "Multiple projects write \"{build_info}\". Set a unique tsBuildInfoFile for each project."
