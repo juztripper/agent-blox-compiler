@@ -157,8 +157,9 @@ pub fn get_project_outputs(inputs: &OutputInputs<'_>) -> Result<ProjectOutputs, 
     let mut owners: FxHashMap<String, String> = FxHashMap::default();
     let mut add_output = |outputs: &mut ProjectOutputs, output: &str, input: &str| -> Result<(), String> {
         let key = path_key(services, output);
+        // by key: on Windows the program names a JavaScript file with forward slashes and the walk with backslashes
         if let Some(previous) = owners.get(&key)
-            && previous != input
+            && path_key(services, previous) != path_key(services, input)
         {
             return Err(format!("Files \"{previous}\" and \"{input}\" both emit to \"{output}\"."));
         }
