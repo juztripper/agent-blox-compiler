@@ -9,5 +9,6 @@ return {
 		{ call = "branches", expect = { 1, 2, 3 } },
 		{ call = "generators", expect = { 1, 2, 3, 4 } },
 		{ call = "iterable", expect = { 1, 2 } },
+		{ call = "nothingSent", expect = { "1", "nil", "2", "nil", "sent", "nil" } },
 	},
 }

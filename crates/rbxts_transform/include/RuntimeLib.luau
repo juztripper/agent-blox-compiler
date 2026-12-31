@@ -319,7 +319,7 @@ function TS.makeGenerator(body)
 	end)
 
 	return {
-		next = function(...)
+		next = function(value)
 			if consumer then
 				if coroutine.status(consumer) ~= "dead" then
 					error(GENERATOR_RUNNING, 2)
@@ -332,7 +332,7 @@ function TS.makeGenerator(body)
 				elseif status ~= "suspended" then
 					error(GENERATOR_RUNNING, 2)
 				end
-				local success, message = coroutine.resume(thread, ...)
+				local success, message = coroutine.resume(thread, value) -- also `nil`: it is what the `yield` gives
 				if not success then -- too many generators inside each other
 					error(message, 0)
 				end

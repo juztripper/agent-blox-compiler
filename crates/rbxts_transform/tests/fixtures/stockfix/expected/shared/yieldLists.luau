@@ -249,6 +249,30 @@ local function iterable()
 	end
 	return _array
 end
+-- `next()` without a value gives the `yield` the value `undefined`, not nothing, which `tostring` and others refuse
+local function nothingSent()
+	local log = {}
+	local function numbers()
+		return TS.makeGenerator(function(_yield)
+			table.insert(log, tostring(_yield(1)))
+			table.insert(log, tostring(_yield(2)))
+		end)
+	end
+	local _next = numbers().next
+	while true do
+		local _result = _next()
+		if _result.done then
+			break
+		end
+		local x = _result.value
+		table.insert(log, `{x}`)
+	end
+	local byHand = numbers()
+	byHand.next()
+	byHand.next("sent")
+	byHand.next()
+	return log
+end
 return {
 	list = list,
 	set = set,
@@ -259,4 +283,5 @@ return {
 	branches = branches,
 	generators = generators,
 	iterable = iterable,
+	nothingSent = nothingSent,
 }

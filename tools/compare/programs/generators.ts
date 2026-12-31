@@ -616,3 +616,8 @@ function* gen(b: boolean): Generator<number> { b && (yield 1); b ? yield 2 : yie
 //@ generator early
 //= fixed: a function is written before the first statement that may call it
 function f() { return [...items()]; function* items() { yield 1; yield* more(); } function* more() { yield 2 } } print(f().join(","));
+
+//@ next without a value
+//= fixed: `next()` without a value gives the `yield` the value `undefined`
+function* g(): Generator<number, void, number | undefined> { print(tostring(yield 1)); const l = [tostring(yield 2)]; l.push(tostring(yield 3)); print(l.join(" ")); }
+for (const x of g()) print(x); const it = g(); it.next(); it.next(5); it.next(); it.next();

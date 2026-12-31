@@ -89,3 +89,18 @@ export function iterable() {
 	}
 	return [...all(two())];
 }
+
+// `next()` without a value gives the `yield` the value `undefined`, not nothing, which `tostring` and others refuse
+export function nothingSent() {
+	const log: string[] = [];
+	function* numbers(): Generator<number, void, string | undefined> {
+		log.push(tostring(yield 1));
+		log.push(tostring(yield 2));
+	}
+	for (const x of numbers()) log.push(`${x}`);
+	const byHand = numbers();
+	byHand.next();
+	byHand.next("sent");
+	byHand.next();
+	return log;
+}
