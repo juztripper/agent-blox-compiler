@@ -30,20 +30,10 @@ local function statements()
 	Rewrite.impl(2)
 end
 -- declined: lowered as usual
-local _d1 = maybe
-if _d1 ~= nil then
-	_d1 = _d1:other(1)
-end
-local d1 = _d1
-local _d2 = maybe
-if _d2 ~= nil then
-	local _self = _d2.inner
-	_d2 = _self.other
-	if _d2 ~= nil then
-		_d2 = _d2(_self, 2)
-	end
-end
-local d2 = _d2
+local d1 = maybe and maybe:other(1)
+local _inner = maybe and maybe.inner
+local _other = _inner.other
+local d2 = _other and _other(_inner, 2)
 return {
 	statements = statements,
 	i1 = i1,

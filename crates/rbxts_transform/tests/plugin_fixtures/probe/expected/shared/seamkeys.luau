@@ -11,17 +11,9 @@ keyed.k_b += 2
 local c3 = keyed:k_m(1)
 keyName()
 local c4 = keyed:k_m(2)
-local _self = keyed
-local _c5 = _self.k_m
-if _c5 ~= nil then
-	_c5 = _c5(_self, 3)
-end
-local c5 = _c5
-local _c6 = maybeKeyed
-if _c6 ~= nil then
-	_c6 = _c6.k_a
-end
-local c6 = _c6
+local _k_m = keyed.k_m
+local c5 = _k_m and _k_m(keyed, 3)
+local c6 = maybeKeyed and maybeKeyed.k_a
 local c7 = keyed[anyKey]
 local c8 = keyedList[0]
 keyName()
@@ -43,11 +35,7 @@ do
 end
 local c10 = keyed.k_a
 local c11 = keyed:k_m(4)
-local _c12 = maybeKeyed
-if _c12 ~= nil then
-	_c12 = _c12.k_b
-end
-local c12 = _c12
+local c12 = maybeKeyed and maybeKeyed.k_b
 keyed.k_a = 5
 keyName()
 local c13 = keyed.k_a
@@ -57,126 +45,99 @@ local c15 = keyed.k_b
 -- optional chains with a rewritten computed key: the key is evaluated after its receiver, and not at all when an
 -- optional receiver is nil
 local kv = 0
-local _self_1 = getMaybeKeyed()
-local _o1 = _self_1
-if _o1 ~= nil then
+local _o1 = getMaybeKeyed()
+local _k_m_1
+if _o1 then
 	keyName()
-	_o1 = _o1.k_m
-	if _o1 ~= nil then
-		_o1 = _o1(_self_1, val())
-	end
+	_k_m_1 = _o1.k_m
 end
-local o1 = _o1
+local o1 = _k_m_1 and _k_m_1(_o1, val())
 local _o2 = getMaybeKeyed()
-if _o2 ~= nil then
+local _k_f
+if _o2 then
 	keyName()
-	_o2 = _o2.k_f
-	if _o2 ~= nil then
-		_o2 = _o2(val())
-	end
+	_k_f = _o2.k_f
 end
-local o2 = _o2
+local o2 = _k_f and _k_f(val())
 local _o3 = getMaybeKeyed()
-if _o3 ~= nil then
+if _o3 then
 	keyName()
 	_o3 = _o3.k_a
 end
 local o3 = _o3
 local _o4 = getMaybeKeyed()
-if _o4 ~= nil then
+if _o4 then
 	keyName()
 	_o4 = _o4:k_m(val())
 end
 local o4 = _o4
-local _self_2 = getKeyed()
+local _o5 = getKeyed()
 keyName()
-local _o5 = _self_2.k_m
-if _o5 ~= nil then
-	_o5 = _o5(_self_2, val())
-end
-local o5 = _o5
+local _k_m_2 = _o5.k_m
+local o5 = _k_m_2 and _k_m_2(_o5, val())
 local _o6 = getMaybeKeyed()
-if _o6 ~= nil then
-	local _self_3 = _o6.k_inner
-	keyName()
-	_o6 = _self_3.k_m
-	if _o6 ~= nil then
-		_o6 = _o6(_self_3, val())
-	end
-end
-local o6 = _o6
+local _inner = _o6 and _o6.k_inner
+keyName()
+local _k_m_3 = _inner.k_m
+local o6 = _k_m_3 and _k_m_3(_inner, val())
 local _o7 = getMaybeKeyed()
-if _o7 ~= nil then
+local _k_h
+if _o7 then
 	keyName()
-	_o7 = _o7.k_h
-	if _o7 ~= nil then
-		local _self_3 = _o7(val())
-		_o7 = _self_3
-		if _o7 ~= nil then
-			keyName()
-			_o7 = _o7.k_g
-			if _o7 ~= nil then
-				_o7 = _o7(_self_3, val())
-			end
-		end
-	end
+	_k_h = _o7.k_h
 end
-local o7 = _o7
-local _o8 = getMaybeKeyed()
-if _o8 ~= nil then
+local _o7_1 = _k_h and _k_h(val())
+local _k_g
+if _o7_1 then
 	keyName()
-	_o8 = _o8:k_g(val())
-	if _o8 ~= nil then
+	_k_g = _o7_1.k_g
+end
+local o7 = _k_g and _k_g(_o7_1, val())
+local _o8 = getMaybeKeyed()
+if _o8 then
+	keyName()
+	local _o8_1 = _o8:k_g(val())
+	local _k_h_1
+	if _o8_1 then
 		keyName()
-		_o8 = _o8.k_h
-		if _o8 ~= nil then
-			local _exp = _o8(val())
-			keyName()
-			_o8 = _exp.k_a
-		end
+		_k_h_1 = _o8_1.k_h
 	end
+	if _k_h_1 then
+		local _exp = _k_h_1(val())
+		keyName()
+		_k_h_1 = _exp.k_a
+	end
+	_o8 = _k_h_1
 end
 local o8 = _o8
-local _self_3 = getMaybeKeyed()
-local _o9 = _self_3
-if _o9 ~= nil then
+local _o9 = getMaybeKeyed()
+local _k_m_4
+if _o9 then
 	kv = 1
 	local _1 = kv
-	_o9 = _o9.k_m
-	if _o9 ~= nil then
-		_o9 = _o9(_self_3, val())
-	end
+	_k_m_4 = _o9.k_m
 end
-local o9 = _o9
-local _o10 = maybeKeyed
-if _o10 ~= nil then
+local o9 = _k_m_4 and _k_m_4(_o9, val())
+local _k_f_1
+if maybeKeyed then
 	keyName()
-	_o10 = _o10.k_f
-	if _o10 ~= nil then
-		_o10 = _o10(val())
-	end
+	_k_f_1 = maybeKeyed.k_f
 end
-local o10 = _o10
-local _self_4 = getMaybeKeyed()
-local _o11 = _self_4
-if _o11 ~= nil then
-	_o11 = _o11.k_m
-	if _o11 ~= nil then
-		_o11 = _o11(_self_4, val())
-	end
-end
-local o11 = _o11
-local _self_5 = getMaybeKeyed()
-local _result = _self_5
-if _result ~= nil then
+local o10 = _k_f_1 and _k_f_1(val())
+local _o11 = getMaybeKeyed()
+local _k_m_5 = _o11 and _o11.k_m
+local o11 = _k_m_5 and _k_m_5(_o11, val())
+local _result = getMaybeKeyed()
+local _k_m_6
+if _result then
 	keyName()
-	_result = _result.k_m
-	if _result ~= nil then
-		_result(_self_5, val())
-	end
+	_k_m_6 = _result.k_m
+end
+if _k_m_6 then
+	_k_m_6(_result, val())
 end
 local _result_1 = getMaybeKeyed()
-if _result_1 ~= nil then
+if _result_1 then
 	keyName()
 	_result_1.k_opt = nil
 end

@@ -14,22 +14,10 @@ local r4 = keyed.k_b
 keyed.k_opt = nil
 local r5 = keyed:k_m(1)
 local r6 = keyed.k_f(2)
-local _r7 = maybeKeyed
-if _r7 ~= nil then
-	_r7 = _r7.k_a
-end
-local r7 = _r7
-local _r8 = maybeKeyed
-if _r8 ~= nil then
-	_r8 = _r8:k_m(3)
-end
-local r8 = _r8
-local _self = keyed
-local _r9 = _self.k_m
-if _r9 ~= nil then
-	_r9 = _r9(_self, 4)
-end
-local r9 = _r9
+local r7 = maybeKeyed and maybeKeyed.k_a
+local r8 = maybeKeyed and maybeKeyed:k_m(3)
+local _k_m = keyed.k_m
+local r9 = _k_m and _k_m(keyed, 4)
 keyed.k_a, keyed.k_b = 1, sideEffect()
 local _binding = {
 	a = 5,

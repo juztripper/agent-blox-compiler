@@ -3,28 +3,17 @@
 -- the variable, as roblox-ts does (`local _target = …`), numbered where the name is taken
 local function simple()
 	local _target = get("a")
-	if _target ~= nil then
-		_target = _target.b
-	end
-	local target = _target
+	local target = _target and _target.b
 	local r = target
 	return r
 end
 local function taken()
 	local _target = get("a")
-	if _target ~= nil then
-		_target = _target.b
-	end
-	local target = _target
+	local target = _target and _target.b
 	do
 		local _target_1 = get("b")
-		if _target_1 ~= nil then
-			_target_1 = _target_1.b
-			if _target_1 ~= nil then
-				_target_1 = _target_1.c
-			end
-		end
-		local target = _target_1
+		local _b = _target_1 and _target_1.b
+		local target = _b and _b.c
 		local r = target
 		print(r)
 	end
@@ -32,44 +21,27 @@ local function taken()
 end
 local function several()
 	local _target = get("a")
-	if _target ~= nil then
-		_target = _target:m()
-	end
-	local target = _target
+	local target = _target and _target:m()
 	local r1 = target
 	local _target_1 = get("b")
-	if _target_1 ~= nil then
-		_target_1 = _target_1.f
-		if _target_1 ~= nil then
-			_target_1 = _target_1()
-		end
-	end
-	local target_1 = _target_1
+	local _f = _target_1 and _target_1.f
+	local target_1 = _f and _f()
 	local r2 = target_1
 	local _other = get("c")
-	if _other ~= nil then
-		_other = _other.b
-	end
-	local other = _other
+	local other = _other and _other.b
 	local r3 = other
 	return { r1, r2, r3 }
 end
 local function siblings()
 	do
 		local _target = get("a")
-		if _target ~= nil then
-			_target = _target.b
-		end
-		local target = _target
+		local target = _target and _target.b
 		local r = target
 		print(r)
 	end
 	do
 		local _target = get("b")
-		if _target ~= nil then
-			_target = _target.b
-		end
-		local target = _target
+		local target = _target and _target.b
 		local r = target
 		print(r)
 	end
@@ -81,24 +53,15 @@ local function notChain()
 end
 local function wrapped()
 	local _result = get("a")
-	if _result ~= nil then
-		_result = _result.b
-	end
-	local target = _result
+	local target = (_result and _result.b)
 	local r1 = target
 	local _result_1 = get("b")
-	if _result_1 ~= nil then
-		_result_1 = _result_1.b
-	end
-	local other = _result_1
+	local other = _result_1 and _result_1.b
 	local r2 = other
 	return { r1, r2 }
 end
 local _target = get("t")
-if _target ~= nil then
-	_target = _target.b
-end
-local target = _target
+local target = _target and _target.b
 local top = target
 return {
 	simple = simple,

@@ -15,10 +15,7 @@ local n3 = _n3
 local n4 = "inlined"
 -- declined through a `!`: lowered as usual
 local _n5 = get()
-if _n5 ~= nil then
-	_n5 = _n5.inner:other(sideEffect())
-end
-local n5 = _n5
+local n5 = _n5 and _n5.inner:other(sideEffect())
 -- Callee::Method
 local m1 = Probed:impl(sideEffect())
 local _self = Probed
@@ -46,23 +43,17 @@ local function send(make)
 	local _fn = Send.impl
 	local _exp = box.ev
 	local _exp_1 = clearBox() + make()
-	local _result = box.ev
-	if _result ~= nil then
-		_result = _result.inner
-	end
-	_fn(_exp, _exp_1, _result)
+	local _ev = box.ev
+	_fn(_exp, _exp_1, _ev and _ev.inner)
 	local _fn_1 = Send.impl
 	local _exp_2 = box.ev
 	local _exp_3 = sideEffect()
-	local _result_1 = box.ev
-	if _result_1 ~= nil then
-		_result_1 = _result_1.inner
-	end
-	local sent = _fn_1(_exp_2, _exp_3, _result_1)
+	local _ev_1 = box.ev
+	local sent = _fn_1(_exp_2, _exp_3, _ev_1 and _ev_1.inner)
 	-- declined: lowered as usual
-	local _result_2 = box.ev
-	if _result_2 ~= nil then
-		_result_2 = _result_2.inner:other(clearBox() + make())
+	local _ev_2 = box.ev
+	if _ev_2 then
+		_ev_2.inner:other(clearBox() + make())
 	end
 	return sent
 end

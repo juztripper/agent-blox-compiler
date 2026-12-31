@@ -57,6 +57,9 @@ Errors about unsupported syntax, such as `#name`, getters or regular expressions
   type parameter), it is `if flag == nil then true else flag`. roblox-ts uses a variable and an `if` statement for
   numbers, strings and booleans.
 - `name || "none"`, with its check for `""`, is one `if` expression too.
+- `part?.Name` is `part and part.Name`, and `part?.Destroy()` is `if part then part:Destroy() end`. A receiver that is no
+  variable gets one, named after what it holds: `local _humanoid = character and character.humanoid`. Where it can be
+  `false`, it is compared with `nil`. roblox-ts nests `if` statements around one variable that holds each value in turn.
 - `{ name, ids: list.map(…) }` stays one table: the loop goes before it. Only where that could change the fields before
   it, the table is filled field by field, with `_object.ids = …` instead of `_object[_left] = …`.
 

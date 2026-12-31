@@ -27,10 +27,9 @@ local _object_1 = {
 	[f(5)] = 6,
 	c = f(4),
 }
-local _left = "b"
 local _original = i
 i += 1
-_object_1[_left] = if _original > 0 then f(2) else f(3)
+_object_1.b = if _original > 0 then f(2) else f(3)
 _object_1.a = f(1)
 local statements = _object_1
 return {

@@ -9,25 +9,13 @@ local function inOnePiece(list, _next)
 		_newValue[_k] = value + 1
 	end
 	-- ▲ ReadonlyArray.map ▲
-	local _result = _next
-	if _result ~= nil then
-		_result = _result.id
-	end
-	local _result_1 = _next
-	if _result_1 ~= nil then
-		_result_1 = _result_1.id
-	end
-	local _result_2 = _next
-	if _result_2 ~= nil then
-		_result_2 = _result_2.id
-	end
 	return {
 		name = name,
 		ids = _newValue,
-		["a-b"] = _result,
-		[3] = _result_1 or 4,
+		["a-b"] = _next and _next.id,
+		[3] = _next and _next.id or 4,
 		nested = {
-			id = _result_2,
+			id = _next and _next.id,
 			last = 5,
 		},
 	}
@@ -46,13 +34,9 @@ local function inOrder()
 	local nothing = nil
 	local _object = {
 		a = say("a"),
+		b = nothing and nothing.id or say("b"),
+		before = count,
 	}
-	local _result = nothing
-	if _result ~= nil then
-		_result = _result.id
-	end
-	_object.b = _result or say("b")
-	_object.before = count
 	local _original = count
 	count += 1
 	_object.counted = _original

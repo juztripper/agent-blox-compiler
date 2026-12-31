@@ -44,9 +44,8 @@ local function targ(cb, v)
 end
 targ(function() end)
 -- an optional chain
-local _result = maybe
-if _result ~= nil then
-	_result:take(function() end)
+if maybe then
+	maybe:take(function() end)
 end
 -- an object literal method in another argument
 local function objArg(o, cb)

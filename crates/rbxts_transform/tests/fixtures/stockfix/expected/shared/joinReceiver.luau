@@ -3,7 +3,7 @@
 -- skipped the `tostring` loop, so `table.concat` failed on non-string values.
 local function optionalBooleans(flags)
 	local _result = flags
-	if _result ~= nil then
+	if _result then
 		-- ▼ ReadonlyArray.join ▼
 		local _result_1 = table.create(#_result)
 		for _k, _v in _result do
@@ -16,11 +16,7 @@ local function optionalBooleans(flags)
 end
 -- strings need no loop, with or without the optional chain
 local function optionalStrings(names)
-	local _result = names
-	if _result ~= nil then
-		_result = table.concat(_result, "+")
-	end
-	return _result
+	return names and table.concat(names, "+")
 end
 return {
 	optionalBooleans = optionalBooleans,

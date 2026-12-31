@@ -1,23 +1,13 @@
 -- Compiled with roblox-ts v3.0.0
 -- macros in optional chains, chained macros, macro values as operands, element access calls
 local function optional(maybeArr, maybeMap)
-	local _result = maybeArr
-	if _result ~= nil then
-		table.insert(_result, 1)
+	if maybeArr then
+		table.insert(maybeArr, 1)
 	end
-	local _size = maybeArr
-	if _size ~= nil then
-		_size = #_size
-	end
-	local size = _size
-	local _value = maybeMap
-	if _value ~= nil then
-		_value = _value.a
-	end
-	local value = _value
-	local _result_1 = maybeMap
-	if _result_1 ~= nil then
-		_result_1.b = 2
+	local size = maybeArr and #maybeArr
+	local value = maybeMap and maybeMap.a
+	if maybeMap then
+		maybeMap.b = 2
 	end
 	print(size, value)
 end

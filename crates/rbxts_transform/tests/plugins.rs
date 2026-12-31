@@ -1203,7 +1203,7 @@ export {};
     let file = report.files.iter().find(|f| f.file_name.ends_with("parens.ts")).unwrap();
     assert_eq!(
         file.luau.as_deref().unwrap(),
-        "-- Compiled with roblox-ts v3.0.0\ndo\n\tlocal _result = maybe\n\tif _result ~= nil then\n\t\t_result:f()\n\tend\n\
+        "-- Compiled with roblox-ts v3.0.0\ndo\n\tif maybe then\n\t\tmaybe:f()\n\tend\n\
          \twhile true do\n\t\tbreak\n\tend\nend\nreturn nil\n"
     );
 }

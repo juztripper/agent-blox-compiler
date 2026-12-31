@@ -69,11 +69,7 @@ local box = {
 -- the iterable's own prerequisites come before the builder captures it
 local function iterablePrerequisites()
 	local out = {}
-	local _result = box
-	if _result ~= nil then
-		_result = _result.count
-	end
-	local _iterFunc = makeIter(_result)
+	local _iterFunc = makeIter(box and box.count)
 	while true do
 		local t = { _iterFunc() }
 		if t[1] == nil then

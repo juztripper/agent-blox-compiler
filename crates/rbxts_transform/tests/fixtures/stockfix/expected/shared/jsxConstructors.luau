@@ -101,26 +101,16 @@ local holder = {
 local maybeHolder = holder
 local function augmentedConstructor()
 	local list = keypoints
-	local _exp = {
+	return React.createElement("frame", {
 		Seq = ColorSequence.new(list),
-	}
-	local _result = maybeHolder
-	if _result ~= nil then
-		_result = _result.bump()
-	end
-	return React.createElement("frame", _exp, _result)
+	}, maybeHolder and maybeHolder.bump())
 end
 -- a constructor the type inherits from another `@rbxts/types` interface is not the datatype's own: captured
 local function inheritedConstructor()
 	local list = keypoints
-	local _exp = {
+	local element = React.createElement("frame", {
 		Seq = ColorSequence.new(list),
-	}
-	local _result = maybeHolder
-	if _result ~= nil then
-		_result = _result.bump()
-	end
-	local element = React.createElement("frame", _exp, _result)
+	}, maybeHolder and maybeHolder.bump())
 	return { element.props, #keypoints }
 end
 local log = {}
@@ -135,14 +125,9 @@ local maybeSide = sideEffect
 local function throwingRange()
 	table.clear(log)
 	TS.try(function()
-		local _exp = {
+		React.createElement("frame", {
 			Range = NumberRange.new(5, 1),
-		}
-		local _result = maybeSide
-		if _result ~= nil then
-			_result = _result.run()
-		end
-		React.createElement("frame", _exp, _result)
+		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
 	end, function(e)
 		table.insert(log, "threw")
@@ -152,14 +137,9 @@ end
 local function throwingHex()
 	table.clear(log)
 	TS.try(function()
-		local _exp = {
+		React.createElement("frame", {
 			Color = Color3.fromHex("zz"),
-		}
-		local _result = maybeSide
-		if _result ~= nil then
-			_result = _result.run()
-		end
-		React.createElement("frame", _exp, _result)
+		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
 	end, function(e)
 		table.insert(log, "threw")
@@ -172,14 +152,9 @@ end
 local function throwingRect(min)
 	table.clear(log)
 	TS.try(function()
-		local _exp = {
+		React.createElement("frame", {
 			Rect = Rect.new(min),
-		}
-		local _result = maybeSide
-		if _result ~= nil then
-			_result = _result.run()
-		end
-		React.createElement("frame", _exp, _result)
+		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
 	end, function(e)
 		table.insert(log, "threw")
@@ -190,14 +165,9 @@ local noDirection = nil
 local function throwingRay(origin)
 	table.clear(log)
 	TS.try(function()
-		local _exp = {
+		React.createElement("frame", {
 			Ray = Ray.new(origin, noDirection),
-		}
-		local _result = maybeSide
-		if _result ~= nil then
-			_result = _result.run()
-		end
-		React.createElement("frame", _exp, _result)
+		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
 	end, function(e)
 		table.insert(log, "threw")
@@ -207,13 +177,9 @@ end
 -- two defined arguments never throw: the attribute commutes with the children, as before
 local function pureRect(min, max)
 	table.clear(log)
-	local _result = maybeSide
-	if _result ~= nil then
-		_result = _result.run()
-	end
 	React.createElement("frame", {
 		Rect = Rect.new(min, max),
-	}, _result)
+	}, maybeSide and maybeSide.run())
 	return table.clone(log)
 end
 return {

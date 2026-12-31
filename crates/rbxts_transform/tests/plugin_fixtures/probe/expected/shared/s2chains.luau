@@ -2,11 +2,7 @@
 -- the expression hook (probe-exprcall) sees calls inside chains: before anything of the chain is compiled, or,
 -- after a `?.` link, inside the nil check on its compiled base
 local c1 = exprWrap(probeExprChain(1)).value
-local _c2 = maybeExprs
-if _c2 ~= nil then
-	_c2 = exprWrap(_c2:probeExprM(2)).value
-end
-local c2 = _c2
+local c2 = maybeExprs and exprWrap(maybeExprs:probeExprM(2)).value
 -- assignments the hook lowers itself: as a statement, or as a value
 probeTarget.x = 1
 probeTarget.x += 1

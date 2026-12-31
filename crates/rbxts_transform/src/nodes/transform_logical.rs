@@ -2,7 +2,6 @@
 
 use rbxts_luau::{AssignmentOperator, BinaryOperator, ElseBody, Expr, Stmt, UnaryOperator, create};
 use tsrs_ast::{Kind, Node};
-use tsrs_checker::{Type, TypeFlags};
 use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, temp_id_expr};
@@ -11,7 +10,7 @@ use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::util::create_truthiness_checks::{create_truthiness_checks, will_create_truthiness_checks};
 use crate::util::expression_chain::binary_expression_chain;
 use crate::util::symbols::is_used_as_statement;
-use crate::util::types::{is_boolean_literal_type, is_possibly_type};
+use crate::util::types::can_be_false;
 
 struct LogicalChainItem {
     node: P<Node>,
@@ -60,21 +59,6 @@ fn flatten_by_operator(mut node: P<Node>, operator_kind: Kind) -> Vec<P<Node>> {
     result.push(node);
     result.reverse();
     result
-}
-
-/// rbxts-rs: whether a value of the type can be `false`, at which `??` stops and Luau's `or` goes on. That includes a
-/// type that says too little, such as `unknown`, `defined` and an interface without members.
-fn can_be_false(state: &mut TransformState<'_>, t: P<Type>) -> bool {
-    if t.flags().intersects(TypeFlags::UnionOrIntersection) {
-        return t.types().iter().any(|&t| can_be_false(state, t));
-    }
-    // `Exclude<T, string>` has a constraint that doesn't say what else `T` can be
-    if t.flags().intersects(TypeFlags::Conditional | TypeFlags::Substitution) {
-        return true;
-    }
-    let false_type = state.checker.get_false_type();
-    is_possibly_type(state, t, &[&is_boolean_literal_type(false)])
-        || state.checker.is_type_assignable_to_exported(false_type, t)
 }
 
 /// `getLogicalChain`: each operand transformed with its own prerequisites (the operands as

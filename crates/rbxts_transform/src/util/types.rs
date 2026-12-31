@@ -134,6 +134,21 @@ pub fn is_boolean_literal_type(value: bool) -> impl Fn(&mut TransformState<'_>, 
     }
 }
 
+/// rbxts-rs: whether a value of the type can be `false`, at which `??` and `?.` go another way than Luau's `or` and
+/// `and`. That includes a type that says too little, such as `unknown`, `defined` and an interface without members.
+pub fn can_be_false(state: &mut TransformState<'_>, t: P<Type>) -> bool {
+    if t.flags().intersects(TypeFlags::UnionOrIntersection) {
+        return t.types().iter().any(|&t| can_be_false(state, t));
+    }
+    // `Exclude<T, string>` has a constraint that doesn't say what else `T` can be
+    if t.flags().intersects(TypeFlags::Conditional | TypeFlags::Substitution) {
+        return true;
+    }
+    let false_type = state.checker.get_false_type();
+    is_possibly_type(state, t, &[&is_boolean_literal_type(false)])
+        || state.checker.is_type_assignable_to_exported(false_type, t)
+}
+
 /// `isNumberType`
 pub fn is_number_type(_: &mut TransformState<'_>, t: P<Type>) -> bool {
     t.flags().intersects(TypeFlags::Number | TypeFlags::NumberLike | TypeFlags::NumberLiteral)

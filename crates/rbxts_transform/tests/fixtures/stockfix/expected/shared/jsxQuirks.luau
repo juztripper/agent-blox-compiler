@@ -38,14 +38,9 @@ local holder = {
 -- the attributes are evaluated before the children
 local function attributesBeforeChildren()
 	size = 1
-	local _exp = {
+	return React.createElement("frame", {
 		Size = size,
-	}
-	local _result = holder
-	if _result ~= nil then
-		_result = _result:bump()
-	end
-	return React.createElement("frame", _exp, _result)
+	}, holder and holder:bump())
 end
 local First = function(props)
 	return React.createElement("frame")
@@ -58,11 +53,7 @@ local Tag = First
 local function tagBeforeAttributes()
 	Tag = First
 	local _exp = Tag
-	local _result = holder
-	if _result ~= nil then
-		_result = _result:bump()
-	end
-	local _condition = _result
+	local _condition = holder and holder:bump()
 	if _condition == nil then
 		Tag = Second
 		local _ = Tag
