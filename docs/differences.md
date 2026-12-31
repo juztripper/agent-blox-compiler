@@ -18,7 +18,8 @@ same, letter for letter.
 | A function returned inside `try`, `catch` or `finally` | is lost, or reading it fails | returned |
 | `return undefined as never` in a function that returns a `LuaTuple`, as an iterator ends | unpacks `nil`, which is an error | returns `nil`; a value that may be `undefined` is checked first |
 | `catch (error)`, `catch (end)` | `throw` in it calls the caught value, or the compiler crashes | the variable gets another name (`_error`) |
-| Loop variables with a name that Luau can't have or roblox-ts uses, such as `$i` or `table` | some crash the compiler, others break methods such as `push` in the loop | an error at the name |
+| Loop variables such as `table` or `type`, where roblox-ts allows them (`for (const [type, n] of map)`) | can break methods such as `push` in the loop | the variable gets another name (`_table`) |
+| Loop variables that Luau can't have, such as `$i` | can crash the compiler | an error at the name |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
 | JSX entity that is no character (`&#x110000;`) | the compiler crashes | an error at its place |
 | A Rojo project in a folder of the sources | the first build writes other import paths than the second, and a deleted one still counts | the same paths in every build |

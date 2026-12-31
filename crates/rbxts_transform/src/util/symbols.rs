@@ -6,6 +6,7 @@ use tsrs_ast::{Kind, Node, NodeFlags, Symbol, SymbolFlags};
 use tsrs_checker::Checker;
 use tsrs_core::P;
 
+use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::TransformState;
 use crate::shared::diagnostics::errors;
 use crate::util::traversal::{get_ancestor, skip_upwards};
@@ -49,9 +50,31 @@ pub fn validate_identifier(state: &mut TransformState<'_>, node: P<Node>) {
 }
 
 /// rbxts-rs: a local of this name would not be valid Luau, or would hide a global that the compiled code uses.
-pub fn is_usable_identifier(name: &str) -> bool {
+fn is_usable_identifier(name: &str) -> bool {
     // roblox-ts writes `tonumber` too, but does not reserve it
     rbxts_luau::is_valid_identifier(name) && !rbxts_luau::is_reserved_identifier(name) && name != "tonumber"
+}
+
+/// rbxts-rs: when the variable that `name` declares can't have its name in Luau, the output binds a temporary instead.
+/// Call it before anything that reads the variable is transformed.
+pub fn rename_unusable_identifier(state: &mut TransformState<'_>, name: P<Node>) {
+    if name.kind() != Kind::Identifier || is_usable_identifier(name.text()) {
+        return;
+    }
+    let symbol = state.checker.get_symbol_at_location_exported(name).expect("a declared name has a symbol");
+    // a temporary's name starts with `_`, so a keyword is fine; only a catch variable can be all symbols, like `$`
+    let hint: String = name.text().chars().filter(|&c| c.is_ascii_alphanumeric() || c == '_').collect();
+    state.symbol_to_id_map.insert(symbol, temp_id(if hint.is_empty() { "error" } else { &hint }));
+}
+
+/// rbxts-rs: the name of a loop variable that roblox-ts doesn't validate. One that Luau can't have, which crashes
+/// roblox-ts, is an error as elsewhere. One such as `type` compiles there, so it stays allowed, under another name.
+pub fn check_unvalidated_loop_name(state: &mut TransformState<'_>, name: P<Node>) {
+    if !rbxts_luau::is_valid_identifier(name.text()) {
+        validate_identifier(state, name);
+    } else {
+        rename_unusable_identifier(state, name);
+    }
 }
 
 /// `getExtendsNode`: the class's `extends` clause type.

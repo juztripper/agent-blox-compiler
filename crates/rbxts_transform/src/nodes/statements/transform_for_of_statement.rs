@@ -27,7 +27,7 @@ use crate::util::create_hoist_declaration::create_hoist_declaration;
 use crate::util::create_spread_loop::add_unsupported_iteration_diagnostic;
 use crate::util::ensure_transform_order::ensure_transform_order;
 use crate::util::get_literal_number_value::get_literal_number_value;
-use crate::util::symbols::validate_identifier;
+use crate::util::symbols::{check_unvalidated_loop_name, validate_identifier};
 use crate::util::traversal::skip_downwards;
 use crate::util::types::{
     get_first_defined_symbol, is_array_type, is_definitely_type, is_generator_type,
@@ -96,6 +96,19 @@ fn in_line_pattern(initializer: P<Node>) -> Option<P<Node>> {
     .then_some(pattern)
 }
 
+/// rbxts-rs: the names that an [`in_line_pattern`] declares, which roblox-ts doesn't validate.
+fn check_in_line_names(state: &mut TransformState<'_>, initializer: P<Node>) {
+    let Some(pattern) = in_line_pattern(initializer) else { return };
+    for &element in pattern.elements() {
+        if element.kind() == Kind::BindingElement
+            && let Some(name) = element.as_binding_element().name()
+            && name.kind() == Kind::Identifier
+        {
+            check_unvalidated_loop_name(state, name);
+        }
+    }
+}
+
 /// `tryInlinePattern`: the loop variables of an [`in_line_pattern`].
 fn try_inline_pattern(
     state: &mut TransformState<'_>,
@@ -110,10 +123,6 @@ fn try_inline_pattern(
         } else if element.kind() == Kind::BindingElement {
             let binding = element.as_binding_element();
             let name = binding.name().expect("a binding element has a name");
-            if name.kind() == Kind::Identifier {
-                // rbxts-rs: roblox-ts doesn't check these names
-                validate_identifier(state, name);
-            }
             ids.push(transform_binding_name(state, name, initializers, binding.initializer()));
         } else {
             let value = temp_id("binding");
@@ -332,6 +341,12 @@ pub fn transform_for_of_statement(state: &mut TransformState<'_>, node: P<Node>)
     let mut prereqs = Prereqs::new();
     let mut expression = transform_expression(state, &mut prereqs, for_of.expression);
     let t = state.get_type(for_of.expression);
+    let kind = loop_kind_of(state, t);
+
+    // rbxts-rs: before the body, which reads the names
+    if matches!(kind, LoopKind::Map | LoopKind::IterableFunctionLuaTuple) {
+        check_in_line_names(state, initializer);
+    }
 
     // rbxts-rs: the body sees the iterable's prerequisites and what the loop emits around it, which is built after the
     // body: foreseen on demand (`live_head`), for plugins (`live_before_statement`)
@@ -342,7 +357,7 @@ pub fn transform_for_of_statement(state: &mut TransformState<'_>, node: P<Node>)
     crate::plugins::live::pop(state, live);
 
     let mut initializers = Vec::new();
-    let ids = match loop_kind_of(state, t) {
+    let ids = match kind {
         LoopKind::Array => {
             let value = transform_for_initializer(state, initializer, &mut initializers);
             vec![AnyIdentifier::Temporary(temp_id("")), value]

@@ -106,7 +106,7 @@
 //!   `lune` is on the PATH) against JavaScript's results for the same calls (`runtime/<file>.luau`).
 //!   `tests/error_fixtures/jsx_entity` holds an input stock roblox-ts crashes on, which rbxts-rs reports as errors
 //!   (outside `tests/fixtures`, whose builds must succeed), and `tests/error_fixtures/binding_names` the names of loop
-//!   variables that roblox-ts crashes on or lets through.
+//!   variables that roblox-ts crashes on.
 //! - `transform_order`: imports, a triple-slash reference, a module augmentation, an ambient module import, a
 //!   module file augmenting that ambient module, pattern ambient modules and an ambient module shadowing a file, whose files roblox-ts transforms in another order than the program's; [`transform_order`] also checks that order
 //!   (`order.txt`, stock roblox-ts's `getChangedSourceFiles`).
@@ -605,8 +605,8 @@ fn stockfix_jsx_entity() {
     assert!(!entity.is_clean() && !entity.written);
 }
 
-/// Names that Luau can't have in every place that binds a loop variable (roblox-ts crashes on some and lets others
-/// through): an error at the name, which says it.
+/// Names that Luau can't have, in every place that binds a loop variable (roblox-ts crashes on some): an error at the
+/// name, which says it.
 #[test]
 fn stockfix_binding_names() {
     let node_modules = match node_modules() {
@@ -629,15 +629,16 @@ fn stockfix_binding_names() {
         found.push(format!("{line} {}: {first} {last}", &source[pos..end]));
     }
     found.sort_by_key(|line| line.split(' ').next().unwrap().parse::<u32>().unwrap());
-    let expected = [(3, "$i"), (6, "table"), (10, "$k"), (10, "end"), (13, "string"), (13, "next"), (16, "until")];
-    let expected = expected.iter().chain(&[(20, "$x"), (23, "nil")]).map(|&(line, name)| {
+    let expected =
+        [(3, "$i"), (6, "$k"), (6, "end"), (9, "until"), (17, "next"), (20, "type"), (23, "$x"), (26, "nil")];
+    let expected = expected.map(|(line, name)| {
         let message = match name {
-            "table" | "string" | "next" => "Cannot use identifier reserved for compiler internal usage.",
+            "next" | "type" => "Cannot use identifier reserved for compiler internal usage.",
             _ => "Invalid Luau identifier!",
         };
         format!("{line} {name}: {message} Suggestion: Give `{name}` another name.")
     });
-    assert_eq!(found, expected.collect::<Vec<_>>());
+    assert_eq!(found, expected);
 }
 
 /// The JSX ordering's pure datatype constructors (`stockfix/src/shared/jsxConstructors.tsx`) recognised through the
