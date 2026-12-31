@@ -174,3 +174,13 @@ fn output_that_nobody_reads() {
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
 }
+
+/// A `-p` that leads nowhere built the project in the folder above it.
+#[test]
+fn a_project_path_that_does_not_exist() {
+    let Some(project) = Project::new("path") else { return };
+    for path in ["nothing", "tsconfig.tpyo.json", "src/nothing"] {
+        let expected = format!("error TS roblox-ts: There is no file or folder \"<dir>/{path}\" to build.");
+        project.fails(&["-p", path], &expected);
+    }
+}

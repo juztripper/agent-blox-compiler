@@ -360,18 +360,21 @@ fn command_line_parity() {
     assert_eq!(fixture.run(&fixture.root, &["-p", "game"]), (0, String::new()));
     assert_eq!(fixture.run(&fixture.root, &["build", "-p", &tsconfig]), (0, String::new()));
     assert_eq!(fixture.build(&["--optimizedLoops", "--allowCommentDirectives"]), (0, String::new()));
-    // a `-p` that does not exist inside the project finds the project's tsconfig upwards, as `ts.findConfigFile`
-    assert_eq!(fixture.build(&["-p", "nonexistent"]), (0, String::new()));
+    // a folder without a tsconfig finds the one above it, as `ts.findConfigFile`
+    assert_eq!(fixture.build(&["-p", "src"]), (0, String::new()));
     // `-p` without a value is the working directory
     assert_eq!(fixture.build(&["-p"]), (0, String::new()));
 
     // no tsconfig.json here or above: a `CLIError`, without a summary
-    let unable = "\u{1b}[91merror\u{1b}[0m\u{1b}[90m TS roblox-ts: \u{1b}[0mUnable to find tsconfig.json!\n";
     let elsewhere = fixture.root.join("elsewhere");
     std::fs::create_dir_all(&elsewhere).unwrap();
     if !elsewhere.ancestors().any(|dir| dir.join("tsconfig.json").exists()) {
-        let missing = elsewhere.join("nested").to_string_lossy().into_owned();
-        assert_eq!(fixture.run(&elsewhere, &["-p", &missing]), (1, unable.to_owned()));
+        let unable = format!(
+            "\u{1b}[91merror\u{1b}[0m\u{1b}[90m TS roblox-ts: \u{1b}[0mUnable to find a tsconfig.json in \"{}\" or in a \
+             folder above it.\n",
+            elsewhere.display()
+        );
+        assert_eq!(fixture.run(&elsewhere, &[]), (1, unable));
     }
 
     // yargs's errors: the message alone

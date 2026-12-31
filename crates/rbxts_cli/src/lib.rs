@@ -14,7 +14,7 @@
 //! `--writeTransformedFiles`, `--luau`) as yargs does, builds on a thread with a 512 MiB stack, and returns
 //! roblox-ts's exit codes: 0 when the build succeeded, 1 otherwise. Output follows roblox-ts's CLI, in TypeScript 7's
 //! layout: on stdout, every diagnostic as TypeScript 7.1's `tsc` prints it ([`pretty_output`]: pretty with a code frame
-//! and an error summary, or plain; fatal errors and "Unable to find tsconfig.json!" as roblox-ts text diagnostics),
+//! and an error summary, or plain; fatal errors as roblox-ts text diagnostics),
 //! and argument errors as yargs's message alone. `-w` / `--watch` runs watch mode ([`watch`],
 //! docs/design.md, "Rebuilds"), with `--usePolling` and `--events json` (machine-readable build events on stdout).
 //!
@@ -295,10 +295,10 @@ impl Cli {
         };
         let tsconfig = match rbxts_project::setup::find_tsconfig_path(&build.project, &cwd) {
             Ok(path) => path,
-            Err(_) => {
+            Err(why) => {
                 // roblox-ts's `CLIError`, printed as tsc prints a diagnostic, without a summary (tsc prints none when
                 // it finds no project either)
-                let error = text_diagnostic("Unable to find tsconfig.json!", Category::Error);
+                let error = text_diagnostic(&why.to_string(), Category::Error);
                 stdout::print(&pretty::format_reported(error, &format(&cwd)));
                 return 1;
             }

@@ -224,10 +224,16 @@ impl ProjectDiagnostic {
 
 /// `findTsConfigPath` of the CLI: `project` itself when it is a file, else the nearest `tsconfig.json` from it
 /// upwards. The result is resolved against `cwd`.
+///
+/// rbxts-rs: a path that leads nowhere is an error. roblox-ts goes upwards from it too, and builds another project than
+/// the one that was meant.
 pub fn find_tsconfig_path(project: &str, cwd: &str) -> Result<String, ProjectError> {
     let resolved = nodepath::resolve_from(cwd, &[project]);
     if fs::metadata(&resolved).is_ok_and(|m| m.is_file()) {
         return Ok(resolved);
+    }
+    if !Path::new(&resolved).exists() {
+        return Err(ProjectError::new(format!("There is no file or folder \"{resolved}\" to build.")));
     }
     let mut dir = tspath::normalize_slashes(&resolved);
     loop {
@@ -237,7 +243,9 @@ pub fn find_tsconfig_path(project: &str, cwd: &str) -> Result<String, ProjectErr
         }
         let parent = tspath::get_directory_path(&dir);
         if parent == dir {
-            return Err(ProjectError::new(format!("Unable to find tsconfig.json in {resolved}")));
+            return Err(ProjectError::new(format!(
+                "Unable to find a tsconfig.json in \"{resolved}\" or in a folder above it."
+            )));
         }
         dir = parent;
     }
