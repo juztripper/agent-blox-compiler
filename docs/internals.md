@@ -101,6 +101,9 @@ warning if its package isn't installed, and an error if it is, because rbxts-rs 
 
 - **Fixtures** (`crates/rbxts_transform/tests/fixtures`): small projects with the Luau that they should give, first
   written by roblox-ts. `RBXTS_RS_FIXTURE_UPDATE=1` writes it again. A `links.json` builds one with linked packages.
+- **The runtime library** (`crates/rbxts_transform/tests/runtime`): specs in Luau that Lune runs on `include/`, among
+  them roblox-lua-promise's own. `lune run tests/runtime/check.luau` runs them alone. The `stockfix` fixture runs
+  compiled code with the same library.
 - **Rebuilds** (`tests/watch_fixtures`): scripts of edits. After every step, the output has to equal that of a clean
   build.
 - **roblox-ts's own tests** (`just test-roblox-ts`): built with rbxtsc and run in Lune, and its list of code that has to

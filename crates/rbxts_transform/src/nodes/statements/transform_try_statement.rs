@@ -255,10 +255,10 @@ fn caught_value(state: &mut TransformState<'_>, node: P<Node>, clause: P<Node>, 
 ///
 /// ```lua
 /// local _success, e = pcall(function()
-/// 	try block
+///     try block
 /// end)
 /// if not _success then
-/// 	catch block
+///     catch block
 /// end
 /// ```
 ///
