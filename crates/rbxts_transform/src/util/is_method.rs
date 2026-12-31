@@ -6,7 +6,7 @@ use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
 use crate::shared::diagnostics::errors;
-use crate::util::traversal::skip_upwards;
+use crate::util::traversal::{skip_downwards, skip_upwards};
 use crate::util::types::{get_error_type, get_type_arguments, walk_types};
 
 fn contains_instantiable_type(t: P<Type>) -> bool {
@@ -76,6 +76,20 @@ fn is_method_declaration(node: P<Node>) -> bool {
         && skip_upwards(node).parent().is_some_and(|p| p.kind() == Kind::PropertyAssignment)
 }
 
+/// rbxts-rs: `this` in the function of `door.open = function () { … }` is `door`, as TypeScript sees it, so the function has
+/// a receiver if the property is a method. roblox-ts leaves out the `self` that the body then uses.
+fn is_assigned_to_method(state: &mut TransformState<'_>, node: P<Node>) -> bool {
+    let value = skip_upwards(node);
+    let Some(assignment) = value.parent().filter(|&parent| tsrs_ast::is_assignment_expression(parent, true)) else {
+        return false;
+    };
+    let target = skip_downwards(assignment.as_binary_expression().left);
+    node.kind() == Kind::FunctionExpression
+        && assignment.as_binary_expression().right() == value
+        && tsrs_ast::is_access_expression(target)
+        && is_method(state, target)
+}
+
 fn is_method_inner(state: &mut TransformState<'_>, node: P<Node>, t: P<Type>) -> bool {
     let mut has_method_definition = false;
     let mut has_callback_definition = false;
@@ -99,7 +113,7 @@ fn is_method_inner(state: &mut TransformState<'_>, node: P<Node>, t: P<Type>) ->
                 has_callback_definition = true;
             }
         } else if let Some(declaration) = signature.declaration() {
-            if is_method_declaration(declaration) {
+            if is_method_declaration(declaration) || is_assigned_to_method(state, declaration) {
                 has_method_definition = true;
             } else {
                 has_callback_definition = true;

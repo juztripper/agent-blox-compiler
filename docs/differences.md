@@ -28,6 +28,7 @@ same, letter for letter.
 | Typings of Luau code that return, or take from a callback, one value or several (`world.get(entity, A, B)` of jecs, `$tuple` in callbacks of charm, vide and sift) | an error on `master`; 3.0.0 compiles them | compiled as in 3.0.0. Functions written in TypeScript still have to choose one |
 | `add: function (n: number) {}` in an object that another project or a package exports | declared as `add: (n: number) => void`, so it is called without its `self` | declared as the method `add(n: number): void` |
 | `list[0]` of an `ArrayLike` | reads `list[0]`, which is always `nil` | reads the first item |
+| `door.open = function () { return this.width; }`, where the type of `door` declares `open()` as a method | the function gets no `self`: `this` is that of the code around it, or `nil`; with parameters it is an error | the function gets the object as its `self` |
 | `list["label"]` of an array with a field of its own (`number[] & { label: string }`) | adds 1 to the name, which is an error | reads the field |
 | `value[0]` where `value` is an array or another object (<code>number[] \| { [n: number]: number }</code>) | reads the wrong item of the array | an error, because the two start at different keys |
 | `list.push(f()!)`, where `f` ends without a `return` | an error, because `table.insert` gets no value | gets `nil` |
