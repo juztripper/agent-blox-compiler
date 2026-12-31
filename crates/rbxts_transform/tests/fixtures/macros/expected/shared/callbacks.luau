@@ -94,7 +94,7 @@ local at = _result_3
 local _newValue_5 = {}
 local _length_2 = 0
 for _, item in list do
-	if isFine(item) == true then
+	if isFine(item) then
 		_length_2 += 1
 		_newValue_5[_length_2] = item
 	end
@@ -158,7 +158,7 @@ end
 local _newValue_8 = {}
 local _length_3 = 0
 for _k, _v in list do
-	if _arg0_2(_v, _k - 1, list) == true then
+	if _arg0_2(_v, _k - 1, list) then
 		_length_3 += 1
 		_newValue_8[_length_3] = _v
 	end

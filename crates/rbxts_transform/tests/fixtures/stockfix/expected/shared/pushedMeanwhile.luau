@@ -52,7 +52,7 @@ local function values()
 		if _v == nil then
 			continue
 		end
-		if _arg0_1(_v, _k - 1, list) == true then
+		if _arg0_1(_v, _k - 1, list) then
 			_length += 1
 			_newValue_1[_length] = _v
 		end
@@ -109,7 +109,7 @@ local function searches()
 		if _v == nil then
 			continue
 		end
-		if _arg0(_v, _i - 1, list) == true then
+		if _arg0(_v, _i - 1, list) then
 			_result = _v
 			break
 		end

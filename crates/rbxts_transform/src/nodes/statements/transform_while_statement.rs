@@ -9,6 +9,7 @@ use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::transform_statement_list::transform_body;
 use crate::util::create_truthiness_checks::create_truthiness_checks;
+use crate::util::fold::negate;
 
 /// `transformWhileStatement`: a condition with prerequisites moves into the loop as `if not condition then break end`.
 pub fn transform_while_statement(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
@@ -22,11 +23,7 @@ pub fn transform_while_statement(state: &mut TransformState<'_>, node: P<Node>) 
 
     if !condition_prereqs.statements.is_empty() {
         while_statements.extend(condition_prereqs.statements);
-        while_statements.push(create::if_stmt(
-            create::unary(UnaryOperator::Not, condition_exp),
-            vec![create::break_stmt()],
-            ElseBody::default(),
-        ));
+        while_statements.push(create::if_stmt(negate(condition_exp), vec![create::break_stmt()], ElseBody::default()));
         condition_exp = create::bool(true);
     }
 

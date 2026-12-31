@@ -97,6 +97,9 @@ a name say which name it is.
   roblox-ts moves the values into an empty table that then grows. In Luau's own command line program, `[...list, item]`
   takes 20 to 50 % less time, and `[...list]` about as long. (`table.clone` would be faster, but it copies the
   list's metatable, its other fields and the space of a list that was cleared.)
+- Comparisons that only ask whether there is something don't count: `map.size() > 0` is `next(map) ~= nil`, and
+  `list.indexOf(value) !== -1` is `table.find(list, value) ~= nil`. `!(a === b)` is `a ~= b`, and `filter`, `find` and
+  `findIndex` don't compare with `true` what a callback returns that only gives booleans (or nothing).
 - Components that are read from an import, such as `React.Fragment` or `ThemeContext.Provider`, are not stored in a
   variable before their children.
 - `React.createElement` and functions like `math.max` are called directly. roblox-ts first stores them in a variable

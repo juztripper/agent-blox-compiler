@@ -10,7 +10,7 @@ local function whiles(values, text, n, maybe)
 		local _result = values[_length]
 		values[_length] = nil
 		-- ▲ Array.pop ▲
-		if not (_result ~= nil) then
+		if _result == nil then
 			break
 		end
 		print(#values)
@@ -67,7 +67,7 @@ local function doWhiles(values, text, n)
 		local _result = values[_length]
 		values[_length] = nil
 		-- ▲ Array.pop ▲
-	until not (_result ~= nil)
+	until _result == nil
 	repeat
 		do
 			text = string.sub(text, 2)

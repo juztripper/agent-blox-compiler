@@ -141,7 +141,7 @@ local function fallbackLoops(n)
 			else
 				_shouldIncrement = true
 			end
-			if not (i ~= 10) then
+			if i == 10 then
 				break
 			end
 			print(i)

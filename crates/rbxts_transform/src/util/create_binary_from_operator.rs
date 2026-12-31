@@ -10,6 +10,7 @@ use crate::classes::prereqs::Prereqs;
 use crate::classes::transform_state::TransformState;
 use crate::util::ensure_transform_order::transform_arguments;
 use crate::util::evaluation::effects::{effects_commute, get_effects, is_late_read};
+use crate::util::fold::{fold_comparison, fold_index_of_sum};
 use crate::util::traversal::skip_downwards;
 use crate::util::types::{is_definitely_type, is_string_type};
 use crate::util::wrap_expression_statement::wrap_expression_statement;
@@ -48,6 +49,8 @@ fn create_binary_add(
             BinaryOperator::Concat,
             if right_is_string { right } else { create::call(globals::tostring(), vec![right]) },
         )
+    } else if let Some(sum) = fold_index_of_sum(&left, &right, 1.0) {
+        sum
     } else {
         create::binary(left, BinaryOperator::Add, right)
     }
@@ -70,7 +73,12 @@ pub fn create_binary_from_operator(
 
     // simple
     if let Some(operator) = simple_operator(operator_kind) {
-        return create::binary(left, operator, right);
+        if operator == BinaryOperator::Sub
+            && let Some(difference) = fold_index_of_sum(&left, &right, -1.0)
+        {
+            return difference;
+        }
+        return fold_comparison(left, operator, right);
     }
 
     // plus

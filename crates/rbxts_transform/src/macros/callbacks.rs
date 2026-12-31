@@ -16,6 +16,7 @@ use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::TransformState;
 use crate::util::evaluation::facts::mark_constant_reference;
 use crate::util::evaluation::substitute::substitute_stmt;
+use crate::util::fold::negate;
 use crate::util::offset::offset;
 use crate::util::traversal::skip_downwards;
 use crate::util::wrap_expression_statement::wrap_expression_statement;
@@ -315,6 +316,12 @@ impl InlineCallback {
             *call_in(first, id).expect("the call found above") = result.unwrap_or(Expr::Nil);
             if let Stmt::If(branch) = first {
                 drop_comparison(&mut branch.condition);
+                // `not (a == b)` of `every`
+                if let Expr::Unary(not) = &mut branch.condition
+                    && not.operator == UnaryOperator::Not
+                {
+                    branch.condition = negate(std::mem::replace(&mut not.expression, Expr::Nil));
+                }
             }
         }
         body.append(&mut the_loop.statements);

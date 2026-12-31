@@ -12,6 +12,7 @@ use crate::nodes::transform_writable::{capture_writable_assignment_target, trans
 use crate::util::create_truthiness_checks::create_truthiness_checks;
 use crate::util::evaluation::effects::{add_effects, get_effects, get_effects_of_statements, get_intrinsic_effects};
 use crate::util::evaluation::facts::{get_binding, is_constant_reference};
+use crate::util::fold::negate;
 use crate::util::traversal::skip_downwards;
 
 /// Loop variables can use temporary identifiers, but only compiler-owned temporaries have temporary bindings.
@@ -56,7 +57,7 @@ pub fn transform_logical_or_coalescing_assignment_expression(
         Kind::QuestionQuestionEqualsToken => create::binary(result.clone(), BinaryOperator::Eq, Expr::Nil),
         operator => {
             let checks = create_truthiness_checks(state, prereqs, result.clone(), binary.left);
-            if operator == Kind::BarBarEqualsToken { create::unary(UnaryOperator::Not, checks) } else { checks }
+            if operator == Kind::BarBarEqualsToken { negate(checks) } else { checks }
         }
     };
 

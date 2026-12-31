@@ -8,6 +8,7 @@ use rbxts_luau::{
     AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, Stmt, UnaryOperator, create, globals,
 };
 use tsrs_ast::{Kind, Node};
+use tsrs_checker::{SignatureKind, TypeFlags};
 use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, temp_id};
@@ -17,6 +18,7 @@ use crate::util::convert_to_indexable_expression::convert_to_indexable_expressio
 use crate::util::create_spread_loop::move_values;
 use crate::util::offset::offset;
 use crate::util::symbols::is_used_as_statement;
+use crate::util::traversal::{skip_downwards, skip_upwards};
 use crate::util::types::{is_definitely_type, is_number_type, is_possibly_undefined, is_string_type};
 
 type Args = Vec<Expr>;
@@ -352,7 +354,35 @@ fn array_filter_undefined(
     result_id
 }
 
-fn array_filter(_: &mut TransformState<'_>, prereqs: &mut Prereqs, _: P<Node>, expression: Expr, args: Args) -> Expr {
+/// `call == true`, as roblox-ts tests what the callback of `filter`, `find` and `findIndex` returned. rbxts-rs: the call
+/// alone if its type is only `boolean` and `undefined`.
+fn is_true(state: &mut TransformState<'_>, node: P<Node>, call: Expr) -> Expr {
+    const BOOLEAN: TypeFlags = TypeFlags::Boolean
+        .union(TypeFlags::BooleanLiteral)
+        .union(TypeFlags::Undefined)
+        .union(TypeFlags::Void)
+        .union(TypeFlags::Never);
+    let returns_boolean = node.arguments().first().is_some_and(|&callback| {
+        let t = state.checker.get_type_at_location(skip_downwards(callback));
+        let signatures = state.checker.get_signatures_of_type_exported(t, SignatureKind::Call);
+        !signatures.is_empty()
+            && signatures.iter().all(|&signature| {
+                let result = state.checker.get_return_type_of_signature_exported(signature);
+                result.flags().intersects(BOOLEAN)
+                    || result.flags().intersects(TypeFlags::Union)
+                        && result.types().iter().all(|t| t.flags().intersects(BOOLEAN))
+            })
+    });
+    if returns_boolean { call } else { create::binary(call, BinaryOperator::Eq, Expr::True) }
+}
+
+fn array_filter(
+    state: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    node: P<Node>,
+    expression: Expr,
+    args: Args,
+) -> Expr {
     let new_value_id = prereqs.push_to_var(create::array(Vec::new()), "newValue");
     let callback_id = convert_to_indexable_expression(args.into_iter().next().expect("a callback"));
     let length_id = prereqs.push_to_var(create::number(0.0), "length");
@@ -362,10 +392,10 @@ fn array_filter(_: &mut TransformState<'_>, prereqs: &mut Prereqs, _: P<Node>, e
         ids(&[&key_id, &value_id]),
         expression.clone(),
         vec![if_then(
-            create::binary(
+            is_true(
+                state,
+                node,
                 create::call(callback_id, vec![value_id.clone().into(), offset(key_id.into(), -1.0), expression]),
-                BinaryOperator::Eq,
-                Expr::True,
             ),
             vec![
                 increment(length_id.clone()),
@@ -428,7 +458,13 @@ fn array_reduce(_: &mut TransformState<'_>, prereqs: &mut Prereqs, _: P<Node>, e
     result_id
 }
 
-fn array_find(_: &mut TransformState<'_>, prereqs: &mut Prereqs, _: P<Node>, expression: Expr, args: Args) -> Expr {
+fn array_find(
+    state: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    node: P<Node>,
+    expression: Expr,
+    args: Args,
+) -> Expr {
     let callback_id = convert_to_indexable_expression(args.into_iter().next().expect("a callback"));
     let loop_id = temp_id("i");
     let value_id = temp_id("v");
@@ -438,10 +474,10 @@ fn array_find(_: &mut TransformState<'_>, prereqs: &mut Prereqs, _: P<Node>, exp
         ids(&[&loop_id, &value_id]),
         expression.clone(),
         vec![if_then(
-            create::binary(
+            is_true(
+                state,
+                node,
                 create::call(callback_id, vec![value_id.clone().into(), offset(loop_id.into(), -1.0), expression]),
-                BinaryOperator::Eq,
-                Expr::True,
             ),
             vec![assign(result_id.clone(), value_id.into()), create::break_stmt()],
         )],
@@ -451,9 +487,9 @@ fn array_find(_: &mut TransformState<'_>, prereqs: &mut Prereqs, _: P<Node>, exp
 }
 
 fn array_find_index(
-    _: &mut TransformState<'_>,
+    state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
-    _: P<Node>,
+    node: P<Node>,
     expression: Expr,
     args: Args,
 ) -> Expr {
@@ -466,10 +502,10 @@ fn array_find_index(
         ids(&[&loop_id, &value_id]),
         expression.clone(),
         vec![if_then(
-            create::binary(
+            is_true(
+                state,
+                node,
                 create::call(callback_id, vec![value_id.into(), offset(loop_id.clone().into(), -1.0), expression]),
-                BinaryOperator::Eq,
-                Expr::True,
             ),
             vec![assign(result_id.clone(), offset(loop_id.into(), -1.0)), create::break_stmt()],
         )],
@@ -634,7 +670,32 @@ fn set_map_is_empty(_: &mut TransformState<'_>, _: &mut Prereqs, _: P<Node>, exp
     create::binary(create::call(globals::next(), vec![expression]), BinaryOperator::Eq, Expr::Nil)
 }
 
-fn set_map_size(_: &mut TransformState<'_>, prereqs: &mut Prereqs, _: P<Node>, expression: Expr, _: Args) -> Expr {
+/// The call is compared with 0 or 1 in a way that only asks whether it is 0: `set.size() > 0`, `1 > map.size()`.
+fn only_asks_for_zero(node: P<Node>) -> bool {
+    let size = skip_upwards(node);
+    let Some(parent) = size.parent().filter(|parent| parent.kind() == Kind::BinaryExpression) else { return false };
+    let comparison = parent.as_binary_expression();
+    let is_left = comparison.left == size;
+    let other = skip_downwards(if is_left { comparison.right() } else { comparison.left });
+    if other.kind() != Kind::NumericLiteral {
+        return false;
+    }
+    match (comparison.operator_token.kind(), other.text()) {
+        (Kind::EqualsEqualsEqualsToken | Kind::ExclamationEqualsEqualsToken, "0") => true,
+        (Kind::GreaterThanToken | Kind::LessThanEqualsToken, "0") => is_left,
+        (Kind::GreaterThanEqualsToken | Kind::LessThanToken, "1") => is_left,
+        (Kind::LessThanToken | Kind::GreaterThanEqualsToken, "0") => !is_left,
+        (Kind::LessThanEqualsToken | Kind::GreaterThanToken, "1") => !is_left,
+        _ => false,
+    }
+}
+
+fn set_map_size(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, _: Args) -> Expr {
+    // rbxts-rs: the comparison makes `next(map) == nil` of it (`util/fold.rs`), where roblox-ts counts everything
+    if only_asks_for_zero(node) {
+        let is_empty = create::binary(create::call(globals::next(), vec![expression]), BinaryOperator::Eq, Expr::Nil);
+        return create::if_expr(is_empty, create::number(0.0), create::number(1.0));
+    }
     let size_id = prereqs.push_to_var(create::number(0.0), "size");
     prereqs.push(create::for_in(vec![temp_id("").into()], expression, vec![increment(size_id.clone())]));
     size_id

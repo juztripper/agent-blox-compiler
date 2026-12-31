@@ -9,6 +9,7 @@ use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::transform_statement_list::transform_body;
 use crate::util::create_truthiness_checks::create_truthiness_checks;
+use crate::util::fold::negate;
 
 /// `transformDoStatement`: `repeat do … end until not condition`. The body sits in a `do` block so its locals are out
 /// of scope in the condition, as in JavaScript.
@@ -34,7 +35,6 @@ pub fn transform_do_statement(state: &mut TransformState<'_>, node: P<Node>) -> 
     let mut repeat_statements = vec![create::do_stmt(statements)];
     repeat_statements.extend(condition_prereqs.statements);
 
-    let condition =
-        if condition_is_inverted_in_luau { create::unary(UnaryOperator::Not, condition) } else { condition };
+    let condition = if condition_is_inverted_in_luau { negate(condition) } else { condition };
     vec![create::repeat_stmt(repeat_statements, condition)]
 }
