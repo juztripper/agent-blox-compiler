@@ -103,9 +103,9 @@ Errors about unsupported syntax, such as `#name`, getters or regular expressions
   end
 
   -- rbxts-rs
-  local _newValue = table.create(#list)
+  local lefts = table.create(#list)
   for _k, item in list do
-  	_newValue[_k] = item.left
+  	lefts[_k] = item.left
   end
   ```
 - `[...list]`, `[...list, item]` and `[...list, ...others]` start with `table.clone(list)`. roblox-ts moves the values

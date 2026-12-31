@@ -95,7 +95,8 @@ stops the build.
 that no plugin claims is an error. Files and environment variables are read through the context, which records them as
 inputs of the build.
 
-**Luau's limits.** Luau allows 200 locals in a function, and the compiler checks that for all code. Values from
+**Luau's limits.** Luau allows 200 locals in a function and has a few more limits. Luau's own compiler reads every file
+we write, and a file that it refuses is an error at the code that causes it. Values from
 `hoist_spillable` move into one table before it reports an error. `live_before_statement` tells a plugin exactly how
 many locals and registers are in use at a statement; `tests/live.rs` compares its answers with Luau's own compiler.
 A small callback in which it was asked is not written into its loop, because that would change the answer.

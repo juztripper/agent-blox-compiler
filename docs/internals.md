@@ -11,7 +11,7 @@ This page says where everything is and how a build goes. [`design.md`](design.md
 | `crates/rbxts_transform` | TypeScript to Luau, in files named after roblox-ts's `TSTransformer`; also builds, rebuilds and the compiler's side of plugins |
 | `crates/rbxts_luau` | the Luau syntax tree and what writes it as text |
 | `crates/rbxts_plugin` | the interface for plugins |
-| `crates/rbxts_luau_check` | Luau's own compiler, for tests of what we write |
+| `crates/rbxts_luau_check` | Luau's own compiler: it reads every file we write, and names what doesn't load |
 | `crates/rbxts_bench` | `rbxts-bench`, which measures and compares builds |
 | `crates/rbxts_probe` | tests of the tsrs behaviour that we rely on |
 | `crates/rbxts_test_*` | plugins and helpers for tests |
