@@ -90,7 +90,7 @@ local function loopInSwitch()
 		local _continue = false
 		repeat
 			if x == 1 then
-				for _1, y in { 1, 2, 3 } do
+				for _, y in { 1, 2, 3 } do
 					if y == 2 then
 						continue
 					end

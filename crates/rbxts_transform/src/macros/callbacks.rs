@@ -5,7 +5,8 @@
 
 use rbxts_luau::evaluation::node::{LuauNode, for_each_child};
 use rbxts_luau::{
-    AnyIdentifier, BinaryOperator, Expr, FunctionExpression, Stmt, TemporaryIdentifier, UnaryOperator, create,
+    AnyIdentifier, BinaryOperator, CallExpression, Expr, FunctionExpression, Stmt, TemporaryIdentifier, UnaryOperator,
+    create,
 };
 use rustc_hash::FxHashMap;
 
@@ -79,8 +80,22 @@ pub fn take_small(method: &str, callback: &mut Expr) -> Option<InlineCallback> {
     Some(InlineCallback { over, id, function: *function })
 }
 
-/// Whether the function can stand in a loop: small, with no `return` but the last statement, and with parameters that
-/// it does not write to.
+/// `error(message, 2)`, `debug.info(1, "l")`: what it does depends on the functions around it, so none may go missing.
+fn counts_functions(call: &CallExpression) -> bool {
+    match &call.expression {
+        Expr::Identifier(callee) if callee.name == "error" => {
+            call.args.get(1).is_some_and(|level| !matches!(level, Expr::Number(n) if n.value == "0" || n.value == "1"))
+        }
+        Expr::PropertyAccess(callee) => {
+            matches!(&*callee.name, "info" | "traceback")
+                && matches!(&callee.expression, Expr::Identifier(id) if id.name == "debug")
+        }
+        _ => false,
+    }
+}
+
+/// Whether the function can stand in a loop: small, with no `return` but the last statement, with parameters that it
+/// does not write to, and with nothing that counts functions.
 fn is_small(function: &FunctionExpression) -> bool {
     struct Walk<'a> {
         parameters: &'a [AnyIdentifier],
@@ -91,6 +106,7 @@ fn is_small(function: &FunctionExpression) -> bool {
         walk_state.nodes += 1;
         match node {
             LuauNode::Stmt(Stmt::Return(_)) if !nested => walk_state.fits = false,
+            LuauNode::Expr(Expr::Call(call)) if counts_functions(call) => walk_state.fits = false,
             LuauNode::Stmt(Stmt::Assignment(assignment)) => {
                 let is_parameter = |target: &Expr| walk_state.parameters.iter().any(|p| is_reference(target, p));
                 if assignment.left.iter().any(is_parameter) {
@@ -205,9 +221,12 @@ impl InlineCallback {
         let first = &mut the_loop.statements[0];
         if matches!(first, Stmt::Call(_)) {
             the_loop.statements.remove(0);
-            // `map.set(k, v)` ends in the map, which nothing takes
-            let does_nothing =
-                |value: &Expr| matches!(value, Expr::Nil | Expr::Identifier(_) | Expr::TemporaryIdentifier(_));
+            // `map.set(k, v)` ends in the map and `list.push(v)` in the length, which nothing takes
+            let does_nothing = |value: &Expr| match value {
+                Expr::Nil | Expr::Identifier(_) | Expr::TemporaryIdentifier(_) => true,
+                Expr::Unary(unary) => unary.operator == UnaryOperator::Len && unary.expression.is_any_identifier(),
+                _ => false,
+            };
             body.extend(result.filter(|result| !does_nothing(result)).into_iter().flat_map(wrap_expression_statement));
         } else {
             *call_in(first, id).expect("the call found above") = result.unwrap_or(Expr::Nil);
@@ -224,7 +243,7 @@ impl InlineCallback {
                 find_id(LuauNode::Stmt(statement), key.id, &mut uses_key);
             }
             if !uses_key {
-                the_loop.ids[0] = create::any_id("_");
+                the_loop.ids[0] = temp_id("").into();
             }
         }
     }

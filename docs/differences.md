@@ -48,7 +48,8 @@ a name say which name it is.
 - A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every` or
   `mapFiltered`, and of `forEach` on a set or map, becomes the body of the loop. In a live game such a loop over a list
   takes 3 to 28 % less time, most for `filter`. Longer ones, which gain nothing, are called with the arguments that they
-  take instead of always three.
+  take instead of always three. One that calls `error` with a level, `debug.info` or `debug.traceback` stays a function,
+  because these count the functions around them.
 
   ```ts
   const lefts = list.map((item) => item.left);

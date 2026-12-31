@@ -20,7 +20,11 @@
 //! - an identifier of that name is used in or under S (`for … in` expressions included) and refers to a local,
 //!   parameter or loop variable declared outside S, or to a global: the temporary would capture it;
 //! - a local, parameter or loop variable of that name is declared in a scope between one of the temporary's uses and
-//!   S, before that use: it would hide the temporary from it.
+//!   S, before that use: it would hide the temporary from it;
+//! - S is a `for` loop with a variable of that name beside the temporary, which is read.
+//!
+//! A temporary without a name that nothing reads (the key of `for _, v in list`) may hide another one of these, so that
+//! a loop in a loop has `_` too.
 //!
 //! A fallback name skips every identifier and temporary name of the tree. A name that collides with nothing is the
 //! name roblox-ts gives.
@@ -59,6 +63,7 @@ pub(crate) fn solve_temp_ids(root: Root) -> TempNames {
         unwalked: Vec::new(),
         uses: Vec::new(),
         user_declarations: FxHashMap::default(),
+        unused: FxHashMap::default(),
         seq: 0,
     };
     match root {
@@ -71,6 +76,10 @@ pub(crate) fn solve_temp_ids(root: Root) -> TempNames {
     for &(temp, scope, seq) in &solver.temps {
         appearances.entry(temp.id).or_default().push((scope, seq));
     }
+    let mut iterated: FxHashMap<u32, ()> = FxHashMap::default();
+    for e in &solver.unwalked {
+        walk_expr(e, &mut temporaries(|t: &TemporaryIdentifier| drop(iterated.insert(t.id, ()))));
+    }
 
     let mut names = TempNames::default();
     let mut last_try: FxHashMap<(usize, String), u32> = FxHashMap::default();
@@ -82,15 +91,26 @@ pub(crate) fn solve_temp_ids(root: Root) -> TempNames {
         let mut input = format!("_{}", temp.name);
         // TypeScript records the last try under the name it settled on, so this only helps a name that was free
         let mut i = last_try.get(&(scope, input.clone())).copied().unwrap_or(1);
-        while solver.has_id(scope, &input)
-            || captures.get(input.as_str()).is_some_and(|scopes| scopes.contains(scope))
-            || appearances[&temp.id].iter().any(|&(used_in, seq)| solver.hides(used_in, seq, scope, &input))
-        {
+        let is_unused = temp.name.is_empty() && appearances[&temp.id].len() == 1 && !iterated.contains_key(&temp.id);
+        let is_taken = |name: &str| {
+            let declared = if is_unused {
+                solver.is_taken_for_unused(scope, name)
+            } else {
+                solver.has_id(scope, name) || solver.user_declares(scope, name)
+            };
+            declared
+                || captures.get(name).is_some_and(|scopes| scopes.contains(scope))
+                || appearances[&temp.id].iter().any(|&(used_in, seq)| solver.hides(used_in, seq, scope, name))
+        };
+        while is_taken(&input) {
             input = format!("_{}{separator}{i}", temp.name);
             i += 1;
         }
         last_try.insert((scope, input.clone()), i);
         solver.declare(scope, Cow::Owned(input.clone()));
+        if is_unused {
+            solver.unused.insert((scope, input.clone()), ());
+        }
         names.names.insert(temp.id, input);
     }
 
@@ -155,6 +175,8 @@ struct Solver<'a> {
     /// rbxts-rs: the locals, parameters and loop variables that start with `_`, with the scope that declares each
     /// and when the declaration takes effect (after a `local`'s values).
     user_declarations: FxHashMap<&'a str, Vec<(usize, usize)>>,
+    /// rbxts-rs: the names given to temporaries that nothing reads, with the scope of each.
+    unused: FxHashMap<(usize, String), ()>,
     /// rbxts-rs: a counter that orders temporary appearances and declarations.
     seq: usize,
 }
@@ -198,6 +220,14 @@ impl<'a> Solver<'a> {
                 None => return false,
             }
         }
+    }
+
+    /// rbxts-rs: [`Solver::has_id`] for a temporary that nothing reads: it may hide another such one.
+    fn is_taken_for_unused(&self, scope: usize, id: &str) -> bool {
+        let Some(declarers) = self.declared.get(id) else { return false };
+        let around = std::iter::successors(self.parents[scope], |&s| self.parents[s]);
+        declarers.contains(scope)
+            || around.filter(|&s| declarers.contains(s)).any(|s| !self.unused.contains_key(&(s, id.to_owned())))
     }
 
     fn register(&mut self, ids: &'a [AnyIdentifier]) {
