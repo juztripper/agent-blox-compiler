@@ -157,8 +157,7 @@ function Point.new(_Point, _param, _param_1)
 	return self
 end
 function Point:constructor(Point, _param, _param_1)
-	local x = _param.x
-	local y = _param.y
+	local x, y = _param.x, _param.y
 	local z = _param_1[1]
 	self.sum = Point + x + y + z
 end

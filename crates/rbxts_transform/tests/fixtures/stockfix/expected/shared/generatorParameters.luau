@@ -51,9 +51,8 @@ local function defaults()
 end
 local function destructured()
 	local function read(_param)
-		local a = _param.a
-		local _binding = _param.b
-		local c = _binding[1]
+		local a, _b = _param.a, _param.b
+		local c = _b[1]
 		return TS.makeGenerator(function(_yield)
 			_yield(a)
 			_yield(c)

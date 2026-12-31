@@ -56,10 +56,8 @@ local function parameters()
 		return `{_type_1}{_end}{#_repeat}`
 	end
 	local function pattern(_param, _param_1)
-		local _type_1 = _param.type
-		local _then = _param["end"]
-		local _local_1 = _param_1[1]
-		local _not_1 = _param_1[2]
+		local _type_1, _then = _param.type, _param["end"]
+		local _local_1, _not_1 = _param_1[1], _param_1[2]
 		return _type_1 + _then + _local_1 + _not_1
 	end
 	return { call("a"), call("b", 1, 2, 3), pattern({

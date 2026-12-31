@@ -970,10 +970,8 @@ return function()
 		for _binding, _binding_1 in {
 			[{ "1", "2" }] = { "3", "4" },
 		} do
-			local i = _binding[1]
-			local j = _binding[2]
-			local k = _binding_1[1]
-			local v = _binding_1[2]
+			local i, j = _binding[1], _binding[2]
+			local k, v = _binding_1[1], _binding_1[2]
 			expect(i).to.equal("1")
 			expect(j).to.equal("2")
 			expect(k).to.equal("3")
@@ -1048,9 +1046,7 @@ return function()
 			c = 3,
 		} }
 		for _, _binding in arr do
-			local a = _binding.a
-			local b = _binding.b
-			local c = _binding.c
+			local a, b, c = _binding.a, _binding.b, _binding.c
 			expect(a).to.equal(1)
 			expect(b).to.equal(2)
 			expect(c).to.equal(3)

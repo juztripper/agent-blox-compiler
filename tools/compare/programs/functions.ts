@@ -382,3 +382,12 @@ print([1 + n, bump(), 2 * n, n].join(), { a: 1 + o.n, b: up(), c: 3 + o.n }.a); 
 let k = 1; class Sum { total = 0; add(a: number, b: number, c: number) { this.total += a * 100 + b * 10 + c; return this; } }
 let sum = new Sum(); const other = new Sum(); print(sum.add(1 + k, (k += 1), 5 - k).add(k, 2 * k, k++).total);
 print(sum.add(1, ((sum = other), 2), 3).total, other.total, sum === other);
+//@ patterns read in order
+interface Item { id: string; count?: number; stats: { hp: number; armor?: number } }
+const item: Item = { id: "a", stats: { hp: 1 } };
+const change = () => { item.stats = { hp: 9, armor: 8 }; return 2; };
+function use({ id, count = change(), stats: { hp, armor = hp } }: Item, [first, second]: [number, number]) { print(id, count, hp, armor, first, second); }
+use(item, [1, 2]);
+const { stats: { hp, armor }, id, ...rest } = item;
+print(hp, armor, id, next(rest)[0]);
+for (const { id, stats: { hp: _item } } of [item]) print(id, _item);

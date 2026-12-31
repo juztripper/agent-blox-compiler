@@ -4,8 +4,7 @@ local function last(list)
 	return list[#list]
 end
 local function reads(list, i)
-	local first = list[1]
-	local second = list[2]
+	local first, second = list[1], list[2]
 	local sum = 0
 	do
 		local k = 0

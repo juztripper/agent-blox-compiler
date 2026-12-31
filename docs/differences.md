@@ -160,6 +160,16 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
 - **Variables.** `const ids = list.map(…)` builds `ids`, instead of `_newValue` with `local ids = _newValue` after it,
   unless something in between has that name. `{ name, ids: list.map(…) }` stays one table: the loop goes before it. Only
   where that could change the fields before it, the table is filled field by field.
+- **Patterns.** What a pattern takes apart is called after its type, and what is read one after the other shares a line.
+  `function add({ id, count }: Item)` is
+
+  ```lua
+  local function add(_item)
+  	local id, count = _item.id, _item.count
+  ```
+
+  instead of `_param` with a line for each name. It stays `_param` where the type has no name. Names that
+  don't fit on a line of about 100 characters have a line each.
 - **Functions.** `const f = () => …` is `local function f() … end`. The function has its name in stack traces and in the
   profiler, and one that calls itself needs no declaration before it. One that is assigned has a name too:
   `function self.onHit(part)` is `self.onHit = function(part)` in Luau. `return;` in a function that returns nothing is

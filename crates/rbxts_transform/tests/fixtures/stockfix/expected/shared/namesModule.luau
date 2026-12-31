@@ -37,8 +37,7 @@ local _binding = {
 	["local"] = 7,
 	["or"] = { 8 },
 }
-local _local = _binding["local"]
-local _binding_1 = _binding["or"]
+local _local, _binding_1 = _binding["local"], _binding["or"]
 local _not = _binding_1[1]
 local function _until()
 	return _end() + 1

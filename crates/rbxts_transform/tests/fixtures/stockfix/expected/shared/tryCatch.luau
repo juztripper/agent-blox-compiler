@@ -305,9 +305,8 @@ local function patterns()
 	end)
 	if not _success then
 		local e = _error
-		local a = e.a
-		local _binding = e.b
-		local first = _binding[1]
+		local a, _b = e.a, e.b
+		local first = _b[1]
 		return {
 			a = a,
 			first = first,

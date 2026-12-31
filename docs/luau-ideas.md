@@ -15,7 +15,6 @@ take one of these.
 | **`...` for rest arguments that a callback in a loop passes on**, as in an event bus. | 8 % less time and no table | Known only after the callback is written into its loop |
 | **Callbacks with an early `return`**, or with one long expression such as a JSX element, in their loop. | 0 to 30 % of the loop | `continue` for the `return`, but not in a loop of the callback; the 200 locals |
 | **Names of async functions in stack traces**: `local function load() … end`, then `load = TS.async(load)`. | stack traces | One more line for each, and the local is no constant any more |
-| **`_item` for `{ id }: Item`** instead of `_param`, and `local id, count = _item.id, _item.count` on one line. | looks only | A type without a name |
 | **`a // b` for `math.floor(a / b)`.** | looks only, a fifth of the time of this operation | Numbers only |
 
 What JavaScript's rules cost, and will: lists that start at 0 (`list[i + 1]`), `map.size()` counts, `i < list.size()` is

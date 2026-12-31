@@ -1,15 +1,13 @@
 -- Compiled from src/shared/parameters.ts
 local function objectParameter(_param)
-	local a = _param.a
-	local b = _param.b
+	local a, b = _param.a, _param.b
 	if b == nil then
 		b = 2
 	end
 	return a + b
 end
 local function arrayParameters(_param, _param_1)
-	local x = _param[1]
-	local y = _param[2]
+	local x, y = _param[1], _param[2]
 	if _param_1 == nil then
 		_param_1 = {}
 	end
@@ -37,11 +35,11 @@ local function restWithSpread(...)
 	return p + #more
 end
 local function nestedParameter(_param)
-	local _binding = _param.inner
-	local deep = _binding.deep
-	local _binding_1 = _param.list
-	local first = _binding_1[1]
-	local others = table.move(_binding_1, 2, #_binding_1, 1, {})
+	local _inner = _param.inner
+	local deep = _inner.deep
+	local _list = _param.list
+	local first = _list[1]
+	local others = table.move(_list, 2, #_list, 1, {})
 	return deep .. first .. #others
 end
 local function objectRestParameter(_param)

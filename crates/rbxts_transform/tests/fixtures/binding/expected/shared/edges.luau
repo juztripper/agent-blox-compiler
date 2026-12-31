@@ -63,8 +63,7 @@ local function maps(map, readonly)
 	return { a, b, c, d }
 end
 local function tuples(tuple)
-	local n = tuple[1]
-	local s = tuple[2]
+	local n, s = tuple[1], tuple[2]
 	local flags = table.move(tuple, 3, #tuple, 1, {})
 	local x = 0
 	local rest = {}
@@ -82,31 +81,31 @@ local function defaults(obj)
 	if a == nil then
 		a = 1
 	end
-	local _binding = obj.b
-	if _binding == nil then
-		_binding = {}
+	local _b = obj.b
+	if _b == nil then
+		_b = {}
 	end
-	local c = _binding.c
+	local c = _b.c
 	if c == nil then
 		c = "c"
 	end
 	local z = 0
 	local w = ""
-	local _binding_1 = obj
-	local _binding_2 = _binding_1.a
+	local _binding = obj
+	local _binding_1 = _binding.a
+	if _binding_1 == nil then
+		_binding_1 = 3
+	end
+	z = _binding_1
+	local _binding_2 = _binding.b
 	if _binding_2 == nil then
-		_binding_2 = 3
+		_binding_2 = {}
 	end
-	z = _binding_2
-	local _binding_3 = _binding_1.b
+	local _binding_3 = _binding_2.c
 	if _binding_3 == nil then
-		_binding_3 = {}
+		_binding_3 = "w"
 	end
-	local _binding_4 = _binding_3.c
-	if _binding_4 == nil then
-		_binding_4 = "w"
-	end
-	w = _binding_4
+	w = _binding_3
 	return { a, c, z, w }
 end
 local function sideEffects()
@@ -141,8 +140,7 @@ function Holder.new(items, _param)
 	return self
 end
 function Holder:constructor(items, _param)
-	local a = _param.a
-	local b = _param.b
+	local a, b = _param.a, _param.b
 	self.items = items
 	self.value = 1
 	print(a, b)

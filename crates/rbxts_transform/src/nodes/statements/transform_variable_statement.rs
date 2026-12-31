@@ -17,6 +17,7 @@ use crate::shared::diagnostics::errors;
 use crate::util::array_binding_pattern_contains_hoists::{
     array_binding_pattern_contains_hoists, array_like_expression_contains_spread,
 };
+use crate::util::binding::name_from_type::name_from_type;
 use crate::util::binding::object_accessor::object_accessor;
 use crate::util::binding::transform_binding_pattern::transform_binding_pattern;
 use crate::util::check_variable_hoist::check_variable_hoist;
@@ -116,7 +117,7 @@ fn transform_optimized_array_binding_pattern(
                 binding_statements.push(transform_initializer(state, id, initializer));
             }
         } else {
-            let id = temp_id("binding");
+            let id = temp_id(name_from_type(state, name, "binding"));
             ids.push(AnyIdentifier::Temporary(id.clone()));
             let id = Expr::TemporaryIdentifier(id);
             if let Some(initializer) = binding_element.initializer() {

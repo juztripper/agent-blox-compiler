@@ -10,6 +10,8 @@ use crate::nodes::binding::transform_object_binding_pattern::transform_object_bi
 use crate::nodes::statements::transform_variable_statement::transform_variable;
 use crate::nodes::transform_initializer::transform_initializer;
 use crate::util::binding::create_array_binding_accessor::create_array_binding_accessor;
+use crate::util::binding::join_declarations::join_declarations;
+use crate::util::binding::name_from_type::name_from_type;
 use crate::util::validate_not_any::validate_not_any_type;
 
 /// `ts.isOmittedExpression` on an element of an array binding pattern.
@@ -31,8 +33,9 @@ pub fn transform_array_binding_pattern(
 ) {
     validate_not_any_type(state, binding_pattern);
 
+    let start = prereqs.statements.len();
     let t = state.get_type(binding_pattern);
-    let mut accessor = create_array_binding_accessor(state, prereqs, binding_pattern, t, parent_id);
+    let mut accessor = create_array_binding_accessor(state, prereqs, binding_pattern, t, parent_id.clone());
 
     for (index, &element) in binding_pattern.elements().iter().enumerate() {
         if is_omitted_binding_element(element) {
@@ -53,7 +56,7 @@ pub fn transform_array_binding_pattern(
                 prereqs.push(statement);
             }
         } else {
-            let id = prereqs.push_to_var(value, "binding");
+            let id = prereqs.push_to_var(value, &name_from_type(state, name, "binding"));
             if let Some(initializer) = binding_element.initializer() {
                 let statement = transform_initializer(state, id.clone(), initializer);
                 prereqs.push(statement);
@@ -65,4 +68,5 @@ pub fn transform_array_binding_pattern(
             }
         }
     }
+    join_declarations(&mut prereqs.statements, start, &parent_id);
 }

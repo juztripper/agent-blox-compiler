@@ -91,9 +91,8 @@ local function patterns()
 		return self
 	end
 	function Item:constructor(_param, ...)
-		local _name = _param.name
-		local _binding = _param.list
-		local _size = _binding[1]
+		local _name, _list = _param.name, _param.list
+		local _size = _list[1]
 		local rest = { ... }
 		self.all = { name, `{size}` }
 		self.counts = { #_name, _size, #rest }

@@ -44,8 +44,8 @@ end
 -- ▲ ReadonlyArray.mapFiltered ▲
 -- ▼ ReadonlyArray.some ▼
 local some = false
-for _, _param in list do
-	local left = _param.left
+for _, _item in list do
+	local left = _item.left
 	if left > 1 then
 		some = true
 		break

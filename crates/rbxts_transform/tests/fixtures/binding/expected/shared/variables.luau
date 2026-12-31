@@ -24,8 +24,7 @@ local _binding = {
 	alpha = 1,
 	beta = "b",
 }
-local alpha = _binding.alpha
-local renamed = _binding.beta
+local alpha, renamed = _binding.alpha, _binding.beta
 local _binding_1 = pair()
 exports.firstLet = _binding_1[1]
 exports.secondLet = _binding_1[2]
@@ -52,21 +51,17 @@ local whole = ({
 	nested = config.nested,
 }).nested
 -- several properties, nested patterns, defaults, string and numeric keys
-local n2 = config.name
-local s2 = config.size
+local n2, s2 = config.name, config.size
 if s2 == nil then
 	s2 = 5
 end
-local _binding_2 = config.nested
-local inner = _binding_2.inner
-local _binding_3 = _binding_2.list
-local l1 = _binding_3[1]
-local l3 = _binding_3[3]
+local _nested = config.nested
+local inner, _list = _nested.inner, _nested.list
+local l1, l3 = _list[1], _list[3]
 if l3 == nil then
 	l3 = 0
 end
-local spaced = config["key with space"]
-local seven = config[7]
+local spaced, seven = config["key with space"], config[7]
 -- object rest
 local restName = config.name
 local _rest = {}
@@ -81,8 +76,7 @@ for _key, _value in config do
 	_rest_1[_key] = _value
 end
 local everything = _rest_1
-local oneKey = config.name
-local twoKeys = config.size
+local oneKey, twoKeys = config.name, config.size
 local _rest_2 = {}
 local _extracted = {
 	name = true,
@@ -115,21 +109,17 @@ local afterComputed = _rest_3
 local _ = { 1, 2 }
 -- array patterns over arrays and tuples
 local arr = { 1, 2, 3, 4 }
-local a0 = arr[1]
-local a1 = arr[2]
-local b1 = arr[2]
-local b3 = arr[4]
+local a0, a1 = arr[1], arr[2]
+local b1, b3 = arr[2], arr[4]
 local c0 = arr[1]
 local cRest = table.move(arr, 2, #arr, 1, {})
-local _binding_4 = table.move(arr, 1, #arr, 1, {})
-local e0 = _binding_4[1]
-local _binding_5 = pair()
-local t0 = _binding_5[1]
-local t1 = _binding_5[2]
-local _binding_6, _binding_7 = pair(), arr
-local p0 = _binding_6[1]
-local p1 = _binding_6[2]
-local q0 = _binding_7[1]
+local _binding_2 = table.move(arr, 1, #arr, 1, {})
+local e0 = _binding_2[1]
+local _binding_3 = pair()
+local t0, t1 = _binding_3[1], _binding_3[2]
+local _binding_4, _binding_5 = pair(), arr
+local p0, p1 = _binding_4[1], _binding_4[2]
+local q0 = _binding_5[1]
 -- LuaTuple calls and array literals declare all names at once
 local u0, u1, u2 = luaTuple()
 local v0, _1, v2 = luaTuple()
@@ -137,19 +127,19 @@ if v2 == nil then
 	v2 = false
 end
 local w0, w1 = 1, 2
-local x0, _binding_8 = arr[1], arr
+local x0, _binding_6 = arr[1], arr
 if x0 == nil then
 	x0 = 3
 end
-if _binding_8 == nil then
-	_binding_8 = { 4 }
+if _binding_6 == nil then
+	_binding_6 = { 4 }
 end
-local x1 = _binding_8[1]
-local y0, _binding_9 = 1, config
-local y1 = _binding_9.name
-local _binding_10 = { 1, 2, 3 }
-local z0 = _binding_10[1]
-local zRest = table.move(_binding_10, 2, #_binding_10, 1, {})
+local x1 = _binding_6[1]
+local y0, _config = 1, config
+local y1 = _config.name
+local _binding_7 = { 1, 2, 3 }
+local z0 = _binding_7[1]
+local zRest = table.move(_binding_7, 2, #_binding_7, 1, {})
 print(alpha, renamed, exports.firstLet, exports.secondLet, exports.gamma, name, configName, size, whole, n2, s2, inner, l1, l3, spaced, seven)
 print(restName, others, everything, oneKey, twoKeys, remaining, viaConst, viaCall, afterComputed)
 print(a0, a1, b1, b3, c0, cRest, e0, t0, t1, p0, p1, q0, u0, u1, u2, v0, v2, w0, w1, x0, x1, y0, y1, z0, zRest)
