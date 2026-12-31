@@ -11,7 +11,8 @@ export function forEach() {
 
 export function values() {
 	const list = [1, 2];
-	const more = () => list.push(7);
+	const other = [1];
+	const more = () => other.push(7);
 	return [
 		list.map((x) => {
 			list.push(x);
@@ -26,7 +27,7 @@ export function values() {
 			add();
 			return x > 1 ? x : undefined;
 		}),
-		// not seen: nothing here says that `more` changes the list
+		// `more` adds to another list
 		list.size() + [1].map(() => more()).size(),
 	];
 }
@@ -65,3 +66,71 @@ export class Queue {
 }
 
 export const runQueue = () => new Queue().run();
+
+// the callback calls what adds to the list: a method, a function, or one that the list holds
+export class Pool {
+	public items = [1, 2, 3];
+	private left = 9;
+
+	public add(item: number) {
+		if (this.left-- > 0) this.items.push(item * 10);
+	}
+	public throughMethod() {
+		this.items.forEach((item) => this.add(item));
+		const { items } = this;
+		items.forEach((item) => this.add(item));
+		return items;
+	}
+}
+export const throughMethod = () => new Pool().throughMethod();
+
+export function throughFunction() {
+	const list = [1, 2];
+	let left = 9;
+	const add = (x: number) => {
+		if (left-- > 0) list.push(x);
+	};
+	list.forEach((x) => add(x));
+	list.forEach(add);
+	return list;
+}
+
+export function throughCallbacks() {
+	const listeners = new Array<{ run: () => void }>();
+	const plain = new Array<() => void>();
+	let left = 9;
+	const again = () => {
+		if (left-- > 0) plain.push(again);
+	};
+	const listen = () => {
+		if (left-- > 0) listeners.push({ run: listen });
+	};
+	plain.push(again);
+	plain.forEach((run) => run());
+	listeners.push({ run: listen });
+	listeners.forEach((listener) => listener.run());
+	listeners.forEach(({ run }) => run());
+	return [plain.size(), listeners.size()];
+}
+
+export function byIndex() {
+	const list = [1, 2];
+	list.forEach((x, i) => {
+		if (i < 9) list[i + 1] = x + 1;
+	});
+	const same = [1, 2];
+	same.forEach((x, i) => (same[i] = x * 2));
+	return [...list, ...same];
+}
+
+// the loop goes on over the list it began with
+export function replaced() {
+	let list = [1, 2];
+	const seen: number[] = [];
+	list.forEach((x) => {
+		seen.push(x);
+		list.push(x);
+		list = [7, 8, 9];
+	});
+	return seen;
+}

@@ -45,7 +45,11 @@ local function uses()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#read)
-	for _k, f in read do
+	for _k = 1, #read do
+		local f = read[_k]
+		if f == nil then
+			continue
+		end
 		_newValue[_k] = f()
 	end
 	-- ▲ ReadonlyArray.map ▲

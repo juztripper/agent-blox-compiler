@@ -34,7 +34,11 @@ return function()
 		end
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue = table.create(#callbacks)
-		for _k, callback in callbacks do
+		for _k = 1, #callbacks do
+			local callback = callbacks[_k]
+			if callback == nil then
+				continue
+			end
 			_newValue[_k] = callback()
 		end
 		-- ▲ ReadonlyArray.map ▲
@@ -118,7 +122,11 @@ return function()
 		end
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue = table.create(#values)
-		for _k, read in values do
+		for _k = 1, #values do
+			local read = values[_k]
+			if read == nil then
+				continue
+			end
 			_newValue[_k] = read()
 		end
 		-- ▲ ReadonlyArray.map ▲
@@ -145,14 +153,22 @@ return function()
 		end
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue = table.create(#initial)
-		for _k, read in initial do
+		for _k = 1, #initial do
+			local read = initial[_k]
+			if read == nil then
+				continue
+			end
 			_newValue[_k] = read()
 		end
 		-- ▲ ReadonlyArray.map ▲
 		expect(table.concat(_newValue, ",")).to.equal("0,0,0")
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue_1 = table.create(#iterations)
-		for _k, read in iterations do
+		for _k = 1, #iterations do
+			local read = iterations[_k]
+			if read == nil then
+				continue
+			end
 			_newValue_1[_k] = read()
 		end
 		-- ▲ ReadonlyArray.map ▲
@@ -242,7 +258,11 @@ return function()
 		expect(table.concat(slots, ",")).to.equal("0,1,3,4,5,6,7,8,9")
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue = table.create(#callbacks)
-		for _k, read in callbacks do
+		for _k = 1, #callbacks do
+			local read = callbacks[_k]
+			if read == nil then
+				continue
+			end
 			_newValue[_k] = read()
 		end
 		-- ▲ ReadonlyArray.map ▲

@@ -14,6 +14,7 @@ use tsrs_core::{CompilerOptions, P, TextRange};
 use crate::classes::diagnostic_service::DiagnosticService;
 use crate::classes::macro_manager::MacroManager;
 use crate::classes::multi_transform_state::MultiTransformState;
+use crate::macros::growing_lists::Growth;
 use crate::shared::constants::PARENT_FIELD;
 use crate::shared::diagnostics::{errors, internal_error, warnings};
 use crate::util::create_get_service::create_get_service;
@@ -103,6 +104,8 @@ pub struct TransformState<'a> {
     /// rbxts-rs: the arrow functions `(item) => expression` whose value nobody takes: the callbacks of `forEach`.
     pub unused_results: FxHashSet<P<Node>>,
     get_type_cache: FxHashMap<P<Node>, P<Type>>,
+    /// rbxts-rs: which lists each function adds to, for those that were asked about.
+    pub growth_by_function: FxHashMap<P<Node>, Rc<Growth>>,
     /// `usesRuntimeLib`: the file needs the `TS` import.
     pub uses_runtime_lib: bool,
     /// rbxts-rs: how many times `TS` was used, so that an import elided for a plugin at the end of the file can take
@@ -164,6 +167,7 @@ impl<'a> TransformState<'a> {
             is_hoisted: FxHashMap::default(),
             self_references: FxHashSet::default(),
             statement_orders: FxHashMap::default(),
+            growth_by_function: FxHashMap::default(),
             switch_continue_flags: FxHashMap::default(),
             if_chain_switches: FxHashSet::default(),
             dropped_breaks: FxHashSet::default(),

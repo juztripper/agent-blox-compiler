@@ -68,7 +68,11 @@ local function shadowedAtContinue()
 	local _exp = table.concat(log, " ")
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#functions)
-	for _k, f in functions do
+	for _k = 1, #functions do
+		local f = functions[_k]
+		if f == nil then
+			continue
+		end
 		_newValue[_k] = f()
 	end
 	-- ▲ ReadonlyArray.map ▲
@@ -189,14 +193,22 @@ local function closures()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#bumps)
-	for _k, f in bumps do
+	for _k = 1, #bumps do
+		local f = bumps[_k]
+		if f == nil then
+			continue
+		end
 		_newValue[_k] = f()
 	end
 	-- ▲ ReadonlyArray.map ▲
 	local _exp = table.concat(_newValue, " ")
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue_1 = table.create(#own)
-	for _k, f in own do
+	for _k = 1, #own do
+		local f = own[_k]
+		if f == nil then
+			continue
+		end
 		_newValue_1[_k] = f()
 	end
 	-- ▲ ReadonlyArray.map ▲
@@ -266,7 +278,11 @@ local function closuresInHead()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#functions)
-	for _k, f in functions do
+	for _k = 1, #functions do
+		local f = functions[_k]
+		if f == nil then
+			continue
+		end
 		_newValue[_k] = f()
 	end
 	-- ▲ ReadonlyArray.map ▲

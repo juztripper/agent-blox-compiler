@@ -92,7 +92,7 @@ let c=0; const m=new Map([["a",1],["b",2]]); m.forEach((v,k)=>{ if(k==="a") m.de
 const list=[1,2,3]; list.forEach(x=>{ if(x<3) list.push(x*10) }); print(list.size());
 
 //@ 30
-//= kept: a list that grows in a function that the callback calls isn't noticed
+//= fixed: values that the callback adds are not visited
 const cbs:Array<()=>void>=[]; let n=0; const reg=()=>{ n++; if(n<100000) cbs.push(reg) }; cbs.push(reg); cbs.forEach(cb=>cb()); print(n);
 
 //@ 31
@@ -1319,7 +1319,7 @@ print(apply(add, 10, 20), apply(add)); print([[1, 2], [3, 4]].map((pair) => add(
 [1, 2].forEach((...all) => print(...all.filter((_, i) => i < 2)));
 
 //@ add to alias
-//= kept: a list that grows through another name isn't noticed
+//= fixed: values that the callback adds are not visited
 const a = [1]; const b = a; const seen: number[] = []; for (let i = 0; i < 2; i++) b.forEach((x) => { if (a.size() < 6) a.push(x + 1); seen.push(x); }); print(a.join(), seen.join());
 
 //@ hoist const in callback
@@ -1339,7 +1339,7 @@ interface Slot { item?: { name: string; count: number }; locked?: boolean } cons
 const names = slots.map((s) => s.item?.name ?? "-"); const usable = slots.filter((s) => !s.locked && !!s.item?.count); const firstFree = slots.findIndex((s) => !s.item && s.locked !== true); const total = slots.reduce((a, s) => a + (s.item?.count || 10), 0); slots.forEach((s, i) => { s.locked ??= i > 0; if (s.item && !s.item.count) s.item = undefined; }); print(names.join(), usable.size(), firstFree, total, slots.map((s) => (s.locked ? 1 : 0)).join(""), slots[2].item === undefined);
 
 //@ alias
-//= kept: a list that grows through another name isn't noticed
+//= fixed: values that the callback adds are not visited
 const a = [1]; const b = a; let n = 0; b.forEach((x) => { if (n++ < 9) a.push(x); }); print(a.size());
 
 //@ value in arrow
@@ -1398,3 +1398,49 @@ Promise.delay(1).then(() => print(total, seen.join()));
 const a = [1, 2, 3]; const seen2: number[] = []; a.forEach((x) => { seen2.push(x); if (a.size() < 9) a.unshift(x * 10); }); print(a.join(), seen2.join());
 const b = [1, 2, 3]; print(b.map((x) => { if (b.size() < 9) b.unshift(0); return x; }).join(), b.join());
 const c = [1, 2, 3]; print(c.filter((x) => { if (c.size() < 9) c.insert(1, 7); return x > 1; }).join(), c.join());
+
+//@ a method adds to the list
+//= fixed: values that the callback adds are not visited
+class Pool { items = [1, 2, 3]; n = 0; add(x: number) { if (this.n++ < 5) this.items.push(x); } tick() { this.items.forEach((x) => this.add(x)); return this.items.size(); } }
+print(new Pool().tick());
+
+//@ a function adds to the list
+//= fixed: values that the callback adds are not visited
+const l = [1, 2]; let n = 0; const add = (x: number) => { if (n++ < 20) l.push(x); }; l.forEach((x) => add(x)); print(l.size()); l.forEach(add); print(l.size());
+
+//@ the next index is written
+//= fixed: values that the callback adds are not visited
+const l = [1, 2]; let n = 0; l.forEach((x, i) => { if (n++ < 20) l[i + 1] = x; }); print(l.join());
+
+//@ callbacks that add callbacks
+//= fixed: values that the callback adds are not visited
+const cbs = new Array<() => void>(); let n = 0; const one = () => { if (n++ < 30) cbs.push(one); }; cbs.push(one); cbs.forEach((cb) => cb()); print(n, cbs.size());
+
+//@ functions in the items add items
+//= fixed: values that the callback adds are not visited
+interface L { run: () => void; m(): void } const ls = new Array<L>(); let n = 0; const mk = (): L => ({ run: () => { if (n++ < 30) ls.push(mk()); }, m() {} }); ls.push(mk()); ls.forEach((l) => l.run()); print(n, ls.size()); ls.forEach(({ run }) => run()); print(n, ls.size()); ls.forEach((l) => l.m());
+
+//@ other names for the list that grows
+//= fixed: values that the callback adds are not visited
+class Pool { items = [1, 2, 3]; n = 0; add(x: number) { if (this.n++ < 5) this.items.push(x); } tick() { const { items } = this; items.forEach((x) => this.add(x)); const it = this.items; it.forEach((x) => this.add(x)); it.forEach((x) => { if (this.n++ < 30) this.items.push(x); }); return this.items.size(); } }
+print(new Pool().tick());
+
+//@ the variable of the growing list changes
+//= fixed: values that the callback adds are not visited
+let l = [1, 2, 3]; let n = 0; const seen = new Array<number>(); l.forEach((x) => { seen.push(x); if (n++ < 9) { l.push(x); l = [9, 9, 9, 9, 9, 9]; } }); print(seen.join(), l.size());
+
+//@ a method takes from the list and adds to it
+class Q { l = [1, 2, 3, 4]; seen = new Array<number>(); step(x: number) { this.seen.push(x); this.l.remove(0); if (x < 3) this.l.push(x); } run() { this.l.forEach((x) => this.step(x)); print(this.seen.join(), this.l.join()); } } new Q().run();
+
+//@ a generic list that a method adds to
+//= fixed: values that the callback adds are not visited
+class Pool<T extends defined> { items = new Array<T>(); n = 0; add(x: T) { if (this.n++ < 5) this.items.push(x); } } const p = new Pool<number>(); p.items.push(1, 2, 3); p.items.forEach((x) => p.add(x)); print(p.items.size());
+
+//@ every method over a list that grows
+//= fixed: values that the callback adds are not visited
+class Pool { items = [1, 2, 3]; n = 0; add(x: number) { if (this.n++ < 9) this.items.push(x); return x * 2; } tick() { print(this.items.map((x) => this.add(x)).join()); print(this.items.filter((x, i) => this.add(x) > 2 && i > 0).join()); print(this.items.some((x) => this.add(x) > 100), this.items.every((x) => this.add(x) > 0), this.items.find((x) => this.add(x) === 77), this.items.findIndex((x) => this.add(x) === 77), this.items.mapFiltered((x) => this.add(x)).size()); } }
+new Pool().tick();
+
+//@ functions that call each other add to the list
+//= fixed: values that the callback adds are not visited
+const l = [1, 2]; let n = 0; function a(x: number) { b(x); } function b(x: number) { if (n++ < 9) { l.push(x); a(x); } } l.forEach((x) => { [1].forEach(() => a(x)); }); print(l.size()); l.forEach((x) => l.forEach((y) => { if (n++ < 99) l.push(x + y); })); print(l.size());

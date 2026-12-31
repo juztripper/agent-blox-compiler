@@ -79,7 +79,11 @@ local function perRound()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#functions)
-	for _k, f in functions do
+	for _k = 1, #functions do
+		local f = functions[_k]
+		if f == nil then
+			continue
+		end
 		_newValue[_k] = f()
 	end
 	-- ▲ ReadonlyArray.map ▲

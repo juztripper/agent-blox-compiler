@@ -283,7 +283,11 @@ local function loops()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#read)
-	for _k, _nil_1 in read do
+	for _k = 1, #read do
+		local _nil_1 = read[_k]
+		if _nil_1 == nil then
+			continue
+		end
 		_newValue[_k] = _nil_1()
 	end
 	-- ▲ ReadonlyArray.map ▲

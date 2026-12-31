@@ -1,14 +1,14 @@
 //! `nodes/transformMacroCall.ts`: a call or property call that a macro expands, with its operands planned.
 
-use rbxts_luau::{Expr, create};
+use rbxts_luau::{Expr, Stmt, create};
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
-use crate::macros::callbacks;
 use crate::macros::property_call_macros::{list_macro, wrap_comments};
 use crate::macros::types::{CallMacro, Macro, PropertyCallMacro};
+use crate::macros::{callbacks, growing_lists};
 use crate::nodes::expressions::transform_array_literal_expression::build_array;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::shared::diagnostics::errors;
@@ -143,12 +143,10 @@ pub fn transform_macro_call(
         return Expr::None;
     }
 
-    let adds_to_list = callbacks::adds_to_list(state, name, node);
+    // rbxts-rs: a loop over a list that the callback adds to ends at the first length
+    let grows = growing_lists::adds_to_list(state, name, node);
     // rbxts-rs: a callback written here gets the arguments it takes, and a small one is written into the loop
-    let count = operands
-        .get(1)
-        .filter(|_| !adds_to_list)
-        .and_then(|callback| callbacks::argument_count(name, &callback.expression));
+    let count = operands.get(1).and_then(|callback| callbacks::argument_count(name, &callback.expression));
     let small = count
         .filter(|_| state.plugin_file.live_asked == live_asked)
         .and_then(|_| callbacks::take_small(name, &mut operands[1].expression));
@@ -167,16 +165,20 @@ pub fn transform_macro_call(
                 wrap_comments(name, transform, state, expansion_prereqs, node, receiver, args)
             }
         };
-        if adds_to_list {
-            callbacks::end_at_first_length(&mut expansion_prereqs.statements);
-        }
         if let Some((callback, count)) = callback {
             callbacks::drop_arguments(&mut expansion_prereqs.statements, callback, count);
+        }
+        if grows && small.is_none() {
+            let statements = std::mem::take(&mut expansion_prereqs.statements);
+            expansion_prereqs.statements.extend(statements.into_iter().flat_map(|statement| match statement {
+                Stmt::For(the_loop) => growing_lists::end_at_first_length(*the_loop),
+                statement => vec![statement],
+            }));
         }
         result
     });
     if let Some(small) = small {
-        small.write(&mut prereqs.statements[start..]);
+        small.write(&mut prereqs.statements, start, grows);
     }
     // `$tuple()` in the wrong place has its error; these intrinsics consume a single value without introducing a
     // generic call

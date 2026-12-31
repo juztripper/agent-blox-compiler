@@ -31,7 +31,7 @@ is the same, letter for letter.
 | `0 in list` | looks for the element before the first | looks for the first element, as `list[0]` |
 | `list["label"]` of an array with a field of its own (`number[] & { label: string }`) | adds 1 to the name, which is an error | reads the field |
 | `value[0]` where `value` is an array or another object (<code>number[] \| { [n: number]: number }</code>) | reads the wrong item of the array | an error, because the two start at different keys |
-| `list.forEach(…)`, `map`, `filter` and the like with a callback that adds to `list` itself | visits the new values too, which may never end | visits the values that were there at the start, as in JavaScript |
+| `list.forEach(…)`, `map`, `filter` and the like, where the callback adds to `list`: itself, through a function or method of the same file (`this.add(item)`), or by calling what the list holds (`listeners.forEach((run) => run())`) | visits the new values too, which may never end | visits the values that were there at the start, as in JavaScript. A method of another file that adds isn't seen |
 | `list.push(f()!)`, where `f` ends without a `return` | an error, because `table.insert` gets no value | gets `nil` |
 | `list?.join()` on a list of other values than strings | an error, because the values aren't converted | converts them, as without `?.` |
 | `{ ...position }` of a Vector3, an Instance or another Roblox value | an error at run time | an error, as in `const { ...rest } = position` |
