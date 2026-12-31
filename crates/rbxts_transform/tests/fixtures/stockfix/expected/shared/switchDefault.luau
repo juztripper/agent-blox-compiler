@@ -33,25 +33,11 @@ local function middle(x)
 end
 local function first(x)
 	local log = {}
-	repeat
-		local _fallthrough = false
-		local _case
-		if x == 1 then
-			_case = 1
-		elseif x == 2 then
-			_case = 2
-		end
-		if _case == nil then
-			table.insert(log, "default")
-			break
-		end
-		if _case == 1 then
-			_fallthrough = true
-		end
-		if _fallthrough or _case == 2 then
-			table.insert(log, "one or two")
-		end
-	until true
+	if x == 1 or x == 2 then
+		table.insert(log, "one or two")
+	else
+		table.insert(log, "default")
+	end
 	return log
 end
 -- later cases are tested in order, once each, and only until one matches
@@ -62,35 +48,19 @@ local function testedOnce(x)
 		return value
 	end
 	local _exp = x
-	repeat
-		local _caseValue = test(1)
-		if _exp == _caseValue then
-			table.insert(log, "one")
-			break
-		end
-		local _case
-		local _caseValue_1 = test(2)
-		if _exp == _caseValue_1 then
-			_case = 1
-		else
-			table.insert(log, "prereq")
-			local _ = #log
-			if _exp == 3 then
-				_case = 2
-			end
-		end
-		if _case == nil then
-			table.insert(log, "default")
-			break
-		end
-		if _case == 1 then
-			table.insert(log, "two")
-			break
-		end
-		if _case == 2 then
+	if _exp == test(1) then
+		table.insert(log, "one")
+	elseif _exp == test(2) then
+		table.insert(log, "two")
+	else
+		table.insert(log, "prereq")
+		local _ = #log
+		if _exp == 3 then
 			table.insert(log, "three")
+		else
+			table.insert(log, "default")
 		end
-	until true
+	end
 	return log
 end
 -- A variable a `default` in the middle declares is one local of the case block, shared with the cases after it, as
@@ -202,21 +172,13 @@ end
 -- a variable the default alone uses stays inside its `if`
 local function defaultOwn(x)
 	local log = {}
-	repeat
-		local _case
-		if x == 3 then
-			_case = 1
-		end
-		if _case == nil then
-			local own = x + 1
-			table.insert(log, `default {own}`)
-			break
-		end
-		if _case == 1 then
-			local own3 = x + 3
-			table.insert(log, `three {own3}`)
-		end
-	until true
+	if x == 3 then
+		local own3 = x + 3
+		table.insert(log, `three {own3}`)
+	else
+		local own = x + 1
+		table.insert(log, `default {own}`)
+	end
 	return log
 end
 return {

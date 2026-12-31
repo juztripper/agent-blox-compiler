@@ -24,14 +24,11 @@ local function f(x)
 	while x > 10 do
 		x -= 1
 	end
-	repeat
-		if x == 1 then
-			-- probe: before the statement
-			print('before "case"')
-			print("case")
-			break
-		end
-	until true
+	if x == 1 then
+		-- probe: before the statement
+		print('before "case"')
+		print("case")
+	end
 	-- probe: before the statement
 	print("before 3")
 	local arrow = function()

@@ -35,17 +35,13 @@ return function()
 	end)
 	it("should support switch statements without fall through", function()
 		local function bar(s)
-			repeat
-				if s == "a" then
-					return 1
-				end
-				if s == "b" then
-					return 2
-				end
-				if s == "c" then
-					return 3
-				end
-			until true
+			if s == "a" then
+				return 1
+			elseif s == "b" then
+				return 2
+			elseif s == "c" then
+				return 3
+			end
 			return 4
 		end
 		expect(bar("a")).to.equal(1)
@@ -57,31 +53,9 @@ return function()
 			evaluations += 1
 			return value
 		end
-		repeat
-			local _fallthrough = false
-			local _caseValue = getCase(1)
-			if 3 == _caseValue then
-				_fallthrough = true
-			end
-			if not _fallthrough then
-				local _caseValue_1 = getCase(2)
-				_fallthrough = 3 == _caseValue_1
-			end
-			if _fallthrough then
-				_fallthrough = true
-			end
-			if not _fallthrough then
-				local _caseValue_1 = getCase(3)
-				_fallthrough = 3 == _caseValue_1
-			end
-			if _fallthrough then
-				break
-			end
-			local _caseValue_1 = getCase(4)
-			if 3 == _caseValue_1 then
-				break
-			end
-		until true
+		if 3 == getCase(1) or 3 == getCase(2) or 3 == getCase(3) then
+		elseif 3 == getCase(4) then
+		end
 		expect(evaluations).to.equal(3)
 	end)
 	it("should evaluate the switch expression only once", function()
@@ -92,29 +66,21 @@ return function()
 			return 0
 		end
 		local _exp = a
-		repeat
-			local _caseValue = increaseA()
-			if _exp == _caseValue then
-				break
-			end
-			if _exp == 2 then
-				matchedAfterMutation = true
-				break
-			end
-		until true
+		if _exp == increaseA() then
+		elseif _exp == 2 then
+			matchedAfterMutation = true
+		end
 		expect(matchedAfterMutation).to.equal(false)
 	end)
 	it("should retain the original parameter when case expressions assign to it", function()
 		local function assign(value)
 			local _exp = value
-			repeat
-				value = 2
-				local _caseValue = value
-				if _exp == _caseValue then
-					return "two"
-				end
+			value = 2
+			if _exp == value then
+				return "two"
+			else
 				return "original"
-			until true
+			end
 		end
 		local function call(value)
 			local function change()
@@ -122,16 +88,13 @@ return function()
 				return 0
 			end
 			local _exp = value
-			repeat
-				local _caseValue = change()
-				if _exp == _caseValue then
-					return "zero"
-				end
-				if _exp == 2 then
-					return "two"
-				end
+			if _exp == change() then
+				return "zero"
+			elseif _exp == 2 then
+				return "two"
+			else
 				return "original"
-			until true
+			end
 		end
 		expect(assign(1)).to.equal("original")
 		expect(call(2)).to.equal("two")
@@ -157,17 +120,10 @@ return function()
 	end)
 	it("should support switch statements with remaining empty conditions", function()
 		local function bar(s)
-			repeat
-				local _fallthrough = false
-				if s == "a" then
-					return 1
-				end
-				if s == "b" then
-					_fallthrough = true
-				end
-				if _fallthrough or s == "c" then
-				end
-			until true
+			if s == "a" then
+				return 1
+			elseif s == "b" or s == "c" then
+			end
 			return 2
 		end
 		expect(bar("a")).to.equal(1)
@@ -177,18 +133,17 @@ return function()
 		local function bar(n)
 			local x = 1
 			local _exp = n
-			repeat
-				local _original = x
-				x += 1
-				if _exp == _original then
-					return -1
-				end
+			local _original = x
+			x += 1
+			if _exp == _original then
+				return -1
+			else
 				local _original_1 = x
 				x += 1
 				if _exp == _original_1 then
 					return -2
 				end
-			until true
+			end
 			return 0
 		end
 		expect(bar(1)).to.equal(-1)
@@ -198,22 +153,17 @@ return function()
 		local function bar(n)
 			local x = 1
 			local _exp = n
-			repeat
-				local _fallthrough = false
-				local _original = x
+			local _original = x
+			x += 1
+			local _matches = _exp == _original
+			if not _matches then
+				local _original_1 = x
 				x += 1
-				if _exp == _original then
-					_fallthrough = true
-				end
-				if not _fallthrough then
-					local _original_1 = x
-					x += 1
-					_fallthrough = _exp == _original_1
-				end
-				if _fallthrough then
-					return -2
-				end
-			until true
+				_matches = _exp == _original_1
+			end
+			if _matches then
+				return -2
+			end
 			return 0
 		end
 		expect(bar(1)).to.equal(-2)
@@ -223,38 +173,27 @@ return function()
 			local x = 1
 			n += 1
 			local _exp = n
-			repeat
-				local _fallthrough = false
-				local _original = x
+			local _original = x
+			x += 1
+			local _matches = _exp == _original
+			if not _matches then
+				local _original_1 = x
 				x += 1
-				if _exp == _original then
-					_fallthrough = true
-				end
-				if not _fallthrough then
-					local _original_1 = x
-					x += 1
-					_fallthrough = _exp == _original_1
-				end
-				if _fallthrough then
-					_fallthrough = true
-				end
-				if not _fallthrough then
-					local _original_1 = x
-					x += 1
-					_fallthrough = _exp == _original_1
-				end
-				if _fallthrough then
-					_fallthrough = true
-				end
-				if not _fallthrough then
-					local _original_1 = x
-					x += 1
-					_fallthrough = _exp == _original_1
-				end
-				if _fallthrough then
-					return -2
-				end
-			until true
+				_matches = _exp == _original_1
+			end
+			if not _matches then
+				local _original_1 = x
+				x += 1
+				_matches = _exp == _original_1
+			end
+			if not _matches then
+				local _original_1 = x
+				x += 1
+				_matches = _exp == _original_1
+			end
+			if _matches then
+				return -2
+			end
 			return 0
 		end
 		expect(bar(0)).to.equal(-2)
@@ -262,20 +201,13 @@ return function()
 	end)
 	it("should support switch statements with a boolean value", function()
 		local function foo(n)
-			repeat
-				local _caseValue = n >= 10
-				if true == _caseValue then
-					return 10
-				end
-				local _caseValue_1 = n >= 5
-				if true == _caseValue_1 then
-					return 5
-				end
-				local _caseValue_2 = n >= 0
-				if true == _caseValue_2 then
-					return 0
-				end
-			until true
+			if n >= 10 then
+				return 10
+			elseif n >= 5 then
+				return 5
+			elseif n >= 0 then
+				return 0
+			end
 		end
 		expect(foo(10)).to.equal(10)
 		expect(foo(0)).to.equal(0)
@@ -289,15 +221,14 @@ return function()
 		local getShade
 		local function pick(color, shade, flag)
 			local result = 0
-			local _exp = color
 			repeat
 				local _fallthrough = false
-				if _exp == 0 then
+				if color == 0 then
 					result = 1
 					break
 				end
 				local _case
-				if _exp == 1 then
+				if color == 1 then
 					_case = 1
 				end
 				if _case == nil then
@@ -309,30 +240,20 @@ return function()
 					result += 2
 				end
 			until true
-			local _exp_1 = shade
-			repeat
+			do
 				local inner
-				if _exp_1 == Shade.Light then
+				if shade == Shade.Light then
 					inner = 5
 					result += inner
-					break
-				end
-				if _exp_1 == Shade.Dark then
+				elseif shade == Shade.Dark then
 					inner = 3
 					result += inner
-					break
 				end
-			until true
-			repeat
-				local _fallthrough = false
-				if flag == true then
-					_fallthrough = true
-				end
-				if _fallthrough or flag == false then
-					result *= 2
-				end
-			until true
-			local _exp_2 = getShade()
+			end
+			if flag == true or flag == false then
+				result *= 2
+			end
+			local _exp = getShade()
 			repeat
 			until true
 			repeat

@@ -132,3 +132,47 @@ export function forLoops(values: number[]) {
 	}
 	probeLive();
 }
+
+// a switch written as an `if … elseif … else`: its clauses share a variable and a function
+export function switchChain(kind: number, values: number[]) {
+	for (const value of values) {
+		switch (value) {
+			case 1:
+				probeLive();
+				const first = 1;
+				probeLive();
+				break;
+			case values.size():
+				probeLive();
+				continue;
+			case kind++:
+			default:
+				const last = 2;
+				probeLive();
+				print(last, shared());
+				break;
+			case 4:
+				const own = 4;
+				probeLive();
+				function shared() {
+					probeLive();
+					return own;
+				}
+				break;
+		}
+		probeLive();
+	}
+	switch (kind) {
+		case kind + values.size():
+			probeLive();
+			return 1;
+		case kind++:
+			const local1 = kind;
+			probeLive();
+			return local1;
+		default:
+			probeLive();
+	}
+	probeLive();
+	return 0;
+}

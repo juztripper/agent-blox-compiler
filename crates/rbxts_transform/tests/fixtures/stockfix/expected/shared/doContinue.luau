@@ -86,18 +86,10 @@ local function nested()
 		else
 			_shouldCheck = true
 		end
-		local _continue = false
-		repeat
-			if i == 1 then
-				_continue = true
-				break
-			end
-			if i == 2 then
-				table.insert(log, "two")
-			end
-		until true
-		if _continue then
+		if i == 1 then
 			continue
+		elseif i == 2 then
+			table.insert(log, "two")
 		end
 		local _exitType, _returns = TS.try(function()
 			if i == 3 then

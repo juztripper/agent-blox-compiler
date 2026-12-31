@@ -281,19 +281,11 @@ local function exits(list)
 		local i = 0
 		while i < #list do
 			local _exp = list[i + 1]
-			local _continue = false
-			repeat
-				if _exp == 1 then
-					_continue = true
-					break
-				end
-				if _exp == 2 then
-					table.insert(log, "two")
-				end
-			until true
-			if _continue then
+			if _exp == 1 then
 				i += 1
 				continue
+			elseif _exp == 2 then
+				table.insert(log, "two")
 			end
 			local _exitType, _returns = TS.try(function()
 				if list[i + 1] == 3 then

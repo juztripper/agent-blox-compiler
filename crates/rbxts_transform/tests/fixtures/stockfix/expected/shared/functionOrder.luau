@@ -150,7 +150,7 @@ end
 local function inSwitch(kind)
 	local log = {}
 	local _exp = kind
-	repeat
+	do
 		local function depth(n)
 			return if n == 0 then 0 else 1 + depth(n - 1)
 		end
@@ -168,20 +168,15 @@ local function inSwitch(kind)
 		end
 		if _exp == 1 then
 			show("one")
-			break
-		end
-		if _exp == 2 then
+		elseif _exp == 2 then
 			own = "own"
 			show("two")
-			break
-		end
-		local _caseValue = label(3)
-		if _exp == _caseValue then
+		elseif _exp == label(3) then
 			table.insert(log, "three")
-			break
+		else
+			show("default")
 		end
-		show("default")
-	until true
+	end
 	return log
 end
 local function inConstructor()

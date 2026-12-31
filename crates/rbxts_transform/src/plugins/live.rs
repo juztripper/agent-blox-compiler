@@ -36,6 +36,8 @@ pub(crate) enum Extra {
     ForOf(P<Node>),
     /// Inside this `switch` statement: its `continue` flag (before its block) and its fallthrough flag (first in it).
     Switch(P<Node>),
+    /// Inside this `switch` statement, written as `if … elseif … else`: the variables that its clauses share.
+    SwitchChain(P<Node>),
     /// Inside this `case` clause's (or middle `default`'s) `if`: its shared variables (`local x` before the `if`).
     CaseHoists(P<Node>),
 }
@@ -197,6 +199,10 @@ fn extra(state: &mut TransformState<'_>, extra: Extra) -> (u32, u32) {
         Extra::Main => (main_chunk_top(state), 0),
         Extra::ForOf(node) => crate::nodes::statements::transform_for_of_statement::live_head(state, node),
         Extra::Switch(node) => (switch_flags(node), 0),
+        Extra::SwitchChain(node) => {
+            let clauses = node.as_switch_statement().case_block.as_case_block().clauses.nodes();
+            (clauses.iter().map(|&clause| case_clause_hoists(state, clause)).sum(), 0)
+        }
         Extra::CaseHoists(clause) => (case_clause_hoists(state, clause), 0),
     }
 }

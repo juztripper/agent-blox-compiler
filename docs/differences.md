@@ -115,6 +115,24 @@ a name say which name it is.
   end
   ```
 
+## Plainer Luau
+
+This runs as fast as roblox-ts's output, and is easier to read in a stack trace or a debugger.
+
+- A `switch` whose clauses don't run into each other is an `if … elseif … else`. The others are still a
+  `repeat … until true`. Neither copies the operand when the labels are the members of an enum.
+
+  ```lua
+  -- switch (kind) { case "a": one(); break; case "b": case "c": two(); break; default: three(); }
+  if kind == "a" then
+  	one()
+  elseif kind == "b" or kind == "c" then
+  	two()
+  else
+  	three()
+  end
+  ```
+
 ## TypeScript 7
 
 Type checking follows TypeScript 7 instead of TypeScript 5. [Upgrading](upgrading.md) lists what that changes.

@@ -15,6 +15,11 @@ pub fn transform_break_statement(state: &mut TransformState<'_>, node: P<Node>) 
         return Vec::new();
     }
 
+    // rbxts-rs: the end of a clause in an `if … elseif … else`
+    if state.dropped_breaks.contains(&node) {
+        return Vec::new();
+    }
+
     if is_break_blocked_by_try_statement(node) {
         state.mark_try_uses(TryUse::Break);
         return vec![create::return_stmt(state.ts(node, "TRY_BREAK"))];
