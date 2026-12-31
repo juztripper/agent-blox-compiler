@@ -33,8 +33,9 @@ just ci       # run every check
 
 Further reading: [internals](docs/internals.md), [design](docs/design.md) and [updating tsrs](docs/tsrs.md).
 
-A release is a tag: set the version in `Cargo.toml`, run `cargo check` so that `Cargo.lock` follows, commit, then push the tag
-`v<version>`. GitHub builds the programs, tries each one, and publishes them.
+A push to `main` tests the compiler on every system and builds, installs and tries its programs. To publish a version, set it in
+`Cargo.toml`, run `cargo check` so that `Cargo.lock` follows, push, and when all is green draft a release on GitHub with the tag
+`v<version>`. The packages are added to it by themselves.
 
 ## Credits
 

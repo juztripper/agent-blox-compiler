@@ -1,111 +1,32 @@
 name: release
 
-# A tag such as v1.0.0 builds the program for every system, tries each one on a machine of its kind, and publishes them
-# as npm packages in a GitHub release. The tag has to be the version in Cargo.toml.
+# A person publishes a version: on GitHub, "Releases", "Draft a new release", with the tag v<version of Cargo.toml>.
+# Then this tests and builds everything once more and adds the packages that games install.
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Build an existing tag again, for example v1.0.0"
-        required: true
-
-concurrency:
-  group: release
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
-env:
-  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # zig links the programs for Linux against an old glibc, so that they run on every distribution since 2018
-          - { name: linux-x64, os: ubuntu-latest, target: x86_64-unknown-linux-gnu, glibc: "2.28" }
-          - { name: linux-arm64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, glibc: "2.28" }
-          - { name: darwin-arm64, os: macos-latest, target: aarch64-apple-darwin }
-          - { name: darwin-x64, os: macos-latest, target: x86_64-apple-darwin }
-          - { name: win32-x64, os: windows-latest, target: x86_64-pc-windows-msvc }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.TAG }}
-      - name: The tag is the version
-        shell: bash
-        run: grep -qx "version = \"${TAG#v}\"" Cargo.toml
-      - run: rustup target add ${{ matrix.target }}
-      - if: matrix.glibc
-        run: |
-          python3 -m venv ~/zig
-          ~/zig/bin/pip install ziglang==0.15.2 cargo-zigbuild==0.25.1
-          echo "$HOME/zig/bin" >> "$GITHUB_PATH"
-      - if: matrix.glibc
-        run: cargo zigbuild --release --locked --bin rbxtsc --target ${{ matrix.target }}.${{ matrix.glibc }}
-      - if: ${{ !matrix.glibc }}
-        run: cargo build --release --locked --bin rbxtsc --target ${{ matrix.target }}
-      - shell: bash
-        run: |
-          mkdir programs
-          cp target/${{ matrix.target }}/release/rbxtsc* programs/
-          rm -f programs/*.d programs/*.pdb
-      - uses: actions/upload-artifact@v7
-        with:
-          name: rbxtsc-${{ matrix.name }}
-          path: programs/
-          if-no-files-found: error
-
-  pack:
-    needs: build
+  version:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.TAG }}
-      - uses: actions/download-artifact@v8
-        with:
-          path: programs
-      - run: node npm/pack.mjs programs packages "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: packages
-          path: packages/
+      - name: The tag is the version in Cargo.toml
+        run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
 
-  try:
-    needs: pack
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: linux-x64, os: ubuntu-22.04 }
-          - { name: linux-arm64, os: ubuntu-22.04-arm }
-          - { name: darwin-arm64, os: macos-latest }
-          - { name: win32-x64, os: windows-latest }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.TAG }}
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-      - uses: actions/download-artifact@v8
-        with:
-          name: packages
-          path: packages
-      - run: node npm/try.mjs packages ${{ matrix.name }}
+  tests:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  programs:
+    needs: version
+    uses: ./.github/workflows/programs.yml
 
   publish:
-    needs: try
+    needs: [tests, programs]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -117,7 +38,4 @@ jobs:
           name: packages
           path: packages
       - run: cd packages && sha256sum *.tgz | tee SHA256SUMS
-      - run: |
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" $(case "$TAG" in *-*) echo --prerelease ;; esac) --notes "Install: \`npm install --save-dev https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/agent-blox-compiler.tgz\`"
-          gh release upload "$TAG" packages/* --clobber --repo "$GITHUB_REPOSITORY"
+      - run: gh release upload "$GITHUB_REF_NAME" packages/* --clobber --repo "$GITHUB_REPOSITORY"

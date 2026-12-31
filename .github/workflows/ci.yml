@@ -3,13 +3,10 @@ name: test
 # Runs by itself only while the repository is public: builds are free there. In a private one, start it by hand.
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [main]
     paths-ignore: ["**.md"]
-
-concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Makes the npm packages of a release: one with the program of each system, and `agent-blox-compiler`, which names all of
 // them by the address they are downloaded from. npm downloads only the one for its own system.
-//   node npm/pack.mjs <programs> <out> <address of the release>
+//   node npm/pack.mjs <programs> <out>
 // <programs> has a folder for each system, such as rbxtsc-linux-x64 with rbxtsc in it.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const NAME = "agent-blox-compiler";
+const HOME = `https://github.com/juztripper/${NAME}`;
 const NOTICES = ["LICENSE", "THIRD-PARTY-NOTICES.md"];
 
 export const version = () => /^version = "([^"]+)"/m.exec(fs.readFileSync(path.join(ROOT, "Cargo.toml"), "utf8"))[1];
@@ -50,7 +51,7 @@ export function packSystem(system, program, out) {
 			version: version(),
 			description: `The program of ${NAME} for ${system}. Install ${NAME} instead`,
 			license: "MIT",
-			repository: { type: "git", url: `git+https://github.com/juztripper/${NAME}.git` },
+			repository: { type: "git", url: `git+${HOME}.git` },
 			os: [platform],
 			cpu: platform === "win32" ? [cpu, "arm64"] : [cpu],
 			...(platform === "linux" && { libc: ["glibc"] }),
@@ -60,8 +61,8 @@ export function packSystem(system, program, out) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-	const [programs, out, address] = process.argv.slice(2);
-	if (!address) throw new Error("usage: node npm/pack.mjs <programs> <out> <address of the release>");
+	const [programs, out] = process.argv.slice(2);
+	if (!out) throw new Error("usage: node npm/pack.mjs <programs> <out>");
 	fs.mkdirSync(out, { recursive: true });
 	const systems = fs.readdirSync(programs).filter((x) => x.startsWith("rbxtsc-")).map((x) => x.slice("rbxtsc-".length)).sort();
 	if (systems.length === 0) throw new Error(`no folder rbxtsc-<system> in ${programs}`);
@@ -69,6 +70,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 		const folder = path.join(programs, `rbxtsc-${system}`);
 		packSystem(system, path.join(folder, system.startsWith("win32") ? "rbxtsc.exe" : "rbxtsc"), out);
 	}
-	packMain(systems, out, address);
+	packMain(systems, out, `${HOME}/releases/download/v${version()}`);
 	for (const file of fs.readdirSync(out)) console.log(file, `${(fs.statSync(path.join(out, file)).size / 1e6).toFixed(1)} MB`);
 }

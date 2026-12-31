@@ -30,8 +30,7 @@ A TypeScript to Luau compiler for Roblox in Rust: our copy of rbxts-rs, a descen
 
 - A commit's title says what changed for the user of the compiler: `fix: ...`, `feat: ...`, `perf: ...`. Its text says why.
 - Others may work here too: use a git worktree of your own, and leave their branches alone.
-- A tag `v<version>` publishes a version that games install. Push one only when the maintainer asks for a release. The README
-  has the steps.
+- Publishing a version is up to the maintainer: they draft a release on GitHub. The README has the steps.
 - New versions of rbxts-rs: `git fetch https://github.com/apemallet/rbxts-rs main`, merge, write the fixtures again and read
   the diff. Their history is in ours.
 - [`docs/tsrs.md`](docs/tsrs.md) has the steps to update tsrs, the type checker.
