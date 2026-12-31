@@ -101,7 +101,7 @@ a name say which name it is.
   `list.indexOf(value) !== -1` is `table.find(list, value) ~= nil`. `!(a === b)` is `a ~= b`, and `filter`, `find` and
   `findIndex` don't compare with `true` what a callback returns that only gives booleans (or nothing).
 - Components that are read from an import, such as `React.Fragment` or `ThemeContext.Provider`, are not stored in a
-  variable before their children.
+  variable before their children, unless something could replace them meanwhile (`registry.Button`, an `export let`).
 - `React.createElement` and functions like `math.max` are called directly. roblox-ts first stores them in a variable
   when a later argument could have a side effect, although nothing replaces them.
 - Roblox's constructors and constants (`UDim2.fromScale`, `Vector2.zero`, `Enum` items) don't put JSX attributes in
