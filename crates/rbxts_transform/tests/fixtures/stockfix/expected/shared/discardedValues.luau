@@ -84,33 +84,23 @@ local function writes(flag)
 	if box.list then
 		table.insert(box.list, 3)
 	end
-	local _result = box.list
-	if _result ~= nil then
-		table.insert(_result, 4)
+	local _list = box.list
+	if _list then
+		table.insert(_list, 4)
 	end
 	a += 1
 	b += 1
 	a += 1
 	local last = b
-	local _condition = box.value
-	if _condition == nil then
-		_condition = "none"
-	end
+	local _exp = box.value or "none"
 	-- ▼ ReadonlyMap.size ▼
 	local _size = 0
 	for _ in seen do
 		_size += 1
 	end
 	-- ▲ ReadonlyMap.size ▲
-	local _result_1 = box.list
-	if _result_1 ~= nil then
-		_result_1 = table.concat(_result_1, " ")
-	end
-	local _condition_1 = _result_1
-	if _condition_1 == nil then
-		_condition_1 = "no list"
-	end
-	return { a, b, last, _condition, _size, _condition_1 }
+	local _list_1 = box.list
+	return { a, b, last, _exp, _size, _list_1 and table.concat(_list_1, " ") or "no list" }
 end
 local function callbacks()
 	local log = {}

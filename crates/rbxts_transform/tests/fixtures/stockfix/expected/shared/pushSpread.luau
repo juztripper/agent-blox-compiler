@@ -93,16 +93,12 @@ local function order()
 end
 local function withoutList(list)
 	local _result = list
-	if _result ~= nil then
+	if _result then
 		local _arg0 = { 1, 2 }
 		table.move(_arg0, 1, #_arg0, #_result + 1, _result)
 		_result = #_result
 	end
-	local _result_1 = list
-	if _result_1 ~= nil then
-		_result_1 = #_result_1
-	end
-	return { _result, _result_1 }
+	return { _result, list and #list }
 end
 local Bag = setmetatable({}, {
 	__tostring = function()

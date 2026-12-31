@@ -7,9 +7,9 @@ use tsrs_core::P;
 use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
+use crate::nodes::transform_condition::transform_condition;
 use crate::nodes::transform_writable::transform_writable_expression;
 use crate::shared::diagnostics::errors;
-use crate::util::create_truthiness_checks::create_truthiness_checks;
 use crate::util::fold::negate;
 use crate::util::types::{is_definitely_type, is_number_type};
 use crate::util::validate_not_any::validate_not_any_type;
@@ -73,9 +73,8 @@ pub fn transform_prefix_unary_expression(state: &mut TransformState<'_>, prereqs
             create::unary(UnaryOperator::Neg, transform_expression(state, prereqs, unary.operand))
         }
         Kind::ExclamationToken => {
-            let operand = transform_expression(state, prereqs, unary.operand);
-            let checks = create_truthiness_checks(state, prereqs, operand, unary.operand);
-            negate(checks)
+            let condition = transform_condition(state, prereqs, unary.operand);
+            negate(condition)
         }
         Kind::TildeToken => {
             let operand = transform_expression(state, prereqs, unary.operand);

@@ -19,15 +19,13 @@ end
 local function fn1()
 	return first
 end
-local Kind
-do
-	local _inverse = {}
-	Kind = setmetatable({}, {
-		__index = _inverse,
-	})
-	Kind.A = 0
-	_inverse[0] = "A"
-end
+local Kind = setmetatable({
+	A = 0,
+}, {
+	__index = {
+		[0] = "A",
+	},
+})
 local d1, d2 = 1, 2
 local function fallback()
 	return 0

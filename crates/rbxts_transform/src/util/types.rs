@@ -146,6 +146,21 @@ pub fn is_boolean_literal_type(value: bool) -> impl Fn(&mut TransformState<'_>, 
     }
 }
 
+/// rbxts-rs: whether a value of the type can be `false`, at which `??` and `?.` go another way than Luau's `or` and
+/// `and`. That includes a type that says too little, such as `unknown`, `defined` and an interface without members.
+pub fn can_be_false(state: &mut TransformState<'_>, t: P<Type>) -> bool {
+    if t.flags().intersects(TypeFlags::UnionOrIntersection) {
+        return t.types().iter().any(|&t| can_be_false(state, t));
+    }
+    // `Exclude<T, string>` has a constraint that doesn't say what else `T` can be
+    if t.flags().intersects(TypeFlags::Conditional | TypeFlags::Substitution) {
+        return true;
+    }
+    let false_type = state.checker.get_false_type();
+    is_possibly_type(state, t, &[&is_boolean_literal_type(false)])
+        || state.checker.is_type_assignable_to_exported(false_type, t)
+}
+
 /// `isNumberType`
 pub fn is_number_type(_: &mut TransformState<'_>, t: P<Type>) -> bool {
     t.flags().intersects(TypeFlags::Number | TypeFlags::NumberLike | TypeFlags::NumberLiteral)
@@ -313,6 +328,30 @@ pub fn is_empty_string_type(state: &mut TransformState<'_>, t: P<Type>) -> bool 
 pub fn is_roblox_type(state: &mut TransformState<'_>, t: P<Type>) -> bool {
     let Some(symbol) = t.symbol() else { return false };
     symbol.declarations().iter().any(|&d| is_in_rbxts_types(state, d))
+}
+
+/// rbxts-rs: a Roblox value with members that isn't a table, such as a Vector3 or an Instance, also behind a type that
+/// extends one. `@rbxts/types` marks each with a property `_nominal_…`; its other types, such as the response of
+/// `RequestAsync`, are tables. A SharedTable isn't one either, but `for … in` goes through it like through a table.
+pub fn is_roblox_userdata_type(state: &mut TransformState<'_>, t: P<Type>) -> bool {
+    if is_shared_table_type(state, t) {
+        return false;
+    }
+    let properties = state.checker.get_properties_of_type_exported(t);
+    properties.iter().any(|property| {
+        property.name().starts_with("_nominal_") && property.declarations().iter().any(|&d| is_in_rbxts_types(state, d))
+    })
+}
+
+/// Whether a part of the type passes `check` ([`walk_types`]).
+pub fn has_type(
+    state: &mut TransformState<'_>,
+    t: P<Type>,
+    check: fn(&mut TransformState<'_>, P<Type>) -> bool,
+) -> bool {
+    let mut found = false;
+    walk_types(state, t, &mut |state, t| found = found || check(state, t));
+    found
 }
 
 /// Whether `declaration` is in `node_modules/@rbxts/types` (cached per file): its file lies under the

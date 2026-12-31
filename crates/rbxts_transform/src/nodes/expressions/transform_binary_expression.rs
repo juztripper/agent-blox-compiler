@@ -16,6 +16,7 @@ use crate::nodes::transform_logical::{transform_logical, transform_logical_state
 use crate::nodes::transform_logical_or_coalescing_assignment_expression::transform_logical_or_coalescing_assignment_expression;
 use crate::nodes::transform_writable::{transform_writable_assignment, transform_writable_expression};
 use crate::shared::diagnostics::errors;
+use crate::util::add_one_if_array_type::add_one_if_array_type;
 use crate::util::array_binding_pattern_contains_hoists::array_like_expression_contains_spread;
 use crate::util::binding::get_assignment_pattern_type::type_of_assignment_pattern;
 use crate::util::binding::object_accessor::object_accessor;
@@ -227,6 +228,10 @@ pub fn transform_binary_expression(state: &mut TransformState<'_>, prereqs: &mut
     let right = ordered.next().expect("right");
 
     if operator_kind == Kind::InKeyword {
+        // rbxts-rs: `0 in list` is about the first element, as in `list[0]`; roblox-ts looks at `list[0]` of Luau
+        let (left_type, right_type) = (state.get_type(left_node), state.get_type(right_node));
+        let is_index = is_definitely_type(state, left_type, &[&is_number_type]);
+        let left = if is_index { add_one_if_array_type(state, node, right_type, left) } else { left };
         return create::binary(
             create::computed_index(convert_to_indexable_expression(right), left),
             BinaryOperator::Ne,

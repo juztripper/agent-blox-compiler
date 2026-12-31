@@ -7,32 +7,26 @@
 -- through a `!`
 local n1 = "inlined"
 local n2 = Rewrite.impl(sideEffect())
-local _n3 = Rewrite.impl
-if _n3 ~= nil then
-	_n3 = _n3(sideEffect())
+local n3 = Rewrite.impl
+if n3 ~= nil then
+	n3 = n3(sideEffect())
 end
-local n3 = _n3
 local n4 = "inlined"
 -- declined through a `!`: lowered as usual
 local _n5 = get()
-if _n5 ~= nil then
-	_n5 = _n5.inner:other(sideEffect())
-end
-local n5 = _n5
+local n5 = _n5 and _n5.inner:other(sideEffect())
 -- Callee::Method
 local m1 = Probed:impl(sideEffect())
 local _self = Probed
-local _m2 = _self.impl
-if _m2 ~= nil then
-	_m2 = _m2(_self, sideEffect())
+local m2 = _self.impl
+if m2 ~= nil then
+	m2 = m2(_self, sideEffect())
 end
-local m2 = _m2
 local _self_1 = Probed
-local _m3 = _self_1.impl
-if _m3 ~= nil then
-	_m3 = _m3(_self_1, 1)
+local m3 = _self_1.impl
+if m3 ~= nil then
+	m3 = m3(_self_1, 1)
 end
-local m3 = _m3
 local function methods()
 	local _self_2 = Probed
 	local _result = _self_2.impl
@@ -46,23 +40,17 @@ local function send(make)
 	local _fn = Send.impl
 	local _exp = box.ev
 	local _exp_1 = clearBox() + make()
-	local _result = box.ev
-	if _result ~= nil then
-		_result = _result.inner
-	end
-	_fn(_exp, _exp_1, _result)
+	local _ev = box.ev
+	_fn(_exp, _exp_1, _ev and _ev.inner)
 	local _fn_1 = Send.impl
 	local _exp_2 = box.ev
 	local _exp_3 = sideEffect()
-	local _result_1 = box.ev
-	if _result_1 ~= nil then
-		_result_1 = _result_1.inner
-	end
-	local sent = _fn_1(_exp_2, _exp_3, _result_1)
+	local _ev_1 = box.ev
+	local sent = _fn_1(_exp_2, _exp_3, _ev_1 and _ev_1.inner)
 	-- declined: lowered as usual
-	local _result_2 = box.ev
-	if _result_2 ~= nil then
-		_result_2 = _result_2.inner:other(clearBox() + make())
+	local _ev_2 = box.ev
+	if _ev_2 then
+		_ev_2.inner:other(clearBox() + make())
 	end
 	return sent
 end

@@ -481,7 +481,7 @@ return function()
 			return 1
 		end
 		local values = {}
-		for i = 3, 1, (-step()) do
+		for i = 3, 1, -step() do
 			table.insert(values, i)
 		end
 		expect(table.concat(values, ",")).to.equal("3,2,1")

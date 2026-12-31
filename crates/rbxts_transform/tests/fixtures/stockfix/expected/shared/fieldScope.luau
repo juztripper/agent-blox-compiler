@@ -151,12 +151,11 @@ local function beforeSuper()
 			self.label = make()
 			local _arg1 = self.tag
 			local _arg2 = self.label
-			local _arg3 = _make()
 			-- ▼ Array.push ▼
 			table.insert(log, _name)
 			table.insert(log, _arg1)
 			table.insert(log, _arg2)
-			table.insert(log, _arg3)
+			table.insert(log, _make())
 			-- ▲ Array.push ▲
 		end
 	end

@@ -98,6 +98,7 @@ pub fn transform_expression(state: &mut TransformState<'_>, prereqs: &mut Prereq
         Kind::Identifier => transform_identifier(state, node),
         Kind::JsxElement | Kind::JsxFragment | Kind::JsxSelfClosingElement => transform_jsx(state, prereqs, node),
         Kind::JsxExpression => transform_jsx_expression(state, prereqs, node),
+        // rbxts-rs: which roblox-ts crashes on
         Kind::MetaProperty => {
             let meta = node.as_meta_property();
             state.add_diagnostic(match (meta.keyword_token(), meta.name().text()) {

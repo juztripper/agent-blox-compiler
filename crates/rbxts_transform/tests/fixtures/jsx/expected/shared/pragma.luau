@@ -15,6 +15,6 @@ return function()
 	local element = h("text", {
 		value = 1,
 	}, "text")
-	local fragment = (h(Frag, nil, h("text")))
+	local fragment = h(Frag, nil, h("text"))
 	return { element, fragment }
 end

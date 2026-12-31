@@ -4,26 +4,15 @@ local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):
 -- only one branch has prerequisites
 local function oneSided(flag, bag)
 	local i = 0
-	local _result
+	local a
 	if flag then
-		_result = 1
+		a = 1
 	else
 		local _original = i
 		i += 1
-		_result = _original
+		a = _original
 	end
-	local a = _result
-	local _result_1
-	if flag then
-		local _condition = bag.inner.x
-		if _condition == nil then
-			_condition = 2
-		end
-		_result_1 = _condition
-	else
-		_result_1 = 3
-	end
-	local b = _result_1
+	local b = if flag then bag.inner.x or 2 else 3
 	return a + b + i
 end
 -- statement conditional whose condition needs prerequisites and truthiness checks
@@ -84,16 +73,15 @@ local function yields(flag)
 		print((coroutine.yield(v)))
 		local _next = inner().next
 		local _currentInput
-		local _returnValue
+		local w
 		while true do
 			local _result = _next(_currentInput)
 			if _result.done then
-				_returnValue = _result.value
+				w = _result.value
 				break
 			end
 			_currentInput = coroutine.yield(_result.value)
 		end
-		local w = _returnValue
 		return w
 	end)
 end

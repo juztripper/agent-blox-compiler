@@ -7,17 +7,16 @@ local function countersInCallbacks(list)
 		local i = 0
 		while i < #list do
 			-- ▼ ReadonlyArray.filter ▼
-			local _newValue = {}
+			local after = {}
 			local _length = 0
 			for _k, _ in list do
 				local index = _k - 1
 				if index > i then
 					_length += 1
-					_newValue[_length] = _
+					after[_length] = _
 				end
 			end
 			-- ▲ ReadonlyArray.filter ▲
-			local after = _newValue
 			-- ▼ ReadonlyArray.some ▼
 			local _result = false
 			for _, x in list do
@@ -165,9 +164,9 @@ local function unusedResults(list)
 		end
 	end
 	for _, x in list do
-		local _result = box.add
-		if _result ~= nil then
-			_result(x * 100)
+		local _add = box.add
+		if _add then
+			_add(x * 100)
 		end
 	end
 	for _, x in list do

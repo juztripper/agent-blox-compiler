@@ -1,7 +1,7 @@
 //! `nodes/statements/transformReturnStatement.ts`
 
 use rbxts_luau::{BinaryOperator, ElseBody, Expr, ReturnStatement, Stmt, create, globals};
-use tsrs_ast::{Kind, Node};
+use tsrs_ast::{Kind, ModifierFlags, Node};
 use tsrs_checker::TypeFlags;
 use tsrs_core::P;
 
@@ -12,7 +12,7 @@ use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::shared::diagnostics::errors;
 use crate::util::ensure_transform_order::ensure_transform_order;
 use crate::util::is_blocked_by_try_statement::is_return_blocked_by_try_statement;
-use crate::util::traversal::skip_downwards;
+use crate::util::traversal::{has_syntactic_modifier, skip_downwards};
 use crate::util::types::{get_first_defined_symbol, is_lua_tuple_type, is_possibly_undefined, may_return_nothing};
 use crate::util::validate_lua_tuple::{
     get_declaration_signature, is_callback_with_both_returns, is_mixed_tuple_union, validate_tuple_assignment,
@@ -156,9 +156,28 @@ pub fn transform_return_statement_inner(state: &mut TransformState<'_>, return_e
     result
 }
 
+/// Whether a `return` leaves a function that is declared to return nothing, and that the compiler puts into no other.
+fn is_in_void_function(state: &mut TransformState<'_>, node: P<Node>) -> bool {
+    let Some(function) = tsrs_ast::get_containing_function(node) else { return false };
+    if is_return_blocked_by_try_statement(node)
+        || function.kind() == Kind::Constructor
+        || has_syntactic_modifier(function, ModifierFlags::Async)
+        || function.body_data().is_some_and(|body| body.asterisk_token.is_some())
+    {
+        return false;
+    }
+    let signature = get_declaration_signature(state, function);
+    let return_type = state.checker.get_return_type_of_signature_exported(signature);
+    return_type.flags().intersects(TypeFlags::Void)
+}
+
 /// `transformReturnStatement`
 pub fn transform_return_statement(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
     match node.expression() {
+        // rbxts-rs: `return`, as at the end of the function, which gives no value either
+        None if is_in_void_function(state, node) => {
+            vec![Stmt::Return(ReturnStatement { expressions: Vec::new() })]
+        }
         None => vec![create_return(state, node, vec![Expr::Nil])],
         Some(expression) => transform_return_statement_inner(state, expression),
     }

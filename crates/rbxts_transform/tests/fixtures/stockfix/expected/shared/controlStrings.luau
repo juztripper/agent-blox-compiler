@@ -5,7 +5,6 @@ local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):
 -- values (a tagged template's cooked strings, enum values, JSX entities) into the source as they were.
 local React = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "react")
 local function show(strings, ...)
-	local values = { ... }
 	local out = {}
 	for _, s in strings do
 		table.insert(out, s)

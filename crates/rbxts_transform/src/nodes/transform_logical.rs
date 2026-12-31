@@ -8,17 +8,22 @@ use crate::classes::prereqs::{Prereqs, temp_id_expr};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::statements::transform_expression_statement::transform_expression_statement_inner;
-use crate::util::create_truthiness_checks::{create_truthiness_checks, will_create_truthiness_checks};
+use crate::nodes::transform_condition::transform_condition;
+use crate::util::create_truthiness_checks::{
+    create_checks_and_value, create_truthiness_checks, will_create_truthiness_checks,
+};
 use crate::util::expression_chain::binary_expression_chain;
-use crate::util::fold::negate;
-use crate::util::types::{is_boolean_literal_type, is_possibly_type};
+use crate::util::fold::negate_condition;
+use crate::util::types::can_be_false;
 use crate::util::wrap_expression_statement::create_effect_if;
 
 struct LogicalChainItem {
     node: P<Node>,
     expression: Expr,
     statements: Vec<Stmt>,
-    inline: bool,
+    /// The operand's value decides more than Luau's `and` and `or` ask: JavaScript goes on at `0`, `""` and `NaN`, or
+    /// for `??` it stops at `false`. The last operand decides nothing.
+    needs_check: bool,
 }
 
 /// How the condition before each following operand is built.
@@ -41,7 +46,7 @@ fn build_condition(
 ) -> Expr {
     match condition {
         Condition::And => create_truthiness_checks(state, prereqs, condition_id.clone(), node),
-        Condition::Or => negate(create_truthiness_checks(state, prereqs, condition_id.clone(), node)),
+        Condition::Or => negate_condition(create_truthiness_checks(state, prereqs, condition_id.clone(), node)),
         Condition::Coalesce => create::binary(condition_id.clone(), BinaryOperator::Eq, Expr::Nil),
     }
 }
@@ -64,7 +69,7 @@ fn flatten_by_operator(mut node: P<Node>, operator_kind: Kind) -> Vec<P<Node>> {
 fn get_logical_chain(
     state: &mut TransformState<'_>,
     nodes: Vec<P<Node>>,
-    enable_inlining: bool,
+    condition: Condition,
 ) -> Vec<LogicalChainItem> {
     let count = nodes.len();
     nodes
@@ -74,12 +79,13 @@ fn get_logical_chain(
             let t = state.get_type(node);
             let mut expression_prereqs = Prereqs::new();
             let expression = transform_expression(state, &mut expression_prereqs, node);
-            let mut inline = false;
-            if enable_inlining {
-                let will_wrap = index < count - 1 && will_create_truthiness_checks(state, t);
-                inline = expression_prereqs.statements.is_empty() && !will_wrap;
-            }
-            LogicalChainItem { node, expression, statements: expression_prereqs.statements, inline }
+            let needs_check = index < count - 1
+                && match condition {
+                    Condition::And | Condition::Or => will_create_truthiness_checks(state, t),
+                    // rbxts-rs: roblox-ts asks for the checks of `&&` and `||` here, so `count ?? 1` took four lines
+                    Condition::Coalesce => can_be_false(state, t),
+                };
+            LogicalChainItem { node, expression, statements: expression_prereqs.statements, needs_check }
         })
         .collect()
 }
@@ -111,14 +117,16 @@ fn build_logical_chain_prereqs(
     }
 }
 
-/// `mergeInlineExpressions`: neighbouring inline items become one `a and b` item.
+/// `mergeInlineExpressions`: neighbouring items that need no statements and no check become one `a and b` item.
+///
+/// rbxts-rs: the first one can have statements, since it is always evaluated.
 fn merge_inline_expressions(chain: &mut Vec<LogicalChainItem>, binary_operator: BinaryOperator) {
     let mut i = 0;
     while i < chain.len() {
-        if chain[i].inline {
+        if !chain[i].needs_check && (i == 0 || chain[i].statements.is_empty()) {
             let mut exps = vec![std::mem::replace(&mut chain[i].expression, Expr::None)];
             let j = i + 1;
-            while j < chain.len() && chain[j].inline {
+            while j < chain.len() && !chain[j].needs_check && chain[j].statements.is_empty() {
                 exps.push(chain.remove(j).expression);
             }
             chain[i].expression = binary_expression_chain(exps, binary_operator);
@@ -127,21 +135,81 @@ fn merge_inline_expressions(chain: &mut Vec<LogicalChainItem>, binary_operator: 
     }
 }
 
-/// `buildInlineConditionExpression`: the simple case, where operands inline into `and` / `or`.
-fn build_inline_condition_expression(
+/// rbxts-rs: the chain as one expression with one `if` in it: `if name ~= "" and name then name else "none"`. The one
+/// operand with a check is used twice, so it is the first, which can have a local, or a variable. A second check would
+/// be an `if` inside of the first, which is easier to read as statements.
+fn build_if_expression(
     state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
-    operands: Vec<P<Node>>,
+    chain: &mut Vec<LogicalChainItem>,
     luau_operator: BinaryOperator,
     condition: Condition,
-) -> Expr {
-    let mut chain = get_logical_chain(state, operands, true);
+) -> Option<Expr> {
+    let is_inline = chain.iter().skip(1).all(|item| item.statements.is_empty());
+    let checked = chain.iter().position(|item| item.needs_check)?;
+    let is_only_check = chain.iter().skip(checked + 1).all(|item| !item.needs_check);
+    if !is_inline || !is_only_check || !(checked == 0 || chain[checked].expression.is_any_identifier()) {
+        return None;
+    }
 
+    let mut chain = std::mem::take(chain).into_iter();
+    let before: Vec<_> = chain.by_ref().take(checked).collect();
+    let item = chain.next().expect("the operand with the check");
+    let mut expressions = Vec::new();
+    for item in before {
+        prereqs.push_list(item.statements);
+        expressions.push(item.expression);
+    }
+    prereqs.push_list(item.statements);
+    let rest = binary_expression_chain(chain.map(|item| item.expression).collect(), luau_operator);
+    expressions.push(match condition {
+        Condition::And | Condition::Or => {
+            let (is_truthy, value) = create_checks_and_value(state, prereqs, item.expression, item.node, "condition");
+            if luau_operator == BinaryOperator::And {
+                create::if_expr(is_truthy, rest, value)
+            } else {
+                create::if_expr(is_truthy, value, rest)
+            }
+        }
+        Condition::Coalesce => {
+            let value = prereqs.push_to_var_if_complex(item.expression, "condition");
+            create::if_expr(create::binary(value.clone(), BinaryOperator::Eq, Expr::Nil), rest, value)
+        }
+    });
+    Some(binary_expression_chain(expressions, luau_operator))
+}
+
+/// `transformLogical`
+pub fn transform_logical(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>) -> Expr {
+    let operator = node.as_binary_expression().operator_token.kind();
+    let operands = flatten_by_operator(node, operator);
+    transform_logical_operands(state, prereqs, operator, operands)
+}
+
+/// `transformLogical` on operands already flattened (`a && b && c` is `[a, b, c]`).
+pub fn transform_logical_operands(
+    state: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    operator: Kind,
+    operands: Vec<P<Node>>,
+) -> Expr {
+    let (luau_operator, condition) = match operator {
+        Kind::AmpersandAmpersandToken => (BinaryOperator::And, Condition::And),
+        Kind::BarBarToken => (BinaryOperator::Or, Condition::Or),
+        Kind::QuestionQuestionToken => (BinaryOperator::Or, Condition::Coalesce),
+        other => panic!("Operator not implemented: {other:?}"),
+    };
+    let mut chain = get_logical_chain(state, operands, condition);
     merge_inline_expressions(&mut chain, luau_operator);
 
-    // single inline at the end, no temp variable needed
-    if chain.len() == 1 && chain[0].inline {
-        return chain.pop().expect("one item").expression;
+    // no temp variable needed
+    if chain.len() == 1 {
+        let item = chain.pop().expect("one item");
+        prereqs.push_list(item.statements);
+        return item.expression;
+    }
+    if let Some(expression) = build_if_expression(state, prereqs, &mut chain, luau_operator, condition) {
+        return expression;
     }
 
     let condition_id = temp_id_expr("condition");
@@ -149,70 +217,22 @@ fn build_inline_condition_expression(
     condition_id
 }
 
-/// `transformLogical`
-pub fn transform_logical(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>) -> Expr {
-    let operator = node.as_binary_expression().operator_token.kind();
-    let coalesce_possibly_false = operator == Kind::QuestionQuestionToken && {
-        let t = state.get_type(node);
-        is_possibly_type(state, t, &[&is_boolean_literal_type(false)])
-    };
-    let operands = flatten_by_operator(node, operator);
-    transform_logical_operands(state, prereqs, operator, operands, coalesce_possibly_false)
-}
-
 /// rbxts-rs: `a && b()` whose value is unused, as `if a then b() end`. roblox-ts stores the value: `local _ = a and b()`.
 pub fn transform_logical_statement(
     state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
     operator: Kind,
-    left_node: P<Node>,
-    right_node: P<Node>,
+    left: P<Node>,
+    right: P<Node>,
 ) -> Expr {
-    let left = transform_expression(state, prereqs, left_node);
     let condition = match operator {
-        Kind::AmpersandAmpersandToken => Condition::And,
-        Kind::BarBarToken => Condition::Or,
-        _ => Condition::Coalesce,
+        Kind::AmpersandAmpersandToken => transform_condition(state, prereqs, left),
+        Kind::BarBarToken => negate_condition(transform_condition(state, prereqs, left)),
+        _ => create::binary(transform_expression(state, prereqs, left), BinaryOperator::Eq, Expr::Nil),
     };
-    let condition = build_condition(state, prereqs, condition, &left, left_node);
-    let statements = transform_expression_statement_inner(state, right_node);
+    let statements = transform_expression_statement_inner(state, right);
     prereqs.push_list(create_effect_if(condition, statements, Vec::new()));
     Expr::None
-}
-
-/// `transformLogical` on operands already flattened (`a && b && c` is `[a, b, c]`). For `??`,
-/// `coalesce_possibly_false` says the whole expression's type may be `false` (then no operand is inlined).
-pub fn transform_logical_operands(
-    state: &mut TransformState<'_>,
-    prereqs: &mut Prereqs,
-    operator: Kind,
-    operands: Vec<P<Node>>,
-    coalesce_possibly_false: bool,
-) -> Expr {
-    match operator {
-        Kind::AmpersandAmpersandToken => {
-            build_inline_condition_expression(state, prereqs, operands, BinaryOperator::And, Condition::And)
-        }
-        Kind::BarBarToken => {
-            build_inline_condition_expression(state, prereqs, operands, BinaryOperator::Or, Condition::Or)
-        }
-        Kind::QuestionQuestionToken => {
-            if !coalesce_possibly_false {
-                return build_inline_condition_expression(
-                    state,
-                    prereqs,
-                    operands,
-                    BinaryOperator::Or,
-                    Condition::Coalesce,
-                );
-            }
-            let mut chain = get_logical_chain(state, operands, false);
-            let condition_id = temp_id_expr("condition");
-            build_logical_chain_prereqs(state, prereqs, &mut chain, &condition_id, Condition::Coalesce, 0);
-            condition_id
-        }
-        other => panic!("Operator not implemented: {other:?}"),
-    }
 }
 
 /// `flattenByOperator` for a public caller: `a && b && c` → `[a, b, c]`.

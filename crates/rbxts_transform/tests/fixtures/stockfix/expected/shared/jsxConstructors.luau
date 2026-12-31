@@ -18,49 +18,31 @@ end
 -- the children's `Vector2.new` can't change `box.size`: the table is built in place
 local function pureChild()
 	box.size = 1
-	local _condition = unset
-	if _condition == nil then
-		_condition = Vector2.new(1, 2)
-	end
 	return React.createElement("frame", {
 		Size = box.size,
-	}, _condition)
+	}, if unset == nil then Vector2.new(1, 2) else unset)
 end
 -- a user's call can: the table is captured before it, with the size from before the call
 local function userCallChild()
 	box.size = 1
-	local _exp = {
+	local element = React.createElement("frame", {
 		Size = box.size,
-	}
-	local _condition = unset
-	if _condition == nil then
-		_condition = resize()
-	end
-	local element = React.createElement("frame", _exp, _condition)
+	}, if unset == nil then resize() else unset)
 	return { element.props, box.size }
 end
 -- `Instance.new` is not on the list (a new instance can run code): captured as well
 local function instanceChild()
 	box.size = 1
-	local _exp = {
+	return React.createElement("frame", {
 		Size = box.size,
-	}
-	local _condition = unset
-	if _condition == nil then
-		_condition = Instance.new("Part")
-	end
-	return React.createElement("frame", _exp, _condition)
+	}, if unset == nil then Instance.new("Part") else unset)
 end
 -- constructors in the attributes: nothing the children's call does can change them, so no capture
 local function pureAttributes()
-	local _condition = unset
-	if _condition == nil then
-		_condition = resize()
-	end
 	return React.createElement("frame", {
 		Size = UDim2.new(0, 1, 0, 2),
 		Position = UDim2.fromScale(0.5, 0.5),
-	}, _condition)
+	}, if unset == nil then resize() else unset)
 end
 -- a local named like a datatype is not the datatype: `UDim2.fromScale` here is the user's function
 local function shadowed()
@@ -71,27 +53,18 @@ local function shadowed()
 		end,
 	}
 	box.size = 1
-	local _exp = {
+	local element = React.createElement("frame", {
 		Size = box.size,
-	}
-	local _condition = unset
-	if _condition == nil then
-		_condition = UDim2.fromScale(1, 2)
-	end
-	local element = React.createElement("frame", _exp, _condition)
+	}, if unset == nil then UDim2.fromScale(1, 2) else unset)
 	return { element.props, box.size }
 end
 -- Enum items and datatype constants are constants: no capture before the children's call
 local function constants()
-	local _condition = unset
-	if _condition == nil then
-		_condition = resize()
-	end
 	return React.createElement("frame", {
 		AutomaticSize = Enum.AutomaticSize.Y,
 		AnchorPoint = Vector2.zero,
 		CFrame = CFrame.identity,
-	}, _condition)
+	}, if unset == nil then resize() else unset)
 end
 -- a local `Enum` is the user's table, which the children's call changes: captured
 local function shadowedEnum()
@@ -104,27 +77,17 @@ local function shadowedEnum()
 		Enum.AutomaticSize.Y = 2
 		return 0
 	end
-	local _exp = {
+	local element = React.createElement("frame", {
 		AutomaticSize = Enum.AutomaticSize.Y,
-	}
-	local _condition = unset
-	if _condition == nil then
-		_condition = grow()
-	end
-	local element = React.createElement("frame", _exp, _condition)
+	}, if unset == nil then grow() else unset)
 	return { element.props, Enum.AutomaticSize.Y }
 end
 -- an Enum item reached through a variable is only that variable's member: captured
 local function aliasedEnum()
 	local items = Enum.AutomaticSize
-	local _exp = {
+	return React.createElement("frame", {
 		AutomaticSize = items.Y,
-	}
-	local _condition = unset
-	if _condition == nil then
-		_condition = resize()
-	end
-	return React.createElement("frame", _exp, _condition)
+	}, if unset == nil then resize() else unset)
 end
 -- a user's augmentation can give a datatype a constructor that reads a table: only signatures `@rbxts/types`
 -- declares count, so this one captures
@@ -138,26 +101,16 @@ local holder = {
 local maybeHolder = holder
 local function augmentedConstructor()
 	local list = keypoints
-	local _exp = {
+	return React.createElement("frame", {
 		Seq = ColorSequence.new(list),
-	}
-	local _result = maybeHolder
-	if _result ~= nil then
-		_result = _result.bump()
-	end
-	return React.createElement("frame", _exp, _result)
+	}, maybeHolder and maybeHolder.bump())
 end
 -- a constructor the type inherits from another `@rbxts/types` interface is not the datatype's own: captured
 local function inheritedConstructor()
 	local list = keypoints
-	local _exp = {
+	local element = React.createElement("frame", {
 		Seq = ColorSequence.new(list),
-	}
-	local _result = maybeHolder
-	if _result ~= nil then
-		_result = _result.bump()
-	end
-	local element = React.createElement("frame", _exp, _result)
+	}, maybeHolder and maybeHolder.bump())
 	return { element.props, #keypoints }
 end
 local log = {}
@@ -172,14 +125,9 @@ local maybeSide = sideEffect
 local function throwingRange()
 	table.clear(log)
 	TS.try(function()
-		local _exp = {
+		React.createElement("frame", {
 			Range = NumberRange.new(5, 1),
-		}
-		local _result = maybeSide
-		if _result ~= nil then
-			_result = _result.run()
-		end
-		React.createElement("frame", _exp, _result)
+		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
 	end, function(e)
 		table.insert(log, "threw")
@@ -189,14 +137,9 @@ end
 local function throwingHex()
 	table.clear(log)
 	TS.try(function()
-		local _exp = {
+		React.createElement("frame", {
 			Color = Color3.fromHex("zz"),
-		}
-		local _result = maybeSide
-		if _result ~= nil then
-			_result = _result.run()
-		end
-		React.createElement("frame", _exp, _result)
+		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
 	end, function(e)
 		table.insert(log, "threw")
@@ -209,14 +152,9 @@ end
 local function throwingRect(min)
 	table.clear(log)
 	TS.try(function()
-		local _exp = {
+		React.createElement("frame", {
 			Rect = Rect.new(min),
-		}
-		local _result = maybeSide
-		if _result ~= nil then
-			_result = _result.run()
-		end
-		React.createElement("frame", _exp, _result)
+		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
 	end, function(e)
 		table.insert(log, "threw")
@@ -227,14 +165,9 @@ local noDirection = nil
 local function throwingRay(origin)
 	table.clear(log)
 	TS.try(function()
-		local _exp = {
+		React.createElement("frame", {
 			Ray = Ray.new(origin, noDirection),
-		}
-		local _result = maybeSide
-		if _result ~= nil then
-			_result = _result.run()
-		end
-		React.createElement("frame", _exp, _result)
+		}, maybeSide and maybeSide.run())
 		table.insert(log, "built")
 	end, function(e)
 		table.insert(log, "threw")
@@ -244,13 +177,9 @@ end
 -- two defined arguments never throw: the attribute commutes with the children, as before
 local function pureRect(min, max)
 	table.clear(log)
-	local _result = maybeSide
-	if _result ~= nil then
-		_result = _result.run()
-	end
 	React.createElement("frame", {
 		Rect = Rect.new(min, max),
-	}, _result)
+	}, maybeSide and maybeSide.run())
 	return table.move(log, 1, #log, 1, {})
 end
 return {

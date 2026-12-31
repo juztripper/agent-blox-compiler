@@ -40,7 +40,7 @@ local function numericLoops(n)
 	for i = 0, -19, NEGATIVE do
 		print(i)
 	end
-	for i = 0, (COUNT - 1) - 1 do
+	for i = 0, COUNT - 2 do
 		print(i)
 	end
 	do
@@ -239,14 +239,7 @@ local function loopConditions(values, text, flag)
 	end
 	do
 		local i = 0
-		while true do
-			local _condition = flag
-			if _condition == nil then
-				_condition = i < 3
-			end
-			if not _condition then
-				break
-			end
+		while flag or flag == nil and i < 3 do
 			print(i)
 			i += 1
 		end

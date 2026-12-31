@@ -1,7 +1,7 @@
 //! `util/createBinaryFromOperator.ts`, `util/bitwise.ts`, `util/assignment.ts` and `util/getAssignableValue.ts`:
 //! TypeScript operators as Luau expressions and assignments.
 
-use rbxts_luau::{AssignmentOperator, BinaryOperator, Expr, Stmt, create, globals};
+use rbxts_luau::{AssignmentOperator, BinaryOperator, Expr, Stmt, UnaryOperator, create, globals};
 use tsrs_ast::{Kind, Node};
 use tsrs_checker::Type;
 use tsrs_core::P;
@@ -12,7 +12,7 @@ use crate::util::ensure_transform_order::transform_arguments;
 use crate::util::evaluation::effects::{effects_commute, get_effects, is_late_read};
 use crate::util::fold::{fold_comparison, fold_index_of_sum};
 use crate::util::traversal::skip_downwards;
-use crate::util::types::{is_definitely_type, is_string_type};
+use crate::util::types::{is_definitely_type, is_number_type, is_string_type};
 
 fn simple_operator(kind: Kind) -> Option<BinaryOperator> {
     Some(match kind {
@@ -33,6 +33,33 @@ fn simple_operator(kind: Kind) -> Option<BinaryOperator> {
     })
 }
 
+/// `tostring(value)` for `..`.
+///
+/// rbxts-rs: which takes numbers as they are, and writes them the same. Only for a literal and a calculation: anything
+/// else can be `nil`, whatever its type says, and then `..` is an error.
+fn to_string(state: &mut TransformState<'_>, value: Expr, t: P<Type>) -> Expr {
+    let is_calculated = match &value {
+        Expr::Number(_) => true,
+        Expr::Unary(unary) => unary.operator != UnaryOperator::Not,
+        Expr::Binary(binary) => matches!(
+            binary.operator,
+            BinaryOperator::Add
+                | BinaryOperator::Sub
+                | BinaryOperator::Mul
+                | BinaryOperator::Div
+                | BinaryOperator::FloorDiv
+                | BinaryOperator::Pow
+                | BinaryOperator::Mod
+        ),
+        _ => false,
+    };
+    if is_calculated && is_definitely_type(state, t, &[&is_number_type]) {
+        value
+    } else {
+        create::call(globals::tostring(), vec![value])
+    }
+}
+
 fn create_binary_add(
     state: &mut TransformState<'_>,
     left: Expr,
@@ -43,11 +70,9 @@ fn create_binary_add(
     let left_is_string = is_definitely_type(state, left_type, &[&is_string_type]);
     let right_is_string = is_definitely_type(state, right_type, &[&is_string_type]);
     if left_is_string || right_is_string {
-        create::binary(
-            if left_is_string { left } else { create::call(globals::tostring(), vec![left]) },
-            BinaryOperator::Concat,
-            if right_is_string { right } else { create::call(globals::tostring(), vec![right]) },
-        )
+        let left = if left_is_string { left } else { to_string(state, left, left_type) };
+        let right = if right_is_string { right } else { to_string(state, right, right_type) };
+        create::binary(left, BinaryOperator::Concat, right)
     } else if let Some(sum) = fold_index_of_sum(&left, &right, 1.0) {
         sum
     } else {
@@ -310,7 +335,7 @@ pub fn get_assignable_value(
     value_type: P<Type>,
 ) -> Expr {
     if operator == AssignmentOperator::Concat && !is_definitely_type(state, value_type, &[&is_string_type]) {
-        return create::call(globals::tostring(), vec![value]);
+        return to_string(state, value, value_type);
     }
     value
 }

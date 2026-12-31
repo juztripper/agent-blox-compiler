@@ -97,7 +97,7 @@ export function parameters() {
 // the block around a class stays where it needs locals of its own
 const settings: { start?: number } = {};
 class Counter {
-	static start = settings.start ?? 5;
+	static start = (settings.start ??= 5);
 	static {
 		Counter.start += 1;
 	}

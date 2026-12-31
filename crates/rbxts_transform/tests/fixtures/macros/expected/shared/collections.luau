@@ -20,10 +20,9 @@ local function sets(set, ro, key)
 	local same = set
 	set[key] = nil
 	-- ▼ Set.delete ▼
-	local _valueExisted = set.y ~= nil
+	local existed = set.y ~= nil
 	set.y = nil
 	-- ▲ Set.delete ▲
-	local existed = _valueExisted
 	table.clear(set)
 	-- ▼ ReadonlySet.size ▼
 	local _size_1 = 0
@@ -62,10 +61,9 @@ local function maps(map, ro, getKey)
 	map.a = nil
 	local _arg0_2 = getKey()
 	-- ▼ Map.delete ▼
-	local _valueExisted = map[_arg0_2] ~= nil
+	local existed = map[_arg0_2] ~= nil
 	map[_arg0_2] = nil
 	-- ▲ Map.delete ▲
-	local existed = _valueExisted
 	local value = map.b
 	if value ~= nil then
 		print(value + 1)
@@ -80,54 +78,49 @@ local function order(getMap, k, v)
 	local _exp = getMap()
 	local _arg0 = k()
 	-- ▼ Map.delete ▼
-	local _valueExisted = _exp[_arg0] ~= nil
+	local removed = _exp[_arg0] ~= nil
 	_exp[_arg0] = nil
 	-- ▲ Map.delete ▲
-	local removed = _valueExisted
 	return has and removed
 end
 local function constructors(arr, entries, instances, n)
 	local a = {}
 	local b = table.create(n)
 	local c = {}
-	local _set = {}
+	local d = {}
 	for _, _v in arr do
-		_set[_v] = true
+		d[_v] = true
 	end
-	local d = _set
 	local e = {}
-	local _map = {}
+	local f = {}
 	for _, _v in entries do
-		_map[_v[1]] = _v[2]
+		f[_v[1]] = _v[2]
 	end
-	local f = _map
 	local g = setmetatable({}, {
 		__mode = "k",
 	})
 	local h = setmetatable({}, {
 		__mode = "k",
 	})
-	local _set_1 = {}
+	local i = {}
 	for _, _v in arr do
-		_set_1[_v] = true
+		i[_v] = true
 	end
-	local i = _set_1
-	local _map_1 = {}
+	local j = {}
 	for _, _v in entries do
-		_map_1[_v[1]] = _v[2]
+		j[_v[1]] = _v[2]
 	end
-	local j = _map_1
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#instances)
 	for _k, entry in instances do
 		_newValue[_k] = entry
 	end
 	-- ▲ ReadonlyArray.map ▲
-	local _map_2 = {}
+	local _map = {}
 	for _, _v in _newValue do
-		_map_2[_v[1]] = _v[2]
+		_map[_v[1]] = _v[2]
 	end
-	local k = setmetatable(_map_2, {
+	local k = setmetatable(_map, {
 		__mode = "k",
 	})
 	print(a, b, c, d, e, f, g, h, i, j, k)

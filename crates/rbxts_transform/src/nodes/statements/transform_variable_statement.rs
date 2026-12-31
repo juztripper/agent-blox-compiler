@@ -21,8 +21,9 @@ use crate::util::binding::object_accessor::object_accessor;
 use crate::util::binding::transform_binding_pattern::transform_binding_pattern;
 use crate::util::check_variable_hoist::check_variable_hoist;
 use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
+use crate::util::declare_directly::declare_directly;
 use crate::util::evaluation::facts::{copy_value_facts, get_call_effects, is_constant_reference};
-use crate::util::symbols::{is_symbol_mutable, validate_identifier};
+use crate::util::symbols::is_symbol_mutable;
 use crate::util::validate_not_any::validate_not_any_type;
 use crate::util::wrap_expression_statement::wrap_expression_statement;
 
@@ -41,8 +42,6 @@ pub fn transform_variable(
     identifier: P<Node>,
     right: Option<Expr>,
 ) -> Expr {
-    validate_identifier(state, identifier);
-
     let symbol = state.checker.get_symbol_at_location_exported(identifier).expect("a variable has a symbol");
 
     // export let
@@ -111,7 +110,6 @@ fn transform_optimized_array_binding_pattern(
         let binding_element = element.as_binding_element();
         let name = binding_element.name().expect("a binding element has a name");
         if name.kind() == Kind::Identifier {
-            validate_identifier(state, name);
             let id = transform_identifier_defined(state, name);
             ids.push(as_any_identifier(id.clone()));
             if let Some(initializer) = binding_element.initializer() {
@@ -188,7 +186,11 @@ pub fn transform_variable_declaration(state: &mut TransformState<'_>, node: P<No
     if name.kind() == Kind::Identifier {
         let mut variable_prereqs = Prereqs::new();
         transform_variable(state, &mut variable_prereqs, name, value);
-        statements.extend(variable_prereqs.statements);
+        let is_declared =
+            matches!(&variable_prereqs.statements[..], [declaration] if declare_directly(&mut statements, declaration));
+        if !is_declared {
+            statements.extend(variable_prereqs.statements);
+        }
     } else {
         let value = value.expect("a destructuring declaration has an initializer");
         // optimize empty destructure
@@ -231,16 +233,23 @@ pub fn transform_variable_declaration(state: &mut TransformState<'_>, node: P<No
     statements
 }
 
-/// `isVarDeclaration`
-pub fn is_var_declaration(node: P<Node>) -> bool {
-    !node.flags().intersects(NodeFlags::Const) && !node.flags().intersects(NodeFlags::Let)
+/// rbxts-rs: `using` and `await using`, which roblox-ts calls `var` or compiles as `const`.
+pub fn is_using_declaration(node: P<Node>) -> bool {
+    node.flags().intersects(NodeFlags::Using)
+}
+
+/// An error at `node` if the variables of the list are declared with `var` or `using`.
+pub fn check_declaration_keyword(state: &mut TransformState<'_>, list: P<Node>, node: P<Node>) {
+    if is_using_declaration(list) {
+        state.add_diagnostic(errors::no_using(node));
+    } else if !list.flags().intersects(NodeFlags::Const | NodeFlags::Let) {
+        state.add_diagnostic(errors::no_var(node));
+    }
 }
 
 /// `transformVariableDeclarationList`
 pub fn transform_variable_declaration_list(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
-    if is_var_declaration(node) {
-        state.add_diagnostic(errors::no_var(node));
-    }
+    check_declaration_keyword(state, node, node);
 
     let mut statements = Vec::new();
     for &declaration in node.as_variable_declaration_list().declarations.nodes() {

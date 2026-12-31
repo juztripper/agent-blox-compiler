@@ -103,65 +103,61 @@ local function searches()
 		return x == 5
 	end
 	-- ▼ ReadonlyArray.find ▼
-	local _result
+	local found
 	for _i = 1, #list do
 		local _v = list[_i]
 		if _v == nil then
 			continue
 		end
 		if _arg0(_v, _i - 1, list) then
-			_result = _v
+			found = _v
 			break
 		end
 	end
 	-- ▲ ReadonlyArray.find ▲
-	local found = _result
 	-- ▼ ReadonlyArray.findIndex ▼
-	local _result_1 = -1
+	local index = -1
 	for _i, x in { 1, 2 } do
 		if x == add(x) + 1 then
-			_result_1 = _i - 1
+			index = _i - 1
 			break
 		end
 	end
 	-- ▲ ReadonlyArray.findIndex ▲
-	local index = _result_1
 	local _arg0_1 = function(x)
 		list[#list + 1] = 6
 		return x == 6
 	end
 	-- ▼ ReadonlyArray.some ▼
-	local _result_2 = false
+	local some = false
 	for _k = 1, #list do
 		local _v = list[_k]
 		if _v == nil then
 			continue
 		end
 		if _arg0_1(_v, _k - 1, list) then
-			_result_2 = true
+			some = true
 			break
 		end
 	end
 	-- ▲ ReadonlyArray.some ▲
-	local some = _result_2
 	local _arg0_2 = function(x)
 		table.insert(list, #list + 1, 7)
 		return x ~= 7
 	end
 	-- ▼ ReadonlyArray.every ▼
-	local _result_3 = true
+	local every = true
 	for _k = 1, #list do
 		local _v = list[_k]
 		if _v == nil then
 			continue
 		end
 		if not _arg0_2(_v, _k - 1, list) then
-			_result_3 = false
+			every = false
 			break
 		end
 	end
 	-- ▲ ReadonlyArray.every ▲
-	local every = _result_3
 	return { found == nil, index, some, every }
 end
 local Queue = setmetatable({}, {

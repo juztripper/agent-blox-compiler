@@ -364,7 +364,7 @@ fn blocks_and_empty_bodies() {
          elseif b then\n\tprint(1)\nelseif c then\nelse\n\tprint(2)\nend\nif d then\n\tprint(3)\nend\nfor i = 1, n do\nend\n\
          for j = 10, 1, -1 do\n\tprint(j)\nend\nfor _ in iter() do\nend\nlocal empty = function() end\n\
          local tables = { {}, {}, {}, {} }\nfunction Class:method(self)\n\treturn {\n\t\t1,\n\t\tkey = function(x)\n\
-         \t\t\treturn x\n\t\tend,\n\t\t[2] = 3,\n\t}\nend\nfunction Class.static(...)\n\treturn \nend\n"
+         \t\t\treturn x\n\t\tend,\n\t\t[2] = 3,\n\t}\nend\nfunction Class.static(...)\n\treturn\nend\n"
     );
 }
 

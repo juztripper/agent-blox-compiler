@@ -205,6 +205,8 @@ src/refused.tsx(10,39): error TS roblox-ts: `globalThis` is not supported!
 Suggestion: Use `_G`, or export the value from a module.
 src/refused.tsx(10,51): error TS roblox-ts: Relation operators can only be used on number or string types!
 Suggestion: Compare a number of each value, such as `a.Magnitude < b.Magnitude`.
+src/refused.tsx(10,74): error TS roblox-ts: Operator `...` is not allowed on Roblox types!
+Suggestion: Write out the members that you need, such as `{ X: position.X }`.
 src/refused.tsx(11,7): error TS roblox-ts: operator `==` is not supported!
 Suggestion: Use `===` instead.
 src/refused.tsx(11,27): error TS roblox-ts: operator `!=` is not supported!

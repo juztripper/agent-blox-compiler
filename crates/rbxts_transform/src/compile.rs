@@ -131,7 +131,7 @@ pub struct Timings {
     pub plugin_finish: Duration,
     /// Rendering the Luau trees to text.
     pub render: Duration,
-    /// Luau's compiler on the files plugins emitted into (`plugins::spill`), and how many were checked.
+    /// Luau's compiler on the files (`plugins::spill`), and how many were checked.
     pub load_check: Duration,
     /// The number of files the load check compiled.
     pub load_checked: u32,
@@ -397,7 +397,7 @@ pub(crate) struct FileTransform {
     pub parts: Vec<Option<ErasedPart>>,
     /// The late keys its Luau uses: (plugin, namespaced key).
     pub late_keys: Vec<(usize, String)>,
-    /// A plugin emitted into it: Luau's compiler checks it once rendered.
+    /// Luau's compiler checks it once rendered.
     pub load_check: Option<crate::plugins::spill::LoadCheck>,
     /// What its hooks read through `Cx::env` and `Cx::record_glob`.
     pub inputs: crate::build::plugin_inputs::FileInputs,

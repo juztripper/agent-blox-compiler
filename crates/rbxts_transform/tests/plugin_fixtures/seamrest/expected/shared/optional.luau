@@ -3,54 +3,32 @@
 -- receiver is evaluated once, and nothing of the call (its arguments, the claimed value) runs when the chain stops.
 local function receiverOptional()
 	local _result = getMarked()
-	if _result ~= nil then
-		_result = _result:probed(next())
-	end
-	return _result
+	return _result and _result:probed(next())
 end
 local function methodOptional()
-	local _self = getMaybeMethod()
-	local _result = _self.probeMethod
-	if _result ~= nil then
-		_result = _self:probed(next())
-	end
-	return _result
+	local _result = getMaybeMethod()
+	local _probeMethod = _result.probeMethod
+	return _probeMethod and _result:probed(next())
 end
 local function bothOptional()
-	local _self = getMaybeMaybeMethod()
-	local _result = _self
-	if _result ~= nil then
-		_result = _result.probeMethod
-		if _result ~= nil then
-			_result = _self:probed(next())
-		end
-	end
-	return _result
+	local _result = getMaybeMaybeMethod()
+	local _probeMethod = _result and _result.probeMethod
+	return _probeMethod and _result:probed(next())
 end
 local function fnOptional()
 	local _result = getHolder()
-	if _result ~= nil then
-		local _self = _result
-		_result = _self.fn
-		if _result ~= nil then
-			_result = useRecv(_self, next())
-		end
-	end
-	return _result
+	local _self = _result
+	local _fn = _result and _self.fn
+	return _fn and useRecv(_self, next())
 end
 local function selfOptional()
 	local _result = getHolder()
-	if _result ~= nil then
-		_result = _result.sf
-		if _result ~= nil then
-			_result = wrap(_result(next()))
-		end
-	end
-	return _result
+	local _sf = _result and _result.sf
+	return _sf and wrap(_sf(next()))
 end
 local function statementOptional()
 	local _result = getMarked()
-	if _result ~= nil then
+	if _result then
 		_result:probed(next())
 	end
 end

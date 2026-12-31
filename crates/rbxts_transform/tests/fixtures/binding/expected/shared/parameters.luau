@@ -42,7 +42,7 @@ local function nestedParameter(_param)
 	local _binding_1 = _param.list
 	local first = _binding_1[1]
 	local others = table.move(_binding_1, 2, #_binding_1, 1, {})
-	return deep .. first .. tostring(#others)
+	return deep .. first .. #others
 end
 local function objectRestParameter(_param)
 	local a = _param.a

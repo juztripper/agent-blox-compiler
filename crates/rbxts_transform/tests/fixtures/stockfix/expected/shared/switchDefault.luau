@@ -85,11 +85,7 @@ local function sharedLet(x)
 			_fallthrough = true
 		end
 		if _fallthrough or _case == 1 then
-			local _condition = other
-			if _condition == nil then
-				_condition = 0
-			end
-			other = _condition + 1
+			other = (other or 0) + 1
 			table.insert(log, `three {other}`)
 		end
 	until true
@@ -118,11 +114,7 @@ local function sharedConst(x)
 			_fallthrough = true
 		end
 		if _fallthrough or _case == 1 then
-			local _condition = doubled
-			if _condition == nil then
-				_condition = 0
-			end
-			later = _condition + 1
+			later = (doubled or 0) + 1
 			table.insert(log, `three {doubled} {later}`)
 			break
 		end
@@ -158,11 +150,7 @@ local function sharedDestructuring(x)
 			_fallthrough = true
 		end
 		if _fallthrough or _case == 1 then
-			local _condition = size
-			if _condition == nil then
-				_condition = 0
-			end
-			size = _condition + 1
+			size = (size or 0) + 1
 			table.insert(log, `{first} {second} {size} {name}`)
 		end
 	until true

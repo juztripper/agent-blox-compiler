@@ -1,18 +1,16 @@
 -- Compiled with roblox-ts v3.0.0
 -- A switch whose clauses don't run into each other is an `if … elseif … else`.
-local Direction
-do
-	local _inverse = {}
-	Direction = setmetatable({}, {
-		__index = _inverse,
-	})
-	Direction.Up = 0
-	_inverse[0] = "Up"
-	Direction.Down = 1
-	_inverse[1] = "Down"
-	Direction.Left = 2
-	_inverse[2] = "Left"
-end
+local Direction = setmetatable({
+	Up = 0,
+	Down = 1,
+	Left = 2,
+}, {
+	__index = {
+		[0] = "Up",
+		[1] = "Down",
+		[2] = "Left",
+	},
+})
 local function groups(direction)
 	if direction == Direction.Up then
 		return "up"
@@ -94,14 +92,8 @@ local function conditions(n, text)
 		return "both"
 	elseif n > 10 or n < 0 then
 		return "far"
-	else
-		local _condition = text
-		if _condition == nil then
-			_condition = "x"
-		end
-		if _condition == "x" then
-			return "x"
-		end
+	elseif (text or "x") == "x" then
+		return "x"
 	end
 	return "none"
 end

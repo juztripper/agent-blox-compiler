@@ -32,9 +32,17 @@ same, letter for letter.
 | `value[0]` where `value` is an array or another object (<code>number[] \| { [n: number]: number }</code>) | reads the wrong item of the array | an error, because the two start at different keys |
 | `list.push(f()!)`, where `f` ends without a `return` | an error, because `table.insert` gets no value | gets `nil` |
 | `list.forEach(…)`, `map`, `filter` and the like with a callback that adds to `list` itself | visits the new values too, which may never end | visits the values that were there at the start, as in JavaScript |
-| `catch (error)`, `catch (end)` | `throw` in it calls the caught value, or the compiler crashes | the variable gets another name (`_error`) |
-| Loop variables such as `table` or `type`, where roblox-ts allows them (`for (const [type, n] of map)`) | can break methods such as `push` in the loop | the variable gets another name (`_table`) |
-| Loop variables that Luau can't have, such as `$i` | can crash the compiler | an error at the name |
+| `import { count }` of an `export let` that its module changes later | a copy from when the module loaded | read from the module each time; a file that exports it again gets a warning, because that is a copy |
+| `export let a = 1; export { a as b }` | only `b` is exported | both; an error if a function assigns to it |
+| An import of an `export let`, exported again | is `nil` | exported |
+| `export * from "./other"` next to an `export let` or `export { x } from` of the same name | the other module's replaces it | the file's own export stays |
+| `//!native` after a licence or another comment | below `local TS`, where Luau ignores it | above the first code, like every directive that leads the file |
+| A file past Luau's limits, such as 200 local variables in a function | builds, and then fails to load in Roblox | an error at the code; Luau's own compiler reads every file |
+| `enum E { a = f(), b = a + 1 }` | reads a variable `a`, which is `nil` | reads `E.a` |
+| `0 in list` | looks for the element before the first | the first element, as `list[0]` |
+| `{ ...position }` of a Vector3, an Instance or another Roblox value | an error at run time | an error, as in `const { ...rest } = position` |
+| `const { Body, ...rest } = response` of a table from `@rbxts/types` | an error | compiles |
+| Variables, functions, classes and imports named `end`, `$value`, `größe`, `type` or `table`, which Luau reserves, can't have or needs for the output | an error; in `catch (error)` and some loops the wrong code or a crash | they have another name in the Luau (`_end`); exports, properties and class names keep it |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
 | JSX entity that is no character (`&#x110000;`) | the compiler crashes | an error at its place |
 | A Rojo project in a folder of the sources | the first build writes other import paths than the second, and a deleted one still counts | the same paths in every build |
@@ -53,6 +61,12 @@ same, letter for letter.
   ```lua
   table.move(values, 1, #values, #list + 1, list)
   ```
+
+## Comments and directives
+
+- The comments of class members are in the output, as those of statements are.
+- `removeComments` keeps directives such as `//!native`.
+- A directive that Luau would ignore gets a warning: a misspelled one, `// !native`, or one below the first code.
 
 ## Clearer errors
 
@@ -82,11 +96,36 @@ src/shop.ts(4,18): error TS2339: Property 'length' does not exist on type 'Item[
 Errors in the tsconfig have a place and say what is wrong with it (`"outDir": 5`, a missing comma, no input files). As
 with `tsc` they are reported alone, without the errors that follow from them.
 
-Errors about unsupported syntax, such as `#name`, getters or regular expressions, say what to write instead. Errors about
-a name say which name it is.
+Errors about unsupported syntax, such as `#name`, getters or regular expressions, say what to write instead.
+`Symbol.iterator` (a missing global in the output), `await using` (a `const` that is never cleaned up), `using` (called
+`var`) and `new.target` (a crash) are such errors too. Errors about a name say which name it is.
+
+## Luau as a person would write it
+
+- `count ?? 1` is `count or 1` where the type says that `count` can't be `false`. Where it can (`boolean`, `unknown`, a
+  type parameter), it is `if flag == nil then true else flag`. roblox-ts uses a variable and an `if` statement for
+  numbers, strings and booleans.
+- `name || "none"`, with its check for `""`, is one `if` expression too.
+- `if (count && name)` checks each operand: `if count ~= 0 and count == count and count and name ~= "" and name then`.
+  roblox-ts makes a value of the whole expression first. `if (list.size())` is `if #list ~= 0 then`, and `!(a === b)` is
+  `a ~= b`.
+- `part?.Name` is `part and part.Name`, and `part?.Destroy()` is `if part then part:Destroy() end`. A receiver that is no
+  variable gets one, named after what it holds: `local _humanoid = character and character.humanoid`. Where it can be
+  `false`, it is compared with `nil`. roblox-ts nests `if` statements around one variable that holds each value in turn.
+- Parentheses are written where Luau needs them, not wherever the TypeScript has them: `part:FindFirstChild("A"):Destroy()`.
+  Those around a call that make one value of several stay.
+- An enum with known values is one table: `setmetatable({ Red = 0 }, { __index = { [0] = "Red" } })`.
+- `return;` in a function that returns nothing is `return`, and `"a" + (n + 1)` is `"a" .. n + 1`. A variable still gets
+  its `tostring`, because it can be `nil`.
+- `const ids = list.map(…)` builds `ids`, instead of `_newValue` with `local ids = _newValue` after it, unless something
+  in between has that name.
+- `{ name, ids: list.map(…) }` stays one table: the loop goes before it. Only where that could change the fields before
+  it, the table is filled field by field, with `_object.ids = …` instead of `_object[_left] = …`.
 
 ## Less work at runtime
 
+- `(...args) => f(...args)` is `f(...)`. A rest parameter that is only passed on needs no table, and `undefined` at the
+  end arrives, as in JavaScript. With roblox-ts it is lost.
 - A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every` or
   `mapFiltered`, and of `forEach` on a set or map, becomes the body of the loop. In a live game such a loop over a list
   takes 3 to 28 % less time, most for `filter`. Longer ones, which gain nothing, are called with the arguments that they
@@ -108,9 +147,9 @@ a name say which name it is.
   end
 
   -- rbxts-rs
-  local _newValue = table.create(#list)
+  local lefts = table.create(#list)
   for _k, item in list do
-  	_newValue[_k] = item.left
+  	lefts[_k] = item.left
   end
   ```
 - `[...list]` is `table.move(list, 1, #list, 1, {})`, and `[...list, item]` starts with a table of its full size:

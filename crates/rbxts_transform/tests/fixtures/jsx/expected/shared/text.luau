@@ -5,13 +5,13 @@ local React = TS.import(script, game:GetService("ReplicatedStorage"), "shared", 
 local single = React.createElement("textlabel", nil, "Hello world")
 local padded = React.createElement("textlabel", nil, " spaced out ")
 -- prettier-ignore
-local multiLine = (React.createElement("textlabel", nil, "first line second   line third line"))
+local multiLine = React.createElement("textlabel", nil, "first line second   line third line")
 -- prettier-ignore
-local blankLines = (React.createElement("textlabel", nil, "value"))
+local blankLines = React.createElement("textlabel", nil, "value")
 -- prettier-ignore
 local leadingSameLine = React.createElement("textlabel", nil, "  start next line  ")
 -- prettier-ignore
-local mixed = (React.createElement("frame", nil, "Hello, ", name, "!", React.createElement("textlabel"), "   trailing text"))
+local mixed = React.createElement("frame", nil, "Hello, ", name, "!", React.createElement("textlabel"), "   trailing text")
 local whitespaceOnly = React.createElement("frame", nil, " ")
 -- prettier-ignore
 local nonBreakingOnly = React.createElement("frame")
@@ -26,7 +26,7 @@ local loneSurrogate = React.createElement("textlabel", nil, "�x")
 local quotes = React.createElement("textlabel", nil, "both \" and ' quotes, a \\ backslash and \\n")
 local unicode = React.createElement("textlabel", nil, "héllo — 😀 ünïcödé")
 -- prettier-ignore
-local entityLines = (React.createElement("textlabel", nil, "<first> &second"))
+local entityLines = React.createElement("textlabel", nil, "<first> &second")
 return {
 	single = single,
 	padded = padded,

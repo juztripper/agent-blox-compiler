@@ -3,7 +3,7 @@
 use rbxts_luau::{BinaryOperator, ElseBody, Expr, Stmt, create};
 
 use crate::classes::prereqs::temp_id;
-use crate::util::fold::negate;
+use crate::util::fold::negate_condition;
 use crate::util::wrap_return_if_lua_tuple::get_tuple_call;
 
 /// `if condition then … else … end`, without the sides that do nothing.
@@ -12,7 +12,7 @@ pub fn create_effect_if(condition: Expr, statements: Vec<Stmt>, mut otherwise: V
         return wrap_expression_statement(condition);
     }
     if statements.is_empty() {
-        return vec![create::if_stmt(negate(condition), otherwise, ElseBody::default())];
+        return vec![create::if_stmt(negate_condition(condition), otherwise, ElseBody::default())];
     }
     let else_body = match otherwise.pop() {
         // elseif
@@ -60,7 +60,7 @@ pub fn wrap_expression_statement(node: Expr) -> Vec<Stmt> {
         Expr::Parenthesized(node) => wrap_expression_statement(node.expression),
         Expr::Binary(node) => {
             let condition = match node.operator {
-                BinaryOperator::Or => negate(node.left),
+                BinaryOperator::Or => negate_condition(node.left),
                 _ => node.left,
             };
             create_effect_if(condition, wrap_expression_statement(node.right), Vec::new())

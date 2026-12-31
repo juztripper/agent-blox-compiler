@@ -2,22 +2,23 @@
 
 use rbxts_luau::{AnyIdentifier, AssignmentOperator, Stmt, create};
 use rustc_hash::FxHashMap;
-use tsrs_ast::{Kind, Node};
+use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
 use crate::nodes::statements::transform_statement::transform_statement;
 use crate::util::create_hoist_declaration::create_hoist_declaration;
 use crate::util::function_order::order_functions;
-use crate::util::symbols::is_block_like;
+use crate::util::luau_directives::is_directive;
+use crate::util::symbols::{is_block_like, local_identifier};
 use crate::util::traversal::{get_start, source_file_of};
 
 /// Namespace export handling: the container and the names each statement exports.
 pub struct ExportInfo<'m> {
     /// The namespace's container.
     pub id: AnyIdentifier,
-    /// Per statement, the names it exports.
-    pub mapping: &'m FxHashMap<P<Node>, Vec<String>>,
+    /// Per statement, what it exports.
+    pub mapping: &'m FxHashMap<P<Node>, Vec<P<Symbol>>>,
 }
 
 /// The full start of a node's last token, when that token is not part of `last_statement`
@@ -117,9 +118,17 @@ pub fn transform_statement_list_with_exports(
 /// rbxts-rs: how many leading comments of a block's first statement stay at the top of the block when a function moves
 /// before the statement: `--!` directives, which count nowhere else, and a header that a blank line sets apart.
 fn header_comment_count(state: &TransformState<'_>, first_statement: P<Node>, comments: &[Stmt]) -> usize {
-    let is_directive = |comment: &Stmt| matches!(comment, Stmt::Comment(text) if text.starts_with('!'));
     let directives = comments.iter().rposition(is_directive).map_or(0, |last| last + 1);
     directives.max(crate::plugins::dispatch::detached_comment_count(state, first_statement)).min(comments.len())
+}
+
+/// A statement's leading comments, or only those that Luau reads (`--!native`) when `removeComments` is on.
+fn get_kept_comments(state: &mut TransformState<'_>, statement: P<Node>) -> Vec<Stmt> {
+    let mut comments = state.get_leading_comments(statement);
+    if state.compiler_options.remove_comments.is_true() {
+        comments.retain(is_directive);
+    }
+    comments
 }
 
 /// The statements in the given order, without the comments after the last one.
@@ -130,12 +139,11 @@ pub fn transform_ordered_statements(
     export_info: Option<&ExportInfo<'_>>,
 ) -> Vec<Stmt> {
     let mut result = Vec::new();
-    let remove_comments = state.compiler_options.remove_comments.is_true();
     // rbxts-rs: the block's header comment, when a function moved before the first statement
     let first_written = parent.filter(|&p| is_block_like(p)).and_then(|p| p.statements().first().copied());
     let header: Vec<Stmt> = match first_written {
-        Some(first) if !remove_comments && statements.first() != Some(&first) && statements.contains(&first) => {
-            let mut comments = state.get_leading_comments(first);
+        Some(first) if statements.first() != Some(&first) && statements.contains(&first) => {
+            let mut comments = get_kept_comments(state, first);
             comments.truncate(header_comment_count(state, first, &comments));
             comments
         }
@@ -151,7 +159,7 @@ pub fn transform_ordered_statements(
         let before = result.len();
         crate::plugins::live::begin_statement(state, live, statement);
         let mut transformed_statements = transform_statement(state, statement);
-        let mut leading_comments = if remove_comments { Vec::new() } else { state.get_leading_comments(statement) };
+        let mut leading_comments = get_kept_comments(state, statement);
         if i == 0 {
             leading_comments.splice(0..0, header.iter().cloned());
         } else if first_written == Some(statement) {
@@ -182,6 +190,8 @@ pub fn transform_ordered_statements(
         result.extend(transformed_statements);
         if let Some(mark) = plugin_mark {
             crate::plugins::dispatch::root_statement_end(state, mark, statement, &result, start);
+        } else if parent.is_some_and(|p| p.kind() == Kind::SourceFile) {
+            state.plugin_file.root_ends.push((result.len(), statement));
         }
         if let Some(body) = function_body {
             crate::plugins::dispatch::count_function_locals(state, body, &result[before..]);
@@ -193,13 +203,14 @@ pub fn transform_ordered_statements(
 
         // namespace export handling
         if let Some(export_info) = export_info
-            && let Some(names) = export_info.mapping.get(&statement)
+            && let Some(symbols) = export_info.mapping.get(&statement)
         {
-            for name in names {
+            for &symbol in symbols {
+                let value = local_identifier(state, symbol, symbol.name());
                 result.push(create::assignment(
-                    create::property(export_info.id.clone().into(), name.clone()),
+                    create::property(export_info.id.clone().into(), symbol.name()),
                     AssignmentOperator::Assign,
-                    create::id(name.clone()),
+                    value,
                 ));
             }
         }

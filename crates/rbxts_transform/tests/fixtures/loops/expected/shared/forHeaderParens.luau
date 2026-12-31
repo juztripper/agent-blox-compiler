@@ -4,9 +4,8 @@
 -- stock roblox-ts crashes on it ("Cannot render None"); rbxts-rs drops it like the same statement without parentheses.
 local function optionalChainInitializer()
 	do
-		local _result = maybe
-		if _result ~= nil then
-			_result:f()
+		if maybe then
+			maybe:f()
 		end
 		while true do
 			break
@@ -16,23 +15,20 @@ end
 local function optionalChainIncrementor()
 	while g() < 1 do
 		g()
-		local _result = maybe
-		if _result ~= nil then
-			_result:f()
+		if maybe then
+			maybe:f()
 		end
 	end
 end
 local function doubleParentheses()
 	do
-		local _result = maybe
-		if _result ~= nil then
-			_result:f()
+		if maybe then
+			maybe:f()
 		end
 		while g() < 2 do
 			g()
-			local _result_1 = maybe
-			if _result_1 ~= nil then
-				_result_1:f()
+			if maybe then
+				maybe:f()
 			end
 		end
 	end
@@ -48,9 +44,9 @@ local function macroWithoutValue()
 end
 local function optionalMacroWithoutValue(o)
 	do
-		local _result = o.a
-		if _result ~= nil then
-			table.insert(_result, 1)
+		local _a = o.a
+		if _a then
+			table.insert(_a, 1)
 		end
 		while true do
 			break

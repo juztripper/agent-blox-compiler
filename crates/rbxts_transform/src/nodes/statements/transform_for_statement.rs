@@ -12,39 +12,23 @@ use crate::macros::callbacks::runs_at_once;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::statements::transform_expression_statement::transform_expression_statement_inner;
-use crate::nodes::statements::transform_variable_statement::{is_var_declaration, transform_variable_declaration};
+use crate::nodes::statements::transform_variable_statement::{
+    check_declaration_keyword, transform_variable_declaration,
+};
+use crate::nodes::transform_condition::transform_condition;
 use crate::nodes::transform_statement_list::transform_body;
 use crate::plugins::live::LiveFrame;
-use crate::shared::diagnostics::errors;
 use crate::util::create_hoist_declaration::create_hoist_declaration;
-use crate::util::create_truthiness_checks::create_truthiness_checks;
-use crate::util::fold::negate;
+use crate::util::fold::negate_condition;
 use crate::util::function_order::declared_names;
 use crate::util::get_constant_integer::get_constant_integer;
 use crate::util::get_declared_variables::get_declared_variables;
 use crate::util::get_literal_number_value::get_literal_number_value;
 use crate::util::offset::offset;
-use crate::util::symbols::{check_unvalidated_loop_name, get_statements};
-use crate::util::traversal::{continues_loop_around, is_ancestor_of, skip_downwards, source_file_of};
-
-/// `ts.FindAllReferences.Core.eachSymbolReferenceInFile(definition, …, searchContainer)`: the references to the
-/// definition's symbol inside `container`, besides the definition itself.
-///
-/// rbxts-rs: through the checker's in-file reference search, as in `checkVariableHoist`.
-fn symbol_references_in(state: &mut TransformState<'_>, definition: P<Node>, container: P<Node>) -> Vec<P<Node>> {
-    let Some(symbol) = state.checker.get_symbol_at_location_exported(definition) else { return Vec::new() };
-    let file = source_file_of(definition);
-    state
-        .checker
-        .get_references_to_symbol_in_file(file, symbol)
-        .into_iter()
-        .filter(|&token| token != definition && is_ancestor_of(container, token))
-        .collect()
-}
-
-fn is_function_like(node: P<Node>) -> bool {
-    tsrs_ast::is_function_like(Some(node))
-}
+use crate::util::symbols::{get_statements, readable_name};
+use crate::util::traversal::{
+    continues_loop_around, is_ancestor_of, is_function_like, skip_downwards, symbol_references_in,
+};
 
 /// Some code around `node`, up to `container`, runs at another time: a function, or the initializer of an instance
 /// property (written into the constructor). Not the callback of a list's method (`callbacks::runs_at_once`).
@@ -173,11 +157,11 @@ fn plan_loop(state: &mut TransformState<'_>, node: P<Node>) -> LoopPlan {
             is_incrementor_last &= !references
                 .iter()
                 .any(|&r| (is_in(condition, r) || is_in(incrementor, r)) && is_captured(state, r, node));
-            let copy_id =
-                references.iter().any(|&r| is_in(initializer, r)).then(|| temp_id(format!("{}Copy", id.text())));
-            copied.push(LoopVariable { id, symbol, carried_id: temp_id(id.text()), copy_id, is_written_in_body });
+            let name = readable_name(id.text());
+            let copy_id = references.iter().any(|&r| is_in(initializer, r)).then(|| temp_id(format!("{name}Copy")));
+            copied.push(LoopVariable { id, symbol, carried_id: temp_id(name), copy_id, is_written_in_body });
         } else if is_declared_in_body && incrementor_names.contains(id.text()) {
-            state.symbol_to_id_map.insert(symbol, temp_id(id.text()));
+            state.symbol_to_id_map.insert(symbol, temp_id(readable_name(id.text())));
         }
         incrementor_names.remove(id.text());
     }
@@ -198,9 +182,7 @@ fn transform_loop_variables(
     initializer: P<Node>,
     copied: &[LoopVariable],
 ) -> Vec<Stmt> {
-    if is_var_declaration(initializer) {
-        state.add_diagnostic(errors::no_var(node));
-    }
+    check_declaration_keyword(state, initializer, node);
 
     for variable in copied {
         let id = variable.copy_id.as_ref().unwrap_or(&variable.carried_id).clone();
@@ -240,7 +222,7 @@ fn transform_iteration_variables(
         let is_copied_back = variable.is_written_in_body || !is_incrementor_last;
         // the body has a variable of the same name, which `_i = i` would read
         if is_copied_back && declared_in_body.contains(variable.id.text()) {
-            state.symbol_to_id_map.insert(variable.symbol, temp_id(variable.id.text()));
+            state.symbol_to_id_map.insert(variable.symbol, temp_id(readable_name(variable.id.text())));
         }
         let own_id = transform_identifier_defined(state, variable.id);
 
@@ -310,10 +292,7 @@ fn transform_for_statement_fallback(state: &mut TransformState<'_>, node: P<Node
 
     let mut condition_prereqs = Prereqs::new();
     let mut condition_exp = match condition {
-        Some(condition) => {
-            let expression = transform_expression(state, &mut condition_prereqs, condition);
-            create_truthiness_checks(state, &mut condition_prereqs, expression, condition)
-        }
+        Some(condition) => transform_condition(state, &mut condition_prereqs, condition),
         None => create::bool(true),
     };
 
@@ -325,7 +304,7 @@ fn transform_for_statement_fallback(state: &mut TransformState<'_>, node: P<Node
             //	break
             // end
             while_statements.push(create::if_stmt(
-                negate(condition_exp),
+                negate_condition(condition_exp),
                 vec![create::break_stmt()],
                 ElseBody::default(),
             ));
@@ -530,8 +509,6 @@ fn transform_for_statement_optimized(state: &mut TransformState<'_>, node: P<Nod
 
     // commit to the optimization and start transforming..
 
-    // rbxts-rs: roblox-ts only checks the name of a loop that it doesn't optimize
-    check_unvalidated_loop_name(state, dec_name);
     let id = as_any_identifier(transform_identifier_defined(state, dec_name));
 
     let mut start_prereqs = Prereqs::new();

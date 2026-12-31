@@ -27,7 +27,8 @@ pub(crate) fn is_enum_member_access(state: &mut TransformState<'_>, node: P<Node
 pub fn expression_might_mutate(state: &mut TransformState<'_>, expression: &Expr, node: Option<P<Node>>) -> bool {
     match expression {
         // assume temporary identifiers are never reassigned after being returned
-        Expr::TemporaryIdentifier(_) => false,
+        // rbxts-rs: except one that stands for a variable of the program (`local_identifier`)
+        Expr::TemporaryIdentifier(id) if id.facts.binding().is_none() => false,
         Expr::Parenthesized(parenthesized) => expression_might_mutate(state, &parenthesized.expression, None),
         _ if expression.is_simple_primitive() => false,
         Expr::Function(_) | Expr::VarArgs => false,
@@ -55,6 +56,7 @@ pub fn expression_might_mutate(state: &mut TransformState<'_>, expression: &Expr
                 } else if node.kind() == Kind::Identifier
                     && let Some(symbol) = state.checker.get_symbol_at_location_exported(node)
                     && !is_symbol_mutable(state, symbol)
+                    && !state.live_imports.contains_key(&symbol)
                 {
                     return false;
                 }

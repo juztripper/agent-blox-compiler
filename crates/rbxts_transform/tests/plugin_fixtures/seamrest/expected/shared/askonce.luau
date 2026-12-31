@@ -6,10 +6,7 @@ local function plain()
 end
 local function inChain()
 	local _result = getAskOnce()
-	if _result ~= nil then
-		_result = wrap(_result:probeAskOnceM(next()))
-	end
-	return _result
+	return _result and wrap(_result:probeAskOnceM(next()))
 end
 local function construct()
 	return wrap(probeAskOnceNew.new(next()))

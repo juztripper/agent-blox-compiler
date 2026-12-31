@@ -79,6 +79,9 @@ pub mod symbol_names {
     /// The global `$tuple`.
     pub const TUPLE: &str = "$tuple";
 
+    /// The global `Symbol`, which older compiler-types may not have.
+    pub const SYMBOL: &str = "Symbol";
+
     /// Every name, in `Object.values(SYMBOL_NAMES)` order.
     pub const ALL: &[&str] = &[
         GLOBAL_THIS,
@@ -241,6 +244,10 @@ impl MacroManager {
             if MACRO_ONLY_CLASSES.contains(&symbol_name) {
                 manager.macro_only_classes.insert(symbol);
             }
+        }
+
+        if let Ok(symbol) = get_global_symbol_by_name_or_throw(checker, symbol_names::SYMBOL, SymbolFlags::Value) {
+            manager.symbols.insert(symbol_names::SYMBOL, symbol);
         }
 
         let Some(lua_tuple) = manager.get_symbol(symbol_names::LUA_TUPLE) else { return Ok(manager) };

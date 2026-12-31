@@ -53,87 +53,64 @@ local nested = {
 	list = { 1, 2 },
 }
 -- statements needed by a value end the inline map
-local _object = {
+local withPrereqs = {
 	first = getKey(),
+	second = n or 2,
+	third = 3,
 }
-local _left = "second"
-local _condition = n
-if _condition == nil then
-	_condition = 2
-end
-_object[_left] = _condition
-_object.third = 3
-local withPrereqs = _object
 -- and so do those needed by a computed key
-local _object_1 = {
+local keyPrereqs = {
 	first = 1,
+	[n or "fallback"] = 2,
+	last = 3,
 }
-local _condition_1 = n
-if _condition_1 == nil then
-	_condition_1 = "fallback"
-end
-local _left_1 = _condition_1
-_object_1[_left_1] = 2
-_object_1.last = 3
-local keyPrereqs = _object_1
 -- spread first: table.clone
-local _object_2 = table.clone(record)
-setmetatable(_object_2, nil)
-_object_2.z = 1
-local spreadFirst = _object_2
+local spreadFirst = table.clone(record)
+setmetatable(spreadFirst, nil)
+spreadFirst.z = 1
 -- spread after fields: a loop
-local _object_3 = {
+local spreadAfter = {
 	z = 1,
 }
 for _k, _v in record do
-	_object_3[_k] = _v
+	spreadAfter[_k] = _v
 end
-local spreadAfter = _object_3
 -- a spread that may be undefined
-local _object_4 = {}
+local spreadMaybe = {}
 if maybe then
 	for _k, _v in maybe do
-		_object_4[_k] = _v
+		spreadMaybe[_k] = _v
 	end
 end
-_object_4.b = 2
-local spreadMaybe = _object_4
-local _object_5 = {
+spreadMaybe.b = 2
+local spreadMaybeAfter = {
 	b = 2,
 }
 if maybe then
 	for _k, _v in maybe do
-		_object_5[_k] = _v
+		spreadMaybeAfter[_k] = _v
 	end
 end
-local spreadMaybeAfter = _object_5
 -- spread of an object literal and of a call
-local _object_6 = table.clone({
+local spreadLiteral = table.clone({
 	q = 1,
 })
-setmetatable(_object_6, nil)
-_object_6.r = 2
-local spreadLiteral = _object_6
-local _object_7 = table.clone(getRecord())
-setmetatable(_object_7, nil)
-local spreadCall = _object_7
-local _object_8 = table.clone(record)
-setmetatable(_object_8, nil)
+setmetatable(spreadLiteral, nil)
+spreadLiteral.r = 2
+local spreadCall = table.clone(getRecord())
+setmetatable(spreadCall, nil)
+local twoSpreads = table.clone(record)
+setmetatable(twoSpreads, nil)
 if maybe then
 	for _k, _v in maybe do
-		_object_8[_k] = _v
+		twoSpreads[_k] = _v
 	end
 end
-_object_8.last = true
-local twoSpreads = _object_8
+twoSpreads.last = true
 -- a computed method name with statements: they go before the object, which stays inline
-local _condition_2 = n
-if _condition_2 == nil then
-	_condition_2 = "fallback"
-end
 local methodKeyPrereqs = {
 	first = 1,
-	[_condition_2] = function(self)
+	[n or "fallback"] = function(self)
 		return 2
 	end,
 	last = 3,

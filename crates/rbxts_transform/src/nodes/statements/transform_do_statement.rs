@@ -1,16 +1,15 @@
 //! `nodes/statements/transformDoStatement.ts`
 
 use rbxts_luau::{AssignmentOperator, ElseBody, Expr, Stmt, create};
-use tsrs_ast::{Kind, Node};
+use tsrs_ast::Node;
 use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
-use crate::nodes::expressions::transform_expression::transform_expression;
+use crate::nodes::transform_condition::transform_condition;
 use crate::nodes::transform_statement_list::transform_body;
 use crate::plugins::live::LiveFrame;
-use crate::util::create_truthiness_checks::create_truthiness_checks;
-use crate::util::fold::negate;
+use crate::util::fold::negate_condition;
 use crate::util::traversal::continues_loop_around;
 
 /// When the loop stops: `not condition`, and `x` for `while (!x)`, with the statements that it needs first.
@@ -19,22 +18,10 @@ struct StopCondition {
     stop: Expr,
 }
 
-fn transform_condition(state: &mut TransformState<'_>, node: P<Node>) -> StopCondition {
-    let mut expression = node.as_do_statement().expression;
-    let mut is_negated = false;
-    if expression.kind() == Kind::PrefixUnaryExpression {
-        let unary = expression.as_prefix_unary_expression();
-        if unary.operator == Kind::ExclamationToken {
-            expression = unary.operand;
-            is_negated = true;
-        }
-    }
-
+fn transform_stop_condition(state: &mut TransformState<'_>, node: P<Node>) -> StopCondition {
     let mut prereqs = Prereqs::new();
-    let transformed = transform_expression(state, &mut prereqs, expression);
-    let condition = create_truthiness_checks(state, &mut prereqs, transformed, expression);
-    let stop = if is_negated { condition } else { negate(condition) };
-    StopCondition { prereqs: prereqs.statements, stop }
+    let condition = transform_condition(state, &mut prereqs, node.as_do_statement().expression);
+    StopCondition { prereqs: prereqs.statements, stop: negate_condition(condition) }
 }
 
 /// `transformDoStatement`: `repeat do … end until not condition`. The body sits in a `do` block so its locals are out
@@ -46,13 +33,13 @@ fn transform_condition(state: &mut TransformState<'_>, node: P<Node>) -> StopCon
 pub fn transform_do_statement(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
     let statement = node.as_do_statement().statement();
     let (statements, condition) = if continues_loop_around(statement) {
-        let condition = transform_condition(state, node);
+        let condition = transform_stop_condition(state, node);
         if !condition.prereqs.is_empty() {
             return transform_do_statement_with_continue(state, statement, condition);
         }
         (transform_body(state, statement), condition)
     } else {
-        (transform_body(state, statement), transform_condition(state, node))
+        (transform_body(state, statement), transform_stop_condition(state, node))
     };
 
     let mut repeat_statements = vec![create::do_stmt(statements)];

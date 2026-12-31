@@ -12,9 +12,10 @@ use crate::nodes::binding::transform_array_binding_pattern::{
 use crate::nodes::binding::transform_object_binding_pattern::transform_object_binding_pattern;
 use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::transform_initializer::transform_initializer;
+use crate::nodes::transform_macro_call::is_macro_call;
 use crate::util::array_binding_pattern_contains_hoists::array_like_expression_contains_spread;
 use crate::util::is_method::is_method;
-use crate::util::symbols::validate_identifier;
+use crate::util::traversal::{get_ancestor, is_function_like, skip_upwards, symbol_references_in};
 use crate::util::validate_lua_tuple::validate_tuple_declaration;
 
 /// The parameters of a lowered function.
@@ -43,7 +44,6 @@ fn optimize_array_spread_parameter(
         let name = binding_element.name().expect("a binding element has a name");
         if name.kind() == Kind::Identifier {
             let param_id = transform_identifier_defined(state, name);
-            validate_identifier(state, name);
             parameters.push(as_any_identifier(param_id.clone()));
             if let Some(initializer) = binding_element.initializer() {
                 let statement = transform_initializer(state, param_id, initializer);
@@ -64,6 +64,30 @@ fn optimize_array_spread_parameter(
             }
         }
     }
+}
+
+/// rbxts-rs: whether every use of a rest parameter is `f(...args)`, which is `f(...)` in Luau: it needs no table, and
+/// keeps `undefined` at the end of the arguments, as in JavaScript. A use in another Luau function can't read `...`:
+/// `try`, generators and the fields of a class make one.
+fn is_only_passed_on(state: &mut TransformState<'_>, function: P<Node>, name: P<Node>) -> bool {
+    if name.kind() != Kind::Identifier || function.body_data().is_some_and(|body| body.asterisk_token.is_some()) {
+        return false;
+    }
+    symbol_references_in(state, name, function).into_iter().all(|reference| {
+        let argument = skip_upwards(reference);
+        let owner = get_ancestor(argument, |a| {
+            a.kind() == Kind::TryStatement || is_function_like(a) || tsrs_ast::is_class_like(a)
+        });
+        argument.parent().is_some_and(|spread| {
+            spread.kind() == Kind::SpreadElement
+                && owner == Some(function)
+                && spread.parent().is_some_and(|call| {
+                    matches!(call.kind(), Kind::CallExpression | Kind::NewExpression)
+                        && call.arguments().last() == Some(&spread)
+                        && !is_macro_call(state, call)
+                })
+        })
+    })
 }
 
 /// `transformParameters`: the Luau parameter list (`self` first for methods), with defaults, rest parameters and
@@ -95,13 +119,17 @@ pub fn transform_parameters(state: &mut TransformState<'_>, node: P<Node>) -> Tr
         }
 
         let param_id: Expr = if name.kind() == Kind::Identifier {
-            let id = transform_identifier_defined(state, name);
-            validate_identifier(state, name);
-            id
+            transform_identifier_defined(state, name)
         } else {
             Expr::TemporaryIdentifier(temp_id("param"))
         };
 
+        if is_rest && is_only_passed_on(state, node, name) {
+            has_dot_dot_dot = true;
+            let symbol = state.checker.get_symbol_at_location_exported(name).expect("a parameter has a symbol");
+            state.forwarded_rests.insert(symbol);
+            continue;
+        }
         if is_rest {
             has_dot_dot_dot = true;
             statements.push(create::local(

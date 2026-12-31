@@ -4,26 +4,24 @@
 local function outerUnderscore()
 	local _ = 2
 	-- ▼ ReadonlyArray.filter ▼
-	local _newValue = {}
+	local kept = {}
 	local _length = 0
 	for _1, x in { 1, 2, 3 } do
 		if x > _ then
 			_length += 1
-			_newValue[_length] = x
+			kept[_length] = x
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
-	local kept = _newValue
 	-- ▼ ReadonlyArray.find ▼
-	local _result
+	local found
 	for _1, x in { 1, 2 } do
 		if x == _ then
-			_result = x
+			found = x
 			break
 		end
 	end
 	-- ▲ ReadonlyArray.find ▲
-	local found = _result
 	local seen = {}
 	for _1, v in {
 		a = 1,

@@ -12,17 +12,16 @@ end
 -- a branch with prerequisites becomes an if statement and a temporary
 local function withPrereqs(flag, n)
 	local i = n
-	local _result
+	local v
 	if flag then
 		local _original = i
 		i += 1
-		_result = _original
+		v = _original
 	else
 		local _original = i
 		i -= 1
-		_result = _original
+		v = _original
 	end
-	local v = _result
 	return v + i
 end
 -- used as a statement

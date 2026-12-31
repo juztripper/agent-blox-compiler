@@ -82,24 +82,20 @@ do
 	end
 	_container.Self = Self
 end
-local EnumBeforeNamespace
-do
-	local _inverse = {}
-	EnumBeforeNamespace = setmetatable({}, {
-		__index = _inverse,
-	})
-	EnumBeforeNamespace.Value = 3
-	_inverse[3] = "Value"
-end
-local NamespaceBeforeEnum
-do
-	local _inverse = {}
-	NamespaceBeforeEnum = setmetatable({}, {
-		__index = _inverse,
-	})
-	NamespaceBeforeEnum.Value = 4
-	_inverse[4] = "Value"
-end
+local EnumBeforeNamespace = setmetatable({
+	Value = 3,
+}, {
+	__index = {
+		[3] = "Value",
+	},
+})
+local NamespaceBeforeEnum = setmetatable({
+	Value = 4,
+}, {
+	__index = {
+		[4] = "Value",
+	},
+})
 -- hand-written: mutable exports, enums and private members inside, exported and local namespaces
 local Counter = {}
 do
@@ -111,17 +107,15 @@ do
 		return _container.count
 	end
 	_container.increment = increment
-	local Kind
-	do
-		local _inverse = {}
-		Kind = setmetatable({}, {
-			__index = _inverse,
-		})
-		Kind.Up = 0
-		_inverse[0] = "Up"
-		Kind.Down = 1
-		_inverse[1] = "Down"
-	end
+	local Kind = setmetatable({
+		Up = 0,
+		Down = 1,
+	}, {
+		__index = {
+			[0] = "Up",
+			[1] = "Down",
+		},
+	})
 	_container.Kind = Kind
 	local hiddenValue = 1
 	_container.hiddenValue = hiddenValue

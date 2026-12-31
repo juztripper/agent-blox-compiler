@@ -50,7 +50,7 @@ pub fn name_of(diagnostic: P<Diagnostic>) -> Option<String> {
     Some(parts.fold(first, |all, part| all + &part[..1].to_uppercase() + &part[1..]))
 }
 
-fn suggestion(text: &str) -> String {
+pub(crate) fn suggestion(text: &str) -> String {
     format!("Suggestion: {text}")
 }
 
@@ -113,33 +113,20 @@ macro_rules! factories {
     };
 }
 
-/// rbxts-rs: factories for errors about a name (`node`), which end with it.
-macro_rules! name_factories {
-    ($($name:ident = [$($line:expr),+ $(,)?];)*) => {
-        $(
-            #[doc = concat!("roblox-ts's error `", stringify!($name), "` at the identifier `node`, with its name.")]
-            pub fn $name(node: P<Node>) -> P<Diagnostic> {
-                let rename = suggestion(&format!("Give `{}` another name.", node.text()));
-                at_node(node, named_message(stringify!($name), &[$(String::from($line)),+, rename]), Category::Error)
-            }
-        )*
-    };
-}
-
 /// `errors`
 pub mod errors {
     use super::*;
 
-    name_factories!(
+    factories!(Error:
         no_invalid_identifier = [
             "Invalid Luau identifier!",
-            "Luau identifiers must start with a letter and only contain letters, numbers, and underscores.",
-            "Reserved Luau keywords cannot be used as identifiers.",
+            "This `declare`s a global with a name that no global can have in Luau.",
+            suggestion("Declare the name that the global has at run time."),
         ];
-        no_reserved_identifier = ["Cannot use identifier reserved for compiler internal usage."];
-    );
-
-    factories!(Error:
+        no_export_let_twice = [
+            "A variable that functions assign to can only be exported under one name!",
+            suggestion("Export one name, or a function that returns the variable."),
+        ];
         no_reserved_class_fields = [
             "Cannot use class field reserved for compiler internal usage.",
             suggestion("Give it another name."),
@@ -180,6 +167,17 @@ pub mod errors {
         ];
 
         // banned features
+        no_symbol = [
+            "`Symbol` does not exist in Roblox!",
+            suggestion(
+                "Use a string as the key. To loop over a class, give it a method that returns an array or is a \
+                 generator (`*items()`), and loop over its result.",
+            ),
+        ];
+        no_using = [
+            "`using` is not supported!",
+            suggestion("Use `const`, and clean up in the `finally` block of a `try` statement."),
+        ];
         no_any = ["Using values of type `any` is not supported!", suggestion("Use `unknown` instead.")];
         no_var = ["`var` keyword is not supported!", suggestion("Use `let` or `const` instead.")];
         no_getter_setter = [
@@ -228,7 +226,7 @@ pub mod errors {
         ];
         no_rest_spreading_of_roblox_types = [
             "Operator `...` is not allowed on Roblox types!",
-            suggestion("Read the fields that you need: `{ x: value.X, y: value.Y }`."),
+            suggestion("Write out the members that you need, such as `{ X: position.X }`."),
         ];
         no_non_number_string_relation_operator = [
             "Relation operators can only be used on number or string types!",
@@ -495,6 +493,25 @@ pub mod warnings {
             "This statement would generate a call to the runtime library. The runtime library should not be used from ReplicatedFirst.",
         ];
     );
+
+    /// rbxts-rs: `export … from` of a variable that its module can still assign to.
+    pub fn export_let_copied(node: P<Node>, name: &str) -> P<Diagnostic> {
+        let lines = vec![
+            format!("`{name}` is copied when this module loads. Whoever imports it from here won't see it change."),
+            suggestion(&format!(
+                "Import `{name}` from the module that declares it, or export a function that returns it."
+            )),
+        ];
+        at_node(node, named_message("export_let_copied", &lines), Category::Warning)
+    }
+
+    /// rbxts-rs: a comment that looks like a directive of Luau and isn't one that works.
+    pub fn directive_ignored(file: P<SourceFile>, place: TextRange, reason: &str, advice: &str) -> P<Diagnostic> {
+        let message = named_message("directive_ignored", &[reason.to_owned(), suggestion(advice)]);
+        let diagnostic = new_diagnostic(Some(file), place, message, &[]);
+        diagnostic.set_category(Category::Warning);
+        diagnostic
+    }
 
     /// `truthyChange`
     pub fn truthy_change(checks: &str, node: P<Node>) -> P<Diagnostic> {

@@ -660,7 +660,7 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
          export const fine1 = probeHoist(top);\n\
          export const fine2 = probeHoist([probeHoist(sideEffect())]);\n\
          export const fine3 = probeSpill(() => { const inner = mk(); return nx ?? inner; });\n\
-         export const bad1 = probeHoist(nx ?? sideEffect());\n\
+         export const bad1 = probeHoist(nx ?? (mk(), sideEffect()));\n\
          export function bad2(p: number) {\n\
          \treturn probeSpill(p);\n\
          }\n\
@@ -748,8 +748,7 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
         "-- Compiled with roblox-ts v3.0.0\n\
          local top = mk()\nlocal _hoisted = top\nlocal fine1 = _hoisted\n\
          local _hoisted_1 = sideEffect()\nlocal _hoisted_2 = { _hoisted_1 }\nlocal fine2 = _hoisted_2\n\
-         local _spilled = function()\n\tlocal inner = mk()\n\tlocal _condition = nx\n\tif _condition == nil then\n\
-         \t\t_condition = inner\n\tend\n\treturn _condition\nend\nlocal fine3 = _spilled\n\
+         local _spilled = function()\n\tlocal inner = mk()\n\treturn nx or inner\nend\nlocal fine3 = _spilled\n\
          local function early()\n\treturn 1\nend\nlocal _spilled_1 = function()\n\treturn early()\nend\nlocal fine4 = _spilled_1\nreturn {\n\tfine1 = fine1,\n\
          \tfine2 = fine2,\n\tfine3 = fine3,\n\tfine4 = fine4,\n}\n"
     );
@@ -794,7 +793,7 @@ fn luau_decides_every_file_plugins_emitted_into() {
         assert_eq!(all.len(), 1, "{all:?}");
         let start = format!("error big.ts: Luau {LUAU_VERSION} refuses this file at {level} and debug level 1, ");
         assert!(all[0].starts_with(&start) && all[0].contains(&format!(": \"{refused}")), "{all:?}");
-        assert!(all[0].ends_with("It would build, then fail to load."), "{all:?}");
+        assert!(all[0].contains("It would build, then fail to load."), "{all:?}");
     };
     let fails = |report: &CompileReport| fails_at(report, "optimisation level 1", "Out of local registers");
     let folding_only = |report: &CompileReport| {
@@ -830,7 +829,7 @@ fn luau_decides_every_file_plugins_emitted_into() {
     fails(&report);
 
     // locals a plugin's prereqs add: one `compile_call` binds (`nx ?? …`), one inside a `do` block, two at once
-    fails(&build(&(tables(200) + "probeInject(nx ?? sideEffect());\n")));
+    fails(&build(&(tables(200) + "probeInject(nx ?? (mk(), sideEffect()));\n")));
     fails(&build(&(tables(200) + "probeDoPrereq();\n")));
     fails(&build(&(tables(199) + "probeMultiPrereq();\n")));
     // a function a plugin emitted, past the limit in its own body: at the statement that holds it
@@ -905,9 +904,10 @@ fn luau_decides_every_file_plugins_emitted_into() {
     );
     fails_at(&build(&t09), "optimisation level 1", "Exceeded allowed recursion depth");
 
-    // a file no plugin emitted anything into is left as roblox-ts leaves it, however many locals it has
+    // and so is a file that no plugin emitted anything into
     let report = build(&tables(205));
-    assert_eq!(big(&report), Vec::<String>::new());
+    fails(&report);
+    at_line(&report, "export const v201 = [201];");
 }
 
 #[test]
@@ -1183,7 +1183,7 @@ export {};
     let file = report.files.iter().find(|f| f.file_name.ends_with("parens.ts")).unwrap();
     assert_eq!(
         file.luau.as_deref().unwrap(),
-        "-- Compiled with roblox-ts v3.0.0\ndo\n\tlocal _result = maybe\n\tif _result ~= nil then\n\t\t_result:f()\n\tend\n\
+        "-- Compiled with roblox-ts v3.0.0\ndo\n\tif maybe then\n\t\tmaybe:f()\n\tend\n\
          \twhile true do\n\t\tbreak\n\tend\nend\nreturn nil\n"
     );
 }
@@ -1261,6 +1261,9 @@ fn declining_or_lowering_as_roblox_ts_changes_no_output() {
         ["binding", "classes", "contextual_this", "exprs", "jsx", "literals", "loops", "macros", "stmts", "stockfix"];
     let modes =
         ["decline-all", "identity-expr", "identity-call", "identity-key", "identity-assign", "identity-fallback"];
+    // a plugin that lowers the `a && b` of a condition itself gets the value of it, and the compiler checks that; without
+    // one, `a` and `b` are checked by themselves
+    let has_logical_conditions = ["loops/forStatements", "stockfix/conditions", "stockfix/logical"];
     for area in areas {
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(area);
         let names: Vec<String> = std::fs::read_dir(&fixture)
@@ -1284,6 +1287,11 @@ fn declining_or_lowering_as_roblox_ts_changes_no_output() {
             let (files, diagnostics) = outputs(mode);
             assert_eq!(diagnostics, baseline.1, "{area}, {mode}: diagnostics");
             for ((path, luau), (_, expected)) in files.iter().zip(&baseline.0) {
+                let file = format!("{area}/{}", Path::new(path).file_stem().unwrap().to_string_lossy());
+                if mode == "identity-fallback" && has_logical_conditions.contains(&file.as_str()) {
+                    assert_ne!(luau, expected, "{file} can leave the list");
+                    continue;
+                }
                 assert_eq!(luau, expected, "{area}, {mode}: {path}");
             }
             assert_eq!(files.len(), baseline.0.len(), "{area}, {mode}: files");

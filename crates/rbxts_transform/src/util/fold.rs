@@ -28,6 +28,14 @@ pub fn negate(expression: Expr) -> Expr {
     create::binary(binary.left, operator, binary.right)
 }
 
+/// `not condition` where only its truth matters: `x` for `not x`, which can be `nil`.
+pub fn negate_condition(condition: Expr) -> Expr {
+    match condition {
+        Expr::Unary(unary) if unary.operator == UnaryOperator::Not => unary.expression,
+        condition => negate(condition),
+    }
+}
+
 fn without_parentheses(mut expression: &Expr) -> &Expr {
     while let Expr::Parenthesized(inner) = expression {
         expression = &inner.expression;

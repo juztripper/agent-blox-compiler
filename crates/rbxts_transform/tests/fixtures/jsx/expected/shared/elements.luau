@@ -60,19 +60,19 @@ local host = React.createElement("textlabel", {
 local component = React.createElement(Button, {
 	Text = "press",
 })
-local componentWithChildren = (React.createElement(Button, {
+local componentWithChildren = React.createElement(Button, {
 	Text = "outer",
 }, React.createElement("textlabel", {
 	Text = "inner",
-})))
+}))
 local dotted = React.createElement(Components.Panel, {
 	Title = "panel",
 })
-local nested = (React.createElement("screengui", nil, React.createElement("frame", {
+local nested = React.createElement("screengui", nil, React.createElement("frame", {
 	Size = 1,
 }, React.createElement("textlabel", {
 	Text = "deep",
-}))))
+})))
 -- attributes
 local booleanAttribute = React.createElement("textbutton", {
 	AutoButtonColor = true,
@@ -100,82 +100,81 @@ local elementAttribute = React.createElement("frame", {
 -- attributes with prerequisites end the inline table
 local _original = counter
 counter += 1
-local _attributes = {
-	LayoutOrder = _original,
-	Size = 1,
-}
 local _original_1 = counter
 counter += 1
-_attributes.ZIndex = _original_1
-local attributePrereqs = React.createElement("frame", _attributes)
+local attributePrereqs = React.createElement("frame", {
+	LayoutOrder = _original,
+	Size = 1,
+	ZIndex = _original_1,
+})
 local attributeCall = React.createElement("frame", {
 	Name = getName(),
 	Size = 1,
 })
 -- spread props
-local _attributes_1 = table.clone(props)
-setmetatable(_attributes_1, nil)
-_attributes_1.LayoutOrder = 1
-local spreadFirst = React.createElement("frame", _attributes_1)
+local _attributes = table.clone(props)
+setmetatable(_attributes, nil)
+_attributes.LayoutOrder = 1
+local spreadFirst = React.createElement("frame", _attributes)
 local spreadOnly = React.createElement("frame", setmetatable(table.clone(props), nil))
-local _attributes_2 = {
+local _attributes_1 = {
 	LayoutOrder = 1,
 }
 for _k, _v in props do
-	_attributes_2[_k] = _v
+	_attributes_1[_k] = _v
 end
-local spreadAfter = React.createElement("frame", _attributes_2)
+local spreadAfter = React.createElement("frame", _attributes_1)
 local spreadCall = React.createElement("frame", setmetatable(table.clone(getProps()), nil))
-local _attributes_3 = {}
+local _attributes_2 = {}
 if maybeProps then
 	for _k, _v in maybeProps do
-		_attributes_3[_k] = _v
+		_attributes_2[_k] = _v
 	end
 end
-_attributes_3.LayoutOrder = 2
-local spreadMaybe = React.createElement("frame", _attributes_3)
-local _attributes_4 = {
+_attributes_2.LayoutOrder = 2
+local spreadMaybe = React.createElement("frame", _attributes_2)
+local _attributes_3 = {
 	LayoutOrder = 2,
 }
 local _attribute = getMaybeProps()
 if _attribute then
 	for _k, _v in _attribute do
+		_attributes_3[_k] = _v
+	end
+end
+local spreadMaybeCall = React.createElement("frame", _attributes_3)
+local _attributes_4 = {
+	ZIndex = 2,
+}
+local _attribute_1 = enabled and {
+	LayoutOrder = 3,
+}
+if _attribute_1 then
+	for _k, _v in _attribute_1 do
 		_attributes_4[_k] = _v
 	end
 end
-local spreadMaybeCall = React.createElement("frame", _attributes_4)
-local _attributes_5 = {
-	ZIndex = 2,
-}
-local _attribute_1 = (enabled and {
-	LayoutOrder = 3,
-})
-if _attribute_1 then
-	for _k, _v in _attribute_1 do
+local spreadConditional = React.createElement("frame", _attributes_4)
+local _attributes_5 = table.clone(props)
+setmetatable(_attributes_5, nil)
+if maybeProps then
+	for _k, _v in maybeProps do
 		_attributes_5[_k] = _v
 	end
 end
-local spreadConditional = React.createElement("frame", _attributes_5)
-local _attributes_6 = table.clone(props)
-setmetatable(_attributes_6, nil)
-if maybeProps then
-	for _k, _v in maybeProps do
-		_attributes_6[_k] = _v
-	end
-end
-_attributes_6.Key = "twice"
-local spreadTwice = React.createElement("frame", _attributes_6)
+_attributes_5.Key = "twice"
+local spreadTwice = React.createElement("frame", _attributes_5)
 local spreadObject = React.createElement("frame", setmetatable(table.clone({
 	Size = 1,
 }), nil))
 -- children
-local keyedChildren = (React.createElement("frame", nil, React.createElement("textlabel", {
+local keyedChildren = React.createElement("frame", nil, React.createElement("textlabel", {
 	Key = "First",
 	Text = "1",
 }), React.createElement("textlabel", {
 	Key = "Second",
 	Text = "2",
-})))
+}))
 local arrayChild = React.createElement("frame", nil, elements)
 local spreadChild = React.createElement("frame", nil, unpack(elements))
 local _exp = React.createElement("textlabel", {
@@ -190,8 +189,8 @@ for _k, item in items do
 	})
 end
 -- ▲ ReadonlyArray.map ▲
-local mixedChildren = (React.createElement("frame", nil, _exp, _newValue, unpack(elements)))
-local emptyExpressions = (React.createElement("frame", nil, React.createElement("textlabel")))
+local mixedChildren = React.createElement("frame", nil, _exp, _newValue, unpack(elements))
+local emptyExpressions = React.createElement("frame", nil, React.createElement("textlabel"))
 local _original_2 = counter
 counter += 1
 local _exp_1 = React.createElement("textlabel", {
@@ -200,25 +199,25 @@ local _exp_1 = React.createElement("textlabel", {
 local _exp_2 = getName()
 local _original_3 = counter
 counter += 1
-local childPrereqs = (React.createElement("frame", {
+local childPrereqs = React.createElement("frame", {
 	Size = 1,
 }, _exp_1, _exp_2, React.createElement("textlabel", {
 	LayoutOrder = _original_3,
-})))
+}))
 local childValue = React.createElement("frame", nil, label)
 -- fragments
 local emptyFragment = React.createElement(React.Fragment)
-local fragment = (React.createElement(React.Fragment, nil, React.createElement("frame"), React.createElement("textlabel", {
+local fragment = React.createElement(React.Fragment, nil, React.createElement("frame"), React.createElement("textlabel", {
 	Text = "two",
-})))
+}))
 local _original_4 = counter
 counter += 1
-local fragmentPrereqs = (React.createElement(React.Fragment, nil, React.createElement("frame", {
+local fragmentPrereqs = React.createElement(React.Fragment, nil, React.createElement("frame", {
 	LayoutOrder = _original_4,
-})))
-local keyedFragment = (React.createElement(React.Fragment, {
+}))
+local keyedFragment = React.createElement(React.Fragment, {
 	Key = "keyed",
-}, React.createElement("frame")))
+}, React.createElement("frame"))
 return {
 	Button = Button,
 	List = List,

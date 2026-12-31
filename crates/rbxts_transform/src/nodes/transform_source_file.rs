@@ -8,13 +8,16 @@ use tsrs_core::P;
 
 use crate::classes::prereqs::as_any_identifier;
 use crate::classes::transform_state::TransformState;
-use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::statements::transform_export_declaration::count_import_exp_uses;
 use crate::nodes::transform_property_name::property_name_key;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::constants::COMPILER_VERSION;
-use crate::util::symbols::{get_original_symbol_of_node, is_symbol_mutable, is_symbol_of_value};
-use crate::util::traversal::{get_ancestor, has_declare_modifier};
+use crate::shared::diagnostics::{errors, warnings};
+use crate::util::luau_directives::{check_directives, is_directive};
+use crate::util::symbols::{
+    changes_after_load, get_original_symbol_of_node, is_symbol_mutable, is_symbol_of_value, local_identifier,
+};
+use crate::util::traversal::{get_ancestor, get_module_ancestor, has_declare_modifier};
 
 fn get_export_declarations(export_symbol: P<Symbol>) -> &'static [P<Node>] {
     let declarations = export_symbol.declarations();
@@ -30,7 +33,10 @@ fn get_export_pair(state: &mut TransformState<'_>, export_symbol: P<Symbol>) -> 
         // the name is only a string literal for re-exports, which handleExports filters out
         assert!(export_name.kind() == Kind::Identifier, "a local export names an identifier");
         let name = property_name_key(specifier.name);
-        (name, transform_identifier_defined(state, export_name))
+        // the variable rather than the export, because it can have another name in the output (`local_identifier`)
+        let variable = state.checker.get_export_specifier_local_target_symbol(declaration);
+        let variable = variable.expect("a local export names a variable");
+        (name, local_identifier(state, variable, export_name.text()))
     } else {
         let mut name = export_symbol.name();
         if export_symbol.name() == "default"
@@ -40,7 +46,8 @@ fn get_export_pair(state: &mut TransformState<'_>, export_symbol: P<Symbol>) -> 
             name = declaration_name.text();
         }
         // rbxts-rs: an export named by a string (`export { x as "a\b" }`) has its decoded value as its name
-        (crate::util::create_string_from_literal::create_string_from_value(export_symbol.name()), create::id(name))
+        let key = crate::util::create_string_from_literal::create_string_from_value(export_symbol.name());
+        (key, local_identifier(state, export_symbol, name))
     }
 }
 
@@ -93,6 +100,11 @@ fn is_export_symbol_only_from_declare(export_symbol: P<Symbol>) -> bool {
     })
 }
 
+/// Whether the variable is a top-level one of the file, whose uses are its property of the file's exports.
+fn is_declared_in_file(symbol: P<Symbol>, source_file: P<SourceFile>) -> bool {
+    symbol.value_declaration().is_some_and(|d| get_module_ancestor(d) == source_file.as_node())
+}
+
 /// `handleExports`: the export table at the end of the file.
 fn handle_exports(
     state: &mut TransformState<'_>,
@@ -127,14 +139,33 @@ fn handle_exports(
             }
 
             // handled in transformIdentifier
-            if is_symbol_mutable(state, original_symbol) {
+            // rbxts-rs: only under one name (`get_module_exports_alias_map`) and in the module that declares the
+            // variable. roblox-ts leaves the other exports out
+            if is_symbol_mutable(state, original_symbol) && is_declared_in_file(original_symbol, source_file) {
                 must_push_exports = true;
+                let access = state.get_module_id_property_access(original_symbol);
+                let access = access.expect("an exported variable has a property");
+                let (key, _) = get_export_pair(state, export_symbol);
+                if matches!(&access, Expr::ComputedIndex(index) if index.index == key) {
+                    continue;
+                }
+                if changes_after_load(state, original_symbol) {
+                    let name = get_export_declarations(export_symbol)[0];
+                    state.add_diagnostic(errors::no_export_let_twice(name));
+                }
+                export_pairs.push((key, access));
                 continue;
             }
 
             // ignore exports in the form of `export declare const x: T;`
             if is_export_symbol_only_from_declare(export_symbol) {
                 continue;
+            }
+
+            // an import that is exported again
+            if changes_after_load(state, original_symbol) {
+                let name = get_export_declarations(export_symbol)[0];
+                state.add_diagnostic(warnings::export_let_copied(name, original_symbol.name()));
             }
 
             export_pairs.push(get_export_pair(state, export_symbol));
@@ -217,16 +248,17 @@ pub fn transform_source_file(state: &mut TransformState<'_>, node: P<SourceFile>
     }
 
     // Luau directive comments like --!strict go before the header
-    let directive_count =
-        statements.iter().take_while(|s| matches!(s, Stmt::Comment(text) if text.starts_with('!'))).count();
-    let directives: Vec<Stmt> = statements.drain(..directive_count).collect();
+    // rbxts-rs: each one that leads the file, also after a licence or another comment. Luau ignores a directive below
+    // the first code, which `local TS` in the header is
+    let leading = statements.iter().take_while(|s| s.is_comment()).count();
+    check_directives(state, &statements[..leading]);
+    let (directives, comments): (Vec<Stmt>, Vec<Stmt>) = statements.drain(..leading).partition(is_directive);
 
-    crate::plugins::dispatch::note_front_insert(state, directive_count, header_statements.len());
-    statements.splice(0..0, header_statements);
-    statements.splice(0..0, directives);
+    crate::plugins::dispatch::note_front_insert(state, directives.len(), header_statements.len());
+    statements.splice(0..0, directives.into_iter().chain(header_statements).chain(comments));
 
-    // rbxts-rs: Luau's local limit on the complete main chunk, when a plugin added locals (docs/design.md, "Plugins")
-    crate::plugins::dispatch::check_main_chunk(state, &mut statements);
+    // rbxts-rs: Luau's limits, once the file is written as text
+    crate::plugins::spill::check_main_chunk(state, &mut statements);
 
     statements
 }

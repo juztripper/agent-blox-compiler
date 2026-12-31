@@ -186,11 +186,12 @@ do
 	function Counter:constructor()
 		self.count = Counter.start
 	end
-	local _condition = settings.start
-	if _condition == nil then
-		_condition = 5
+	local _value = settings.start
+	if _value == nil then
+		_value = 5
+		settings.start = _value
 	end
-	Counter.start = _condition
+	Counter.start = _value
 	do
 		Counter.start += 1
 	end

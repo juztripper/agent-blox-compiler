@@ -90,59 +90,56 @@ local function assignments()
 	y = _binding_10[2]
 	a = _binding_10[3]
 	-- used as expressions
-	local _binding_11 = obj.list
-	a = _binding_11[1]
-	b = _binding_11[2]
-	local result = _binding_11
-	local _binding_12 = obj
-	x = _binding_12.x
-	y = _binding_12.y
-	local result2 = _binding_12
-	local _binding_13 = obj
-	x = _binding_13.x
-	local result3 = _binding_13
-	local empty = (obj.list)
+	local result = obj.list
+	a = result[1]
+	b = result[2]
+	local result2 = obj
+	x = result2.x
+	y = result2.y
+	local result3 = obj
+	x = result3.x
+	local empty = obj.list
 	local emptyObject = obj
 	-- nested patterns and defaults
 	local n0 = 0
 	local n1 = 0
 	n0 = 1
-	local _binding_14 = { 2 }
-	n1 = _binding_14[1]
-	local _binding_15 = obj.list
-	local _binding_16 = _binding_15[1]
-	if _binding_16 == nil then
-		_binding_16 = 4
+	local _binding_11 = { 2 }
+	n1 = _binding_11[1]
+	local _binding_12 = obj.list
+	local _binding_13 = _binding_12[1]
+	if _binding_13 == nil then
+		_binding_13 = 4
 	end
-	n0 = _binding_16
-	n1 = _binding_15[2]
+	n0 = _binding_13
+	n1 = _binding_12[2]
 	n0 = 1
-	local _binding_17 = obj
-	n1 = _binding_17.y
-	local _binding_18 = obj
-	local _binding_19 = _binding_18.list
-	n0 = _binding_19[1]
-	local _binding_20 = _binding_19[2]
-	if _binding_20 == nil then
-		_binding_20 = 7
+	local _binding_14 = obj
+	n1 = _binding_14.y
+	local _binding_15 = obj
+	local _binding_16 = _binding_15.list
+	n0 = _binding_16[1]
+	local _binding_17 = _binding_16[2]
+	if _binding_17 == nil then
+		_binding_17 = 7
 	end
-	n1 = _binding_20
-	local _binding_21 = obj
-	n0 = _binding_21.x
-	local _binding_22 = _binding_21.list
-	n1 = _binding_22[2]
+	n1 = _binding_17
+	local _binding_18 = obj
+	n0 = _binding_18.x
+	local _binding_19 = _binding_18.list
+	n1 = _binding_19[2]
 	-- nested patterns below a rest element
 	local source = { 1, { 42 }, { 99 } }
-	local _binding_23 = source
-	n0 = _binding_23[1]
+	local _binding_20 = source
+	n0 = _binding_20[1]
+	local _binding_21 = table.move(_binding_20, 2, #_binding_20, 1, {})
+	local _binding_22 = _binding_21[1]
+	n1 = _binding_22[1]
+	local _binding_23 = obj.list
+	a = _binding_23[1]
 	local _binding_24 = table.move(_binding_23, 2, #_binding_23, 1, {})
-	local _binding_25 = _binding_24[1]
-	n1 = _binding_25[1]
-	local _binding_26 = obj.list
-	a = _binding_26[1]
-	local _binding_27 = table.move(_binding_26, 2, #_binding_26, 1, {})
-	b = _binding_27[1]
-	x = _binding_27[2]
+	b = _binding_24[1]
+	x = _binding_24[2]
 	return { a, b, x, y, rest, objRest, result, result2, result3, empty, emptyObject, n0, n1 }
 end
 return {

@@ -1,64 +1,30 @@
 -- Compiled with roblox-ts v3.0.0
 -- optional method calls by receiver: the receiver is `_self`, the call lowered inside the nil check
-local _self = marked
-local _o1 = _self.probeMethod
-if _o1 ~= nil then
-	_o1 = _self:probed(1)
-end
-local o1 = _o1
-local _self_1 = maybeMarked
-local _o2 = _self_1
-if _o2 ~= nil then
-	_o2 = _o2.probeMethod
-	if _o2 ~= nil then
-		_o2 = _self_1:probed(2)
-	end
-end
-local o2 = _o2
-local _self_2 = marked
-local _result = _self_2.probeMethod
-if _result ~= nil then
-	_self_2:probed(3)
+local _probeMethod = marked.probeMethod
+local o1 = _probeMethod and marked:probed(1)
+local _probeMethod_1 = maybeMarked and maybeMarked.probeMethod
+local o2 = _probeMethod_1 and maybeMarked:probed(2)
+local _probeMethod_2 = marked.probeMethod
+if _probeMethod_2 then
+	marked:probed(3)
 end
 -- non-method optional calls by symbol: compile_receiver binds the receiver before the callee is read from it
+local _self = holder
+local _fn = _self.fn
+local f1 = _fn and useRecv(_self, 1)
+local _self_1 = getHolder().inner
+local _fn_1 = _self_1.fn
+local f2 = _fn_1 and useRecv(_self_1, sideEffect())
+local _self_2 = maybeHolder
+local _fn_2 = maybeHolder and _self_2.fn
+local f3 = _fn_2 and useRecv(_self_2, 3)
+local _mm = holder.mm
+local f4 = _mm and useRecv(holder, 4)
+local _sf = holder.sf
+local f5 = _sf and wrap(_sf(5))
 local _self_3 = holder
-local _f1 = _self_3.fn
-if _f1 ~= nil then
-	_f1 = useRecv(_self_3, 1)
-end
-local f1 = _f1
-local _self_4 = getHolder().inner
-local _f2 = _self_4.fn
-if _f2 ~= nil then
-	_f2 = useRecv(_self_4, sideEffect())
-end
-local f2 = _f2
-local _f3 = maybeHolder
-if _f3 ~= nil then
-	local _self_5 = _f3
-	_f3 = _self_5.fn
-	if _f3 ~= nil then
-		_f3 = useRecv(_self_5, 3)
-	end
-end
-local f3 = _f3
-local _self_5 = holder
-local _f4 = _self_5.mm
-if _f4 ~= nil then
-	_f4 = useRecv(_self_5, 4)
-end
-local f4 = _f4
-local _f5 = holder.sf
-if _f5 ~= nil then
-	_f5 = wrap(_f5(5))
-end
-local f5 = _f5
-local _self_6 = holder
-local _f6 = _self_6.fn
-if _f6 ~= nil then
-	_f6 = useRecv(_self_6, 6)
-end
-local f6 = _f6
+local _f6 = _self_3.fn
+local f6 = _f6 and useRecv(_self_3, 6)
 -- super calls by symbol
 local Sub
 do
@@ -82,15 +48,8 @@ do
 		return wrap(super.m(self, v))
 	end
 	function Sub:n(v)
-		local _result_1 = super.n
-		if _result_1 ~= nil then
-			_result_1 = _result_1(self, v, "injected", nil)
-		end
-		local _condition = _result_1
-		if _condition == nil then
-			_condition = 0
-		end
-		return _condition
+		local _n = super.n
+		return _n and _n(self, v, "injected", nil) or 0
 	end
 end
 return {

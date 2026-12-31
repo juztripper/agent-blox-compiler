@@ -70,8 +70,11 @@ for (const [, name, quoted] of list.matchAll(/^ {8}(\w+) = \[\s*("(?:[^"\\]|\\.)
 	texts.set(camelCase, JSON.parse(quoted));
 }
 const errorOf = new Map();
+// variables with these names get another one here, so the files build
+const accepted = new Set(["noInvalidIdentifier", "noReservedIdentifier"]);
 for (const file of readdirSync(join(tests, "src", "diagnostics")).filter(file => /\.tsx?$/.test(file))) {
-	errorOf.set(file, file.split(".")[0]);
+	const name = file.split(".")[0];
+	errorOf.set(file, accepted.has(name) ? undefined : name);
 }
 // these are built here (docs/differences.md): `list.push(...values)`
 for (const file of ["noVarArgsMacroSpread.ts"]) {

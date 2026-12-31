@@ -325,11 +325,7 @@ local function heads()
 		local value
 		while true do
 			value = queue[i + 1]
-			local _condition = value ~= nil
-			if _condition then
-				_condition = value > 0
-			end
-			if not _condition then
+			if not (value ~= nil and value > 0) then
 				break
 			end
 			if value == 2 then

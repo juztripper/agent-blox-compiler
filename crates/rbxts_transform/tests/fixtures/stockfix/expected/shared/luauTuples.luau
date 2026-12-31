@@ -15,11 +15,7 @@ local function severalResults()
 end
 local function optionalReceiver()
 	local maybe = world
-	local _pair = maybe
-	if _pair ~= nil then
-		_pair = { _pair:get(1, 2) }
-	end
-	local pair = _pair
+	local pair = maybe and { maybe:get(1, 2) }
 	return #pair
 end
 local function named(value, key)

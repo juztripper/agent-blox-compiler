@@ -23,15 +23,8 @@ do
 		return wrap(super.k_m(self, v))
 	end
 	function Sub:n(v)
-		local _result = super.k_n
-		if _result ~= nil then
-			_result = _result(self, v, "injected", nil)
-		end
-		local _condition = _result
-		if _condition == nil then
-			_condition = -1
-		end
-		return _condition
+		local _k_n = super.k_n
+		return _k_n and _k_n(self, v, "injected", nil) or -1
 	end
 	function Sub:probeKeyed()
 		return super.k_probeKeyed(self) + 1

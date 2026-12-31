@@ -15,7 +15,7 @@ function _class:constructor()
 	self.value = 1
 end
 local Anonymous = _class
-local _class_1
+local Named
 do
 	local Inner = setmetatable({}, {
 		__tostring = function()
@@ -35,28 +35,27 @@ do
 	end
 	Inner.instance = Inner
 	Inner.other = Inner
-	_class_1 = Inner
+	Named = Inner
 end
-local Named = _class_1
 local function takesClass(value)
 	return value
 end
-local _class_2 = setmetatable({}, {
+local _class_1 = setmetatable({}, {
 	__tostring = function()
 		return "Anonymous"
 	end,
 })
-_class_2.__index = _class_2
-function _class_2.new()
-	local self = setmetatable({}, _class_2)
+_class_1.__index = _class_1
+function _class_1.new()
+	local self = setmetatable({}, _class_1)
 	self:constructor()
 	return self
 end
-function _class_2:constructor()
+function _class_1:constructor()
 end
-_class_2.x = 1
-takesClass(_class_2)
-local _class_3
+_class_1.x = 1
+takesClass(_class_1)
+local _class_2
 do
 	local super = Named
 	local Local = setmetatable({}, {
@@ -75,9 +74,9 @@ do
 		super.constructor(self, ...)
 	end
 	Local.y = Local
-	_class_3 = Local
+	_class_2 = Local
 end
-takesClass(_class_3)
+takesClass(_class_2)
 local Later
 local function usesLater()
 	return Later

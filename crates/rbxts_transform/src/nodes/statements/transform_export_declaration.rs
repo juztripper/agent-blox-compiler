@@ -1,6 +1,6 @@
 //! `nodes/statements/transformExportDeclaration.ts`
 
-use rbxts_luau::{AssignmentOperator, BinaryOperator, Expr, Stmt, create};
+use rbxts_luau::{AssignmentOperator, BinaryOperator, ElseBody, Expr, Stmt, create};
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
@@ -8,10 +8,12 @@ use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::statements::transform_import_declaration::check_import_attributes;
 use crate::nodes::transform_property_name::transform_property_name;
+use crate::shared::diagnostics::warnings;
 use crate::util::clean_module_name::clean_module_name;
 use crate::util::create_import_expression::create_import_expression;
-use crate::util::symbols::is_symbol_of_value;
-use crate::util::traversal::source_file_of;
+use crate::util::create_string_from_literal::create_string_from_value;
+use crate::util::symbols::{changes_after_load, get_original_symbol_of_node, is_symbol_mutable, is_symbol_of_value};
+use crate::util::traversal::{get_ancestor, source_file_of};
 
 fn is_export_specifier_value(state: &mut TransformState<'_>, element: P<Node>) -> bool {
     if element.as_export_specifier().is_type_only {
@@ -46,6 +48,43 @@ pub(crate) fn count_import_exp_uses(state: &mut TransformState<'_>, export_claus
         }
         _ => 1,
     }
+}
+
+/// rbxts-rs: warns if the variable that `name` exports can still change in its module: the exports table gets a copy.
+fn warn_if_copied(state: &mut TransformState<'_>, node: P<Node>, name: P<Node>) {
+    if let Some(original) = get_original_symbol_of_node(state.checker, name)
+        && changes_after_load(state, original)
+    {
+        state.add_diagnostic(warnings::export_let_copied(node, original.name()));
+    }
+}
+
+/// rbxts-rs: for `export * from`, the names that the file exports itself and has in its exports table by now. JavaScript
+/// keeps those, and roblox-ts overwrites them. (Other names of its own go into the table at the end of the file.)
+fn own_exports_of_star(state: &mut TransformState<'_>, node: P<Node>, module_specifier: P<Node>) -> Vec<&'static str> {
+    let Some(module_symbol) = get_original_symbol_of_node(state.checker, module_specifier) else { return Vec::new() };
+    let file = source_file_of(node);
+    let mut names = Vec::new();
+    for &star_export in state.get_module_exports(module_symbol).iter() {
+        let own =
+            file.as_node().symbol().and_then(|s| s.exports().and_then(|exports| exports.lookup(star_export.name())));
+        let Some(own) = own else {
+            let original = state.checker.skip_alias(star_export);
+            if star_export.name() != "default" && changes_after_load(state, original) {
+                state.add_diagnostic(warnings::export_let_copied(node, original.name()));
+            }
+            continue;
+        };
+        let is_in_table = own.declarations().iter().any(|&d| {
+            let from = get_ancestor(d, |n| n.kind() == Kind::ExportDeclaration);
+            d.pos() < node.pos() && from.is_some_and(|from| from.as_export_declaration().module_specifier.is_some())
+        });
+        let original = state.checker.skip_alias(own);
+        if (is_in_table || is_symbol_mutable(state, original)) && is_symbol_of_value(original) {
+            names.push(own.name());
+        }
+    }
+    names
 }
 
 fn transform_export_from(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
@@ -86,6 +125,7 @@ fn transform_export_from(state: &mut TransformState<'_>, node: P<Node>) -> Vec<S
                         specifier.property_name.unwrap_or(specifier.name),
                     );
                     statements.extend(name_prereqs.statements);
+                    warn_if_copied(state, element, specifier.name);
                     statements.push(create::assignment(
                         create::computed_index(module_id.clone(), export_name),
                         AssignmentOperator::Assign,
@@ -107,18 +147,27 @@ fn transform_export_from(state: &mut TransformState<'_>, node: P<Node>) -> Vec<S
         }
         None => {
             // export * from "./module";
+            let own_names = own_exports_of_star(state, node, module_specifier);
             let key_id = temp_id("k");
             let value_id = temp_id("v");
+            let mut body = vec![create::assignment(
+                create::computed_index(module_id, Expr::TemporaryIdentifier(key_id.clone())),
+                AssignmentOperator::Assign,
+                Expr::TemporaryIdentifier(value_id.clone()),
+            )];
+            let is_other = own_names
+                .into_iter()
+                .map(|name| create::binary(key_id.clone().into(), BinaryOperator::Ne, create_string_from_value(name)))
+                .reduce(|a, b| create::binary(a, BinaryOperator::And, b));
+            if let Some(is_other) = is_other {
+                body = vec![create::if_stmt(is_other, body, ElseBody::default())];
+            }
             statements.push(create::for_in(
-                vec![key_id.clone().into(), value_id.clone().into()],
+                vec![key_id.into(), value_id.into()],
                 // importExp may be `nil` in .d.ts files, so default to `{}`; boolean `or` is safe, because
                 // importExp can only be a table if not `nil`
                 create::binary(import_exp, BinaryOperator::Or, create::map(Vec::new())),
-                vec![create::assignment(
-                    create::computed_index(module_id, Expr::TemporaryIdentifier(key_id)),
-                    AssignmentOperator::Assign,
-                    Expr::TemporaryIdentifier(value_id),
-                )],
+                body,
             ));
         }
     }

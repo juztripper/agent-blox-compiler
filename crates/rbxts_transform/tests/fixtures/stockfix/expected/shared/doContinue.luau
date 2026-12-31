@@ -35,11 +35,7 @@ local function temporaries()
 		if _shouldCheck then
 			local _original = i
 			i += 1
-			local _condition = _original < 3
-			if _condition then
-				_condition = i ~= 100
-			end
-			if not _condition then
+			if not (_original < 3 and i ~= 100) then
 				break
 			end
 		else
@@ -63,13 +59,9 @@ local function negated()
 			if value == 2 then
 				continue
 			end
-			local _condition = value
-			if _condition == nil then
-				_condition = 0
-			end
-			table.insert(log, _condition)
+			table.insert(log, value or 0)
 		end
-	until (table.remove(queue, 1) == nil or #queue == 0)
+	until table.remove(queue, 1) == nil or #queue == 0
 	return log
 end
 -- through a switch and a try statement, with a loop inside that has its own `continue`

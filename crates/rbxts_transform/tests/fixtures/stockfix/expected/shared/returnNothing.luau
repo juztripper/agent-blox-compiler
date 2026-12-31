@@ -7,15 +7,7 @@ local function pair()
 end
 local function count(f)
 	local a, b = f()
-	local _condition = a
-	if _condition == nil then
-		_condition = "none"
-	end
-	local _condition_1 = b
-	if _condition_1 == nil then
-		_condition_1 = "none"
-	end
-	return { select("#", f()), _condition, _condition_1 }
+	return { select("#", f()), a or "none", b or "none" }
 end
 local function asserted()
 	local nothing = nil
@@ -55,11 +47,7 @@ local function voidCall(log)
 		return unpack(_value)
 	end
 	local a = f()
-	local _condition = a
-	if _condition == nil then
-		_condition = "none"
-	end
-	local _array = { _condition }
+	local _array = { a or "none" }
 	table.move(log, 1, #log, 2, _array)
 	return _array
 end
@@ -82,14 +70,11 @@ local function optional(stored)
 		end
 		return unpack(looseStored)
 	end), count(function()
-		local _condition = looseStored
-		if _condition == nil then
-			_condition = stored or nil
-		end
-		if _condition == nil then
+		local _value = if looseStored == nil then stored or nil else looseStored
+		if _value == nil then
 			return nil
 		end
-		return unpack(_condition)
+		return unpack(_value)
 	end) }
 end
 local function conditional(some)
@@ -106,7 +91,7 @@ local function conditional(some)
 		end
 		return unpack(_value)
 	end), count(function()
-		local _value = (some and { pair() }) or nil
+		local _value = some and { pair() } or nil
 		if _value == nil then
 			return nil
 		end

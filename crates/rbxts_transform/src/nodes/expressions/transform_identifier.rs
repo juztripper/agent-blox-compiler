@@ -1,16 +1,17 @@
 //! `nodes/expressions/transformIdentifier.ts`
 
 use rbxts_luau::{Expr, create};
-use tsrs_ast::{Kind, ModifierFlags, Node, NodeFlags, Symbol};
+use tsrs_ast::{Kind, ModifierFlags, Node, NodeFlags, Symbol, SymbolFlags};
 use tsrs_core::P;
 
 use crate::classes::macro_manager::symbol_names;
 use crate::classes::transform_state::TransformState;
 use crate::shared::diagnostics::errors;
+use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
 use crate::util::evaluation::bindings::get_binding_key;
 use crate::util::evaluation::builtins::try_mark_builtin_library;
 use crate::util::evaluation::facts::{mark_binding, set_call_effects};
-use crate::util::symbols::{get_extends_node, is_block_like, is_namespace, is_symbol_mutable};
+use crate::util::symbols::{get_extends_node, is_block_like, is_namespace, is_symbol_mutable, local_identifier};
 use crate::util::traversal::{
     get_ancestor, has_declare_modifier, has_syntactic_modifier, is_ancestor_of, skip_downwards, skip_upwards,
 };
@@ -30,14 +31,10 @@ pub fn identifier_symbol(state: &mut TransformState<'_>, node: P<Node>) -> Optio
 pub fn transform_identifier_defined(state: &mut TransformState<'_>, node: P<Node>) -> Expr {
     let symbol = identifier_symbol(state, node).expect("a defined identifier has a symbol");
 
-    if let Some(replacement_id) = state.symbol_to_id_map.get(&symbol).cloned() {
-        let mut identifier = Expr::TemporaryIdentifier(replacement_id);
-        let key = get_binding_key(state, symbol, node);
-        mark_binding(&mut identifier, symbol, key);
+    let mut identifier = local_identifier(state, symbol, node.text());
+    if !identifier.is_any_identifier() {
         return identifier;
     }
-
-    let mut identifier = create::id(node.text());
     let key = get_binding_key(state, symbol, node);
     mark_binding(&mut identifier, symbol, key);
     try_mark_builtin_library(state, node, &mut identifier);
@@ -216,6 +213,9 @@ pub fn transform_identifier(state: &mut TransformState<'_>, node: P<Node>) -> Ex
         state.add_diagnostic(errors::no_arguments(node));
     } else if symbol == state.macro_manager.get_symbol_or_throw(symbol_names::GLOBAL_THIS) {
         state.add_diagnostic(errors::no_global_this(node));
+    } else if Some(symbol) == state.macro_manager.get_symbol(symbol_names::SYMBOL) {
+        // rbxts-rs: roblox-ts writes `Symbol.iterator`, and there is no such global
+        state.add_diagnostic(errors::no_symbol(node));
     }
 
     if let Some(r#macro) = state.macro_manager.get_identifier_macro(state.checker, symbol) {
@@ -239,7 +239,8 @@ pub fn transform_identifier(state: &mut TransformState<'_>, node: P<Node>) -> Ex
     let parent = skip_upwards(node).parent().expect("an identifier has a parent");
     let is_callee =
         parent.kind() == Kind::CallExpression && parent.expression().is_some_and(|e| skip_downwards(e) == node);
-    if !is_callee && state.macro_manager.get_call_macro(state.checker, symbol).is_some() {
+    let is_call_macro = state.macro_manager.get_call_macro(state.checker, symbol).is_some();
+    if !is_callee && is_call_macro {
         state.add_diagnostic(errors::no_index_without_call(node));
         return Expr::None;
     }
@@ -254,7 +255,26 @@ pub fn transform_identifier(state: &mut TransformState<'_>, node: P<Node>) -> Ex
         return export_access;
     }
 
+    // rbxts-rs: a rest parameter without a table, for a plugin that compiles the argument of `f(...args)` itself
+    if state.forwarded_rests.contains(&symbol) {
+        return create::array(vec![create::var_args()]);
+    }
+
+    // rbxts-rs: `a` in `enum E { a = f(), b = a + 1 }` is `E.a` (roblox-ts reads a variable that doesn't exist)
+    if symbol.flags().intersects(SymbolFlags::EnumMember)
+        && let Some(member) = symbol.value_declaration()
+        && let Some(declaration) = member.parent().filter(|parent| parent.kind() == Kind::EnumDeclaration)
+    {
+        let table = transform_identifier_defined(state, declaration.as_enum_declaration().name);
+        return create::computed_index(convert_to_indexable_expression(table), create::string(node.text()));
+    }
+
     check_identifier_hoist(state, node, symbol);
 
-    transform_identifier_defined(state, node)
+    let identifier = transform_identifier_defined(state, node);
+    if !is_call_macro && matches!(&identifier, Expr::Identifier(id) if !rbxts_luau::is_valid_identifier(&id.name)) {
+        // rbxts-rs: a `declare`d global, as every variable has a valid name by now (roblox-ts crashes)
+        state.add_diagnostic(errors::no_invalid_identifier(node));
+    }
+    identifier
 }

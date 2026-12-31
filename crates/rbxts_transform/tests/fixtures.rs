@@ -105,8 +105,8 @@
 //!   which differs from stock roblox-ts's exactly by those fixes, and `runtime/check.luau` runs it with Lune (when
 //!   `lune` is on the PATH) against JavaScript's results for the same calls (`runtime/<file>.luau`).
 //!   `tests/error_fixtures/jsx_entity` holds an input stock roblox-ts crashes on, which rbxts-rs reports as errors
-//!   (outside `tests/fixtures`, whose builds must succeed), and `tests/error_fixtures/binding_names` the names of loop
-//!   variables that roblox-ts crashes on.
+//!   (outside `tests/fixtures`, whose builds must succeed), and `tests/error_fixtures/unsupported` code that is
+//!   refused, with the errors.
 //!   `tests/error_fixtures/tuple_mistakes` the mistakes with a `LuaTuple` that stay errors,
 //!   and `mixed_array_index` reads of what may be an array or not, which roblox-ts compiles for one of the two.
 //! - `transform_order`: imports, a triple-slash reference, a module augmentation, an ambient module import, a
@@ -267,9 +267,22 @@ fn reported(report: &CompileReport, root: &Path) -> Vec<String> {
     lines
 }
 
+/// [`reported`], without the warnings that `warnings.txt` next to `expected` lists (the first line of each), and with
+/// those of them that the build didn't give.
+fn reported_but_warnings_of(expected: &Path, report: &CompileReport, root: &Path) -> Vec<String> {
+    let mut lines = reported(report, root);
+    for warning in std::fs::read_to_string(expected.with_file_name("warnings.txt")).unwrap_or_default().lines() {
+        match lines.iter().position(|line| line.lines().next() == Some(warning)) {
+            Some(i) => drop(lines.remove(i)),
+            None => lines.push(format!("missing: {warning}")),
+        }
+    }
+    lines
+}
+
 /// The build of `root` against `expected`: every failure, one entry each.
 fn compare(report: &CompileReport, root: &Path, expected: &Path) -> Vec<String> {
-    let mut failures = reported(report, root);
+    let mut failures = reported_but_warnings_of(expected, report, root);
     let mut produced = Vec::new();
     for file in &report.files {
         let relative = Path::new(&file.out_path)
@@ -323,7 +336,7 @@ fn is_build_info(path: &str) -> bool {
 /// project; `expected/` is the tree of the only root `out`, else holds one tree per root at the same relative path.
 /// Build infos are left out.
 fn compare_tree(report: &CompileReport, root: &Path, expected: &Path, roots: &[&str]) -> Vec<String> {
-    let mut failures = reported(report, root);
+    let mut failures = reported_but_warnings_of(expected, report, root);
     for &out_root in roots {
         let expected = if roots == ["out"] { expected.to_owned() } else { expected.join(out_root) };
         let prefix = if roots == ["out"] { String::new() } else { format!("{out_root}/") };
@@ -637,21 +650,79 @@ fn reported_errors(fixture: &str, file: &str) -> Option<Vec<String>> {
     Some(found)
 }
 
-/// Names that Luau can't have, in every place that binds a loop variable (roblox-ts crashes on some): an error at the
-/// name, which says it.
+/// Each error and warning of `tests/error_fixtures/unsupported` is where a comment `^ text` points and says so, and
+/// there are no others.
 #[test]
-fn stockfix_binding_names() {
-    let Some(found) = reported_errors("binding_names", "loops.ts") else { return };
-    let expected =
-        [(3, "$i"), (6, "$k"), (6, "end"), (9, "until"), (17, "next"), (20, "type"), (23, "$x"), (26, "nil")];
-    let expected = expected.map(|(line, name)| {
-        let message = match name {
-            "next" | "type" => "Cannot use identifier reserved for compiler internal usage.",
-            _ => "Invalid Luau identifier!",
-        };
-        format!("{line} {name}: {message} Suggestion: Give `{name}` another name.")
-    });
-    assert_eq!(found, expected);
+fn unsupported() {
+    let node_modules = match node_modules() {
+        Ok(path) => path,
+        Err(why) => return skip("unsupported", &why),
+    };
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/error_fixtures/unsupported");
+    let mut project = TempProject::copy_of(&fixture, "unsupported");
+    project.link("node_modules", &node_modules);
+    let report = build(&project.root, false, &[]);
+    let mut failures = Vec::new();
+    for file in &report.files {
+        let name = Path::new(&file.file_name).file_name().unwrap();
+        assert!(file.internal_errors.is_empty() && !file.written, "{:?}", file.internal_errors);
+        let source = std::fs::read_to_string(fixture.join("src/shared").join(name)).unwrap();
+        let mut expected = Vec::new();
+        let mut code_line = 0;
+        for (i, line) in source.lines().enumerate() {
+            match line.trim_start().strip_prefix("//").map(str::trim_start).and_then(|c| c.strip_prefix("^ ")) {
+                Some(text) => expected.push((code_line, line.chars().take_while(|&c| c != '^').count(), text)),
+                None => code_line = i,
+            }
+        }
+        for d in &file.diagnostics {
+            let before = &source[..d.pos().unwrap() as usize];
+            let line = before.matches('\n').count();
+            let column = before[before.rfind('\n').map_or(0, |i| i + 1)..].chars().count();
+            let message = flatten_diagnostic_message(*d, "\n");
+            match expected.iter().position(|&(l, c, text)| l == line && c == column && message.contains(text)) {
+                Some(i) => drop(expected.remove(i)),
+                None => failures.push(format!("not expected: {name:?}:{}:{} {message}", line + 1, column + 1)),
+            }
+        }
+        failures.extend(expected.iter().map(|(l, c, text)| format!("missing: {name:?}:{}:{} {text}", l + 1, c + 1)));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A file that Luau can't load is an error at the statement, which names the function. roblox-ts builds it.
+#[test]
+fn luau_limits() {
+    let node_modules = match node_modules() {
+        Ok(path) => path,
+        Err(why) => return skip("luau_limits", &why),
+    };
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/error_fixtures/unsupported");
+    let mut project = TempProject::copy_of(&fixture, "luau_limits");
+    project.link("node_modules", &node_modules);
+    let folder = project.root.join("src/shared");
+    std::fs::remove_dir_all(&folder).unwrap();
+    std::fs::create_dir_all(&folder).unwrap();
+    // each `filter` leaves its variables in the function
+    let filters =
+        |count: usize| (0..count).map(|i| format!("\t\tprint(list.filter(x => x > {i}));\n")).collect::<String>();
+    let class = |count| format!("export class Shop {{\n\topen(list: number[]) {{\n{}\t}}\n}}\n", filters(count));
+    std::fs::write(folder.join("fits.ts"), format!("print(1);\n{}", class(60))).unwrap();
+    std::fs::write(folder.join("large.ts"), format!("print(1);\n{}", class(120))).unwrap();
+    let report = build(&project.root, false, &[]);
+    for file in &report.files {
+        let messages: Vec<_> = file.diagnostics.iter().map(|d| flatten_diagnostic_message(*d, "\n")).collect();
+        if file.file_name.ends_with("fits.ts") {
+            assert!(messages.is_empty(), "{messages:?}");
+            continue;
+        }
+        let [message] = &messages[..] else { panic!("one error, not {messages:?}") };
+        assert_eq!(file.diagnostics[0].pos(), Some("print(1);\n".len() as u32));
+        for part in ["Out of local registers", "exceeded limit 200", "in `function Shop:open(list)`", "Split this"] {
+            assert!(message.contains(part), "{message}");
+        }
+    }
+    assert_eq!(report.files.len(), 2);
 }
 
 /// What `stockfix/src/shared/luauTuples.ts` may do with Luau code is a mistake with a TypeScript function. A misplaced

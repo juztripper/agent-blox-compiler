@@ -1,11 +1,12 @@
 //! `nodes/transformOptionalChain.ts`: property accesses, element accesses and calls, flattened into a chain so
 //! that `?.` links get their nil checks.
 
-use rbxts_luau::{AssignmentOperator, BinaryOperator, ElseBody, Expr, Stmt, create, globals};
+use rbxts_luau::{AssignmentOperator, BinaryOperator, Effects, ElseBody, Expr, Stmt, create, globals};
+use rustc_hash::FxHashMap;
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
-use crate::classes::prereqs::{Prereqs, is_same_temp};
+use crate::classes::prereqs::{Prereqs, as_any_identifier, is_same_temp, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_call_expression::{
     PropertyKey, transform_call_expression_inner, transform_element_call_access,
@@ -18,11 +19,14 @@ use crate::plugins::backend::{OptionalCall, OptionalReceiver};
 use crate::shared::diagnostics::errors;
 use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
 use crate::util::ensure_transform_order::transform_arguments;
-use crate::util::evaluation::effects::{can_discard, get_effects};
+use crate::util::evaluation::effects::{can_discard, effects_commute, get_effects, get_effects_of_statements};
+use crate::util::evaluation::facts::is_constant_reference;
+use crate::util::evaluation::substitute::{substitute_expr, substitute_stmts};
 use crate::util::is_method::is_method;
-use crate::util::symbols::is_used_as_statement;
+use crate::util::symbols::{is_used_as_statement, readable_name};
 use crate::util::traversal::skip_downwards;
-use crate::util::types::get_first_defined_symbol;
+use crate::util::types::{can_be_false, get_first_defined_symbol};
+use crate::util::value_to_id_str::value_to_id_str;
 use crate::util::wrap_expression_statement::wrap_expression_statement;
 use crate::util::wrap_return_if_lua_tuple::wrap_return_if_lua_tuple;
 use rbxts_plugin::AccessPosition;
@@ -250,178 +254,287 @@ pub(crate) fn temp_name_for(state: &TransformState<'_>, node: P<Node>) -> String
             if parent.kind() == Kind::VariableDeclaration
                 && parent.name().is_some_and(|n| n.kind() == Kind::Identifier) =>
         {
-            parent.name().unwrap().text().to_owned()
+            readable_name(parent.name().unwrap().text())
         }
         _ => "result".to_owned(),
     }
 }
 
-fn create_or_set_temp_id(
-    state: &TransformState<'_>,
-    prereqs: &mut Prereqs,
-    temp_id: Option<Expr>,
-    expression: Expr,
-    node: P<Node>,
-) -> Expr {
-    match temp_id {
-        None => prereqs.push_to_var(expression, &temp_name_for(state, node)),
-        Some(temp_id) => {
-            if !is_same_temp(&temp_id, &expression) {
-                prereqs.push(create::assignment(temp_id.clone(), AssignmentOperator::Assign, expression));
-            }
-            temp_id
+/// rbxts-rs: a name for the variable that holds a link's receiver: what was read last (`_humanoid`), or what the whole
+/// chain is for.
+fn receiver_name(state: &TransformState<'_>, chain: &[ChainItem], index: usize, base: &Expr) -> String {
+    let member = match index.checked_sub(1).map(|i| chain[i].kind) {
+        Some(ChainItemKind::PropertyAccess { name }) if rbxts_luau::is_valid_identifier(name) => {
+            name[..1].to_lowercase() + &name[1..]
         }
+        Some(_) => String::new(),
+        None => value_to_id_str(base),
+    };
+    if member.is_empty() { temp_name_for(state, chain[chain.len() - 1].node) } else { member }
+}
+
+/// rbxts-rs: whether a link's receiver can be `false`, so that only `~= nil` tells whether the chain goes on.
+fn receiver_can_be_false(state: &mut TransformState<'_>, item: &ChainItem) -> bool {
+    let node = if item.is_compound_call() { item.access() } else { item.node };
+    let t = state.get_type(node.expression().expect("a link has a receiver"));
+    can_be_false(state, t)
+}
+
+fn nil_check(receiver: Expr, can_be_false: bool) -> Expr {
+    if can_be_false { create::binary(receiver, BinaryOperator::Ne, Expr::Nil) } else { receiver }
+}
+
+/// rbxts-rs: `receiver and value`, or `if receiver ~= nil then value else nil` where the receiver can be `false`.
+fn guarded(receiver: Expr, can_be_false: bool, value: Expr) -> Expr {
+    if can_be_false {
+        create::if_expr(nil_check(receiver, true), value, Expr::Nil)
+    } else {
+        create::binary(receiver, BinaryOperator::And, value)
     }
 }
 
-fn create_nil_check(temp_id: Expr, statements: Vec<Stmt>) -> Stmt {
-    create::if_stmt(create::binary(temp_id, BinaryOperator::Ne, Expr::Nil), statements, ElseBody::default())
+/// rbxts-rs: whether a chain can read the variable `base` each time instead of a copy: nothing that runs in between
+/// assigns to it.
+fn needs_no_copy(base: &Expr, effects: &Effects) -> bool {
+    base.is_any_identifier() && effects_commute(&get_effects(base), effects)
 }
 
-fn transform_optional_chain_inner(
+/// The links after the one at `index`, up to the next `?.`, which is `index` then.
+fn transform_unconditional_links(
+    state: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    chain: &[ChainItem],
+    mut value: Expr,
+    index: &mut usize,
+) -> Expr {
+    *index += 1;
+    while let Some(next) = chain.get(*index)
+        && !next.optional
+        && !next.call_optional()
+    {
+        value = transform_chain_item(state, prereqs, value, next);
+        *index += 1;
+    }
+    value
+}
+
+/// The links from `index` on, applied to `base`.
+///
+/// rbxts-rs: roblox-ts keeps the value of the whole chain in one variable and nests an `if` statement for each `?.`.
+/// Here each `?.` is an expression, `part and part.Name`. A receiver that isn't a variable gets a local of its own, so
+/// that no member is read twice. Where a link needs statements, which only run if there is a receiver, it is an `if`
+/// statement too, and so is a chain whose value nobody uses.
+fn transform_links(
+    state: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    chain: &[ChainItem],
+    base: Expr,
+    index: usize,
+) -> Expr {
+    transform_links_with(state, prereqs, chain, base, false, index)
+}
+
+/// [`transform_links`]; `is_guarded`: `base` is `nil` where the chain has ended before the link `index`.
+fn transform_links_with(
+    state: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    chain: &[ChainItem],
+    mut base: Expr,
+    mut is_guarded: bool,
+    mut index: usize,
+) -> Expr {
+    let is_used = !is_used_as_statement(state, chain[chain.len() - 1].node);
+    while let Some(item) = chain.get(index) {
+        if item.call_optional() {
+            return transform_optional_call(state, prereqs, chain, base, is_guarded, index);
+        }
+        if !item.optional {
+            base = transform_chain_item(state, prereqs, base, item);
+            index += 1;
+            continue;
+        }
+
+        let can_be_false = receiver_can_be_false(state, item);
+        let temp = temp_id(receiver_name(state, chain, index, &base));
+        let mut branch = Prereqs::new();
+        let value = transform_chain_item(state, &mut branch, temp.clone().into(), item);
+        let mut value = transform_unconditional_links(state, &mut branch, chain, value, &mut index);
+
+        if branch.statements.is_empty() && !value.is_none() && (is_used || index < chain.len()) {
+            let receiver = if needs_no_copy(&base, &get_effects(&value)) {
+                substitute_expr(&mut value, &FxHashMap::from_iter([(temp.id, base.clone())]));
+                base
+            } else {
+                prereqs.push(create::local(temp.clone(), Some(base)));
+                temp.into()
+            };
+            base = guarded(receiver, can_be_false, value);
+            is_guarded = true;
+            continue;
+        }
+
+        let mut rest = transform_links(state, &mut branch, chain, value, index);
+        if is_used && !rest.is_none() {
+            // the variable of the receiver becomes the value
+            let result = temp_id(temp_name_for(state, chain[chain.len() - 1].node));
+            let replacements = FxHashMap::from_iter([(temp.id, result.clone().into())]);
+            let mut statements = branch.statements;
+            substitute_stmts(&mut statements, &replacements);
+            substitute_expr(&mut rest, &replacements);
+            if !matches!(&rest, Expr::TemporaryIdentifier(id) if id.id == result.id) {
+                statements.push(create::assignment(result.clone().into(), AssignmentOperator::Assign, rest));
+            }
+            prereqs.push(create::local(result.clone(), Some(base)));
+            prereqs.push(create::if_stmt(
+                nil_check(result.clone().into(), can_be_false),
+                statements,
+                ElseBody::default(),
+            ));
+            return result.into();
+        }
+        if !can_discard(&get_effects(&rest)) {
+            // a macro can leave effects inside a non-call expression
+            branch.push_list(wrap_expression_statement(rest));
+        }
+        let mut statements = branch.statements;
+        let receiver = if needs_no_copy(&base, &get_effects_of_statements(&statements)) {
+            substitute_stmts(&mut statements, &FxHashMap::from_iter([(temp.id, base.clone())]));
+            base
+        } else {
+            prereqs.push(create::local(temp.clone(), Some(base)));
+            temp.into()
+        };
+        prereqs.push(create::if_stmt(nil_check(receiver, can_be_false), statements, ElseBody::default()));
+        return Expr::None;
+    }
+    base
+}
+
+/// The link `index`, a call that is optional itself (`a.f?.()`, `a?.f?.()`), and the links after it: the callee is read
+/// into a variable, and called inside of a nil check. `base` is `nil` where the chain has ended before (`is_guarded`).
+fn transform_optional_call(
     state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
     chain: &[ChainItem],
     mut base_expression: Expr,
-    mut temp_id: Option<Expr>,
-    index: usize,
+    is_guarded: bool,
+    mut index: usize,
 ) -> Expr {
-    let Some(item) = chain.get(index) else { return base_expression };
+    let item = &chain[index];
+    let has_optional_receiver = item.optional || is_guarded;
     let last_node = chain[chain.len() - 1].node;
-    if item.optional || (item.is_compound_call() && item.call_optional()) {
-        let mut is_method_call = false;
-        let mut is_super_call = false;
-        let mut self_param: Option<Expr> = None;
-        // rbxts-rs: an optional call's callee is read from its receiver into the temporary after the call was
-        // offered to plugins, so that a receiver `compile_receiver` binds is declared before that read
-        let mut callee_read: Option<(Expr, PropertyKey)> = None;
-        // the statements of a computed key with an optional receiver: placed inside the receiver's nil check, before
-        // the callee read (`a?.[k()]?.()` does not run `k()` for a nil `a`)
-        let mut key_statements: Vec<Stmt> = Vec::new();
-
-        if item.is_compound_call() {
-            is_method_call = is_method(state, item.access());
-            is_super_call = tsrs_ast::is_super_property(item.access());
-
-            if item.call_optional() && is_method_call && !is_super_call {
-                let param = prereqs.push_to_var(base_expression, "self");
-                self_param = Some(param.clone());
-                base_expression = param;
-            }
-
-            if item.optional {
-                let temp = create_or_set_temp_id(state, prereqs, temp_id.take(), base_expression, last_node);
-                temp_id = Some(temp.clone());
-                base_expression = temp;
-            }
-
-            if item.call_optional() {
-                let key = match item.kind {
-                    ChainItemKind::ElementCall { expression, .. } => {
-                        // the key belongs after the receiver's nil check and before the callee's
-                        let mut key_prereqs = Prereqs::new();
-                        let (base, key) =
-                            transform_element_call_access(state, &mut key_prereqs, expression, base_expression);
-                        base_expression = base;
-                        if item.optional {
-                            key_statements = key_prereqs.statements;
-                        } else {
-                            prereqs.push_list(key_prereqs.statements);
-                        }
-                        key
-                    }
-                    ChainItemKind::PropertyCall { expression, name, .. } => {
-                        // rbxts-rs: a plugin's `property_key` for the callee
-                        match crate::plugins::dispatch::rewritten_key(state, expression, AccessPosition::Callee) {
-                            Some(key) => crate::plugins::dispatch::rewritten_callee_key(state, expression, &key),
-                            None => PropertyKey::Name(name.to_owned()),
-                        }
-                    }
-                    _ => unreachable!("not a compound call"),
-                };
-                callee_read = Some((base_expression, key));
-                base_expression = Expr::None;
-            }
-        }
-
-        // receiver initialization may need its own nil check before the optional call
-        let mut receiver_prereqs = Prereqs::new();
-        // (an optional call's callee read is placed after the call is lowered, below)
-        let (temp, declared) = match &callee_read {
-            Some(_) => match temp_id.take() {
-                Some(temp) => (temp, false),
-                None => {
-                    (Expr::TemporaryIdentifier(crate::classes::prereqs::temp_id(temp_name_for(state, last_node))), true)
-                }
-            },
-            None => {
-                (create_or_set_temp_id(state, &mut receiver_prereqs, temp_id.take(), base_expression, last_node), false)
-            }
-        };
-        temp_id = Some(temp.clone());
-
-        let mut branch_prereqs = Prereqs::new();
-        let new_expression: Option<Expr> = if let Some((receiver, _)) = &callee_read {
-            let call = OptionalCall {
-                function: temp.clone(),
-                self_arg: match (is_method_call, is_super_call) {
-                    (true, true) => Some(globals::self_()),
-                    (true, false) => Some(self_param.clone().expect("a method call has a self parameter")),
-                    (false, _) => None,
-                },
-                receiver: match (is_super_call, &self_param) {
-                    (true, _) => OptionalReceiver::Super,
-                    (false, Some(param)) => OptionalReceiver::Bound(param.clone()),
-                    (false, None) => OptionalReceiver::Unbound(receiver.clone()),
-                },
-            };
-            // rbxts-rs: offered to plugins inside the nil check on the callee (docs/design.md, "Plugins")
-            crate::plugins::dispatch::lower_optional_call(state, &mut branch_prereqs, item, &call)
-        } else {
-            Some(transform_chain_item(state, &mut branch_prereqs, temp.clone(), item))
-        };
-        let new_value = match new_expression {
-            Some(e) => transform_optional_chain_inner(state, &mut branch_prereqs, chain, e, temp_id.clone(), index + 1),
-            None => Expr::None,
-        };
-        let is_used = !new_value.is_none() && !is_used_as_statement(state, item.node);
-
-        if !is_same_temp(&temp, &new_value) && is_used {
-            branch_prereqs.push(create::assignment(temp.clone(), AssignmentOperator::Assign, new_value));
-        } else if !can_discard(&get_effects(&new_value)) {
-            // a macro can leave effects inside a non-call expression
-            branch_prereqs.push_list(wrap_expression_statement(new_value));
-        }
-
-        if let Some((mut receiver, key)) = callee_read {
-            receiver_prereqs.push_list(key_statements);
-            // a receiver bound by `compile_receiver` is declared first, and the callee read from it
-            if let Some((bound, binding)) = state.plugin_file.optional_receivers.remove(&item.node) {
-                receiver_prereqs.push(binding);
-                receiver = bound;
-            }
-            let callee = read_callee(receiver, key);
-            if declared {
-                let Expr::TemporaryIdentifier(id) = &temp else { unreachable!("a new temporary") };
-                receiver_prereqs.push(create::local(id.clone(), Some(callee)));
-            } else {
-                receiver_prereqs.push(create::assignment(temp.clone(), AssignmentOperator::Assign, callee));
-            }
-        }
-
-        receiver_prereqs.push(create_nil_check(temp.clone(), branch_prereqs.statements));
-
-        if item.is_compound_call() && item.optional && item.call_optional() {
-            prereqs.push(create_nil_check(temp.clone(), receiver_prereqs.statements));
-        } else {
-            prereqs.push_list(receiver_prereqs.statements);
-        }
-
-        if is_used { temp } else { Expr::None }
-    } else {
-        let next = transform_chain_item(state, prereqs, base_expression, item);
-        transform_optional_chain_inner(state, prereqs, chain, next, temp_id, index + 1)
+    let is_method_call = is_method(state, item.access());
+    let is_super_call = tsrs_ast::is_super_property(item.access());
+    // rbxts-rs: a `const` is its own copy
+    if (has_optional_receiver || (is_method_call && !is_super_call))
+        && !(base_expression.is_any_identifier() && is_constant_reference(&base_expression))
+    {
+        let name = receiver_name(state, chain, index, &base_expression);
+        base_expression = prereqs.push_to_var(base_expression, &name);
     }
+    let base = base_expression.clone();
+    let self_param = (is_method_call && !is_super_call).then(|| base.clone());
+
+    // the statements of a computed key with an optional receiver: placed inside the receiver's nil check, before
+    // the callee read (`a?.[k()]?.()` does not run `k()` for a nil `a`)
+    let mut key_statements: Vec<Stmt> = Vec::new();
+    let key = match item.kind {
+        ChainItemKind::ElementCall { expression, .. } => {
+            // the key belongs after the receiver's nil check and before the callee's
+            let mut key_prereqs = Prereqs::new();
+            let (base, key) = transform_element_call_access(state, &mut key_prereqs, expression, base_expression);
+            base_expression = base;
+            if has_optional_receiver {
+                key_statements = key_prereqs.statements;
+            } else {
+                prereqs.push_list(key_prereqs.statements);
+            }
+            key
+        }
+        ChainItemKind::PropertyCall { expression, name, .. } => {
+            // rbxts-rs: a plugin's `property_key` for the callee
+            match crate::plugins::dispatch::rewritten_key(state, expression, AccessPosition::Callee) {
+                Some(key) => crate::plugins::dispatch::rewritten_callee_key(state, expression, &key),
+                None => PropertyKey::Name(name.to_owned()),
+            }
+        }
+        _ => unreachable!("not a compound call"),
+    };
+    let mut receiver = base_expression;
+
+    let is_used = !is_used_as_statement(state, last_node);
+    let callee_type = state.get_type(item.access());
+    let can_be_false = can_be_false(state, callee_type);
+    let name = match &key {
+        PropertyKey::Name(name) if rbxts_luau::is_valid_identifier(name) => name.clone(),
+        _ => temp_name_for(state, last_node),
+    };
+    let temp: Expr = temp_id(name).into();
+
+    let call = OptionalCall {
+        function: temp.clone(),
+        self_arg: match (is_method_call, is_super_call) {
+            (true, true) => Some(globals::self_()),
+            (true, false) => Some(self_param.clone().expect("a method call has a self parameter")),
+            (false, _) => None,
+        },
+        receiver: match (is_super_call, &self_param) {
+            (true, _) => OptionalReceiver::Super,
+            (false, Some(param)) => OptionalReceiver::Bound(param.clone()),
+            (false, None) => OptionalReceiver::Unbound(receiver.clone()),
+        },
+    };
+    // rbxts-rs: offered to plugins inside the nil check on the callee (docs/design.md, "Plugins")
+    let mut branch = Prereqs::new();
+    let value = crate::plugins::dispatch::lower_optional_call(state, &mut branch, item, &call);
+    let value = value.map(|value| transform_unconditional_links(state, &mut branch, chain, value, &mut index));
+
+    // the callee is read after the call was offered to plugins, so that a receiver `compile_receiver` binds is declared
+    // before that read
+    if let Some((bound, binding)) = state.plugin_file.optional_receivers.remove(&item.node) {
+        prereqs.push(binding);
+        receiver = bound;
+    }
+    let callee = read_callee(receiver, key);
+    let id = as_any_identifier(temp.clone());
+    if !has_optional_receiver {
+        prereqs.push(create::local(id, Some(callee)));
+    } else {
+        let base_can_be_false = receiver_can_be_false(state, item);
+        if key_statements.is_empty() {
+            // `local _callback = props and props.callback`
+            prereqs.push(create::local(id, Some(guarded(base, base_can_be_false, callee))));
+        } else {
+            prereqs.push(create::local(id, None));
+            key_statements.push(create::assignment(temp.clone(), AssignmentOperator::Assign, callee));
+            prereqs.push(create::if_stmt(nil_check(base, base_can_be_false), key_statements, ElseBody::default()));
+        }
+    }
+
+    // rbxts-rs: `_callback and _callback(value)`
+    if branch.statements.is_empty()
+        && let Some(value) = &value
+        && (is_used || index < chain.len())
+    {
+        let value = guarded(temp, can_be_false, value.clone());
+        return transform_links_with(state, prereqs, chain, value, true, index);
+    }
+
+    let value = match value {
+        Some(value) => transform_links(state, &mut branch, chain, value, index),
+        None => Expr::None,
+    };
+    let is_used = is_used && !value.is_none();
+    if is_used {
+        if !is_same_temp(&temp, &value) {
+            branch.push(create::assignment(temp.clone(), AssignmentOperator::Assign, value));
+        }
+    } else if !can_discard(&get_effects(&value)) {
+        // a macro can leave effects inside a non-call expression
+        branch.push_list(wrap_expression_statement(value));
+    }
+    prereqs.push(create::if_stmt(nil_check(temp.clone(), can_be_false), branch.statements, ElseBody::default()));
+    if is_used { temp } else { Expr::None }
 }
 
 /// `transformOptionalChain`
@@ -435,8 +548,8 @@ pub fn transform_optional_chain(state: &mut TransformState<'_>, prereqs: &mut Pr
     // rbxts-rs: plugins may claim a link before anything of the chain is compiled (docs/design.md, "Plugins"): the
     // expression hooks any link before the first `?.`, the call plugins the chain's first call
     if let Some((index, value)) = crate::plugins::dispatch::claim_chain_lazy(state, prereqs, &chain) {
-        return transform_optional_chain_inner(state, prereqs, &chain, value, None, index);
+        return transform_links(state, prereqs, &chain, value, index);
     }
     let base = transform_expression(state, prereqs, expression);
-    transform_optional_chain_inner(state, prereqs, &chain, base, None, 0)
+    transform_links(state, prereqs, &chain, base, 0)
 }

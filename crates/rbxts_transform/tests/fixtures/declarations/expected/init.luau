@@ -12,20 +12,10 @@ for _k, _v in TS.import(script, script, "util", "math") or {} do
 end
 exports.describe = TS.import(script, script, "util", "describe").describe
 local function configure(options)
-	local _object = {}
-	local _left = "name"
-	local _condition = options.name
-	if _condition == nil then
-		_condition = "default"
-	end
-	_object[_left] = _condition
-	local _left_1 = "size"
-	local _condition_1 = options.size
-	if _condition_1 == nil then
-		_condition_1 = native(1)
-	end
-	_object[_left_1] = _condition_1
-	return _object
+	return {
+		name = options.name or "default",
+		size = options.size or native(1),
+	}
 end
 local function origin()
 	return Vector.new(0, 0)

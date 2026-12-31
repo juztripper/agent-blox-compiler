@@ -15,7 +15,6 @@ use crate::shared::diagnostics::errors;
 use crate::util::create_string_from_literal::create_string_from_value;
 use crate::util::expression_might_mutate::expression_might_mutate;
 use crate::util::has_multiple_definitions::has_multiple_definitions;
-use crate::util::symbols::validate_identifier;
 use crate::util::traversal::has_syntactic_modifier;
 
 /// `state.typeChecker.getConstantValue(member)`.
@@ -28,6 +27,42 @@ fn get_constant_value(state: &mut TransformState<'_>, member: P<Node>) -> Option
 /// `needsInverseEntry`: every member but a string-valued one gets a reverse mapping.
 fn needs_inverse_entry(state: &mut TransformState<'_>, member: P<Node>) -> bool {
     !matches!(get_constant_value(state, member), Some(LiteralValue::String(_)))
+}
+
+/// rbxts-rs: an enum whose values are all known, as one table with another behind it for the names:
+///
+/// ```lua
+/// local Team = setmetatable({
+///     Red = 0,
+/// }, {
+///     __index = {
+///         [0] = "Red",
+///     },
+/// })
+/// ```
+///
+/// roblox-ts fills both tables one assignment at a time.
+fn numeric_enum_table(state: &mut TransformState<'_>, members: &[P<Node>]) -> Option<Expr> {
+    let mut values = Vec::with_capacity(members.len());
+    let mut names: Vec<(f64, Expr)> = Vec::new();
+    for &member in members {
+        let name = member.name().filter(|name| matches!(name.kind(), Kind::Identifier | Kind::StringLiteral))?;
+        let mut prereqs = Prereqs::new();
+        let key = transform_property_name(state, &mut prereqs, name);
+        match get_constant_value(state, member)? {
+            LiteralValue::String(value) => values.push((key, create_string_from_value(value))),
+            LiteralValue::Number(value) if value.0.is_finite() => {
+                // the last name of a value counts
+                names.retain(|&(other, _)| other != value.0);
+                names.push((value.0, key.clone()));
+                values.push((key, create::number(value.0)));
+            }
+            _ => return None,
+        }
+    }
+    let names = names.into_iter().map(|(value, name)| (create::number(value), name)).collect::<Vec<_>>();
+    let metatable = create::map(vec![(globals::strings::__index(), create::map(names))]);
+    Some(create::call(globals::setmetatable(), vec![create::map(values), metatable]))
 }
 
 /// `transformEnumDeclaration`
@@ -50,8 +85,6 @@ pub fn transform_enum_declaration(state: &mut TransformState<'_>, node: P<Node>)
         }
         return Vec::new();
     }
-
-    validate_identifier(state, declaration.name);
 
     let left = transform_identifier_defined(state, declaration.name);
     let is_hoisted = symbol.is_some_and(|s| state.is_hoisted.get(&s) == Some(&true));
@@ -76,6 +109,15 @@ pub fn transform_enum_declaration(state: &mut TransformState<'_>, node: P<Node>)
             create::assignment(left, AssignmentOperator::Assign, right)
         } else {
             create::local(as_any_identifier(left), Some(right))
+        });
+        return statements;
+    }
+
+    if let Some(value) = numeric_enum_table(state, members) {
+        statements.push(if is_hoisted {
+            create::assignment(left, AssignmentOperator::Assign, value)
+        } else {
+            create::local(as_any_identifier(left), Some(value))
         });
         return statements;
     }

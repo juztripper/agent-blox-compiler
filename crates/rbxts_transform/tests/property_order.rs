@@ -126,10 +126,13 @@ fn property_order_does_not_depend_on_checkers_or_rebuilds() {
         "the reference build's files against expected/"
     );
     for (path, text) in &expected {
-        if rbxts_test_support::update_expected(&fixture().join("expected").join(path), reference.0[path].as_bytes()) {
+        let produced = &reference.0[path];
+        if produced != text
+            && rbxts_test_support::update_expected(&fixture().join("expected").join(path), produced.as_bytes())
+        {
             continue;
         }
-        assert_eq!(&reference.0[path], text, "{path} against expected/");
+        assert_eq!(produced, text, "{path} against expected/");
     }
     let mut failures = Vec::new();
     for &config in &CONFIGS[1..] {

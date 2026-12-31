@@ -4,20 +4,14 @@
 local kv = 0
 local function keyPrerequisites(x)
 	kv = 0
-	local _r = x
-	if _r ~= nil then
+	local _x = x
+	local _r
+	if _x then
 		kv = 1
-		_r = _r.m
-		if _r ~= nil then
-			_r = _r()
-		end
+		_r = _x.m
 	end
-	local r = _r
-	local _condition = r
-	if _condition == nil then
-		_condition = -1
-	end
-	return { _condition, kv }
+	local r = _r and _r()
+	return { r or -1, kv }
 end
 -- a receiver that is not optional: the key comes after it
 local function keyAfterReceiver()
@@ -34,10 +28,7 @@ local function keyAfterReceiver()
 	local _exp = holder
 	holder = second
 	local _r = _exp.m
-	if _r ~= nil then
-		_r = _r()
-	end
-	local r = _r
+	local r = _r and _r()
 	return r
 end
 return {

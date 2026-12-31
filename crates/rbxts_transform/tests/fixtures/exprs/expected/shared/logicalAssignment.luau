@@ -44,25 +44,24 @@ local function asValues(h, x)
 		x = 7
 	end
 	local a = x
-	local _value = h.s
-	if not (_value ~= "" and _value) then
-		_value = "q"
-		h.s = _value
+	local b = h.s
+	if not (b ~= "" and b) then
+		b = "q"
+		h.s = b
 	end
-	local b = _value
-	local _value_1 = h.b
-	if _value_1 then
-		_value_1 = true
-		h.b = _value_1
+	local _value = h.b
+	if _value then
+		_value = true
+		h.b = _value
 	end
-	print(a, b, _value_1)
+	print(a, b, _value)
 	local _exp = h.child
-	local _value_2 = _exp.n
-	if _value_2 == nil then
-		_value_2 = make()
-		_exp.n = _value_2
+	local _value_1 = _exp.n
+	if _value_1 == nil then
+		_value_1 = make()
+		_exp.n = _value_1
 	end
-	return _value_2
+	return _value_1
 end
 -- a right side with prerequisites
 local function rightPrereqs(h)

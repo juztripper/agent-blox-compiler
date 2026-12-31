@@ -1,23 +1,13 @@
 -- Compiled with roblox-ts v3.0.0
 -- macros in optional chains, chained macros, macro values as operands, element access calls
 local function optional(maybeArr, maybeMap)
-	local _result = maybeArr
-	if _result ~= nil then
-		table.insert(_result, 1)
+	if maybeArr then
+		table.insert(maybeArr, 1)
 	end
-	local _size = maybeArr
-	if _size ~= nil then
-		_size = #_size
-	end
-	local size = _size
-	local _value = maybeMap
-	if _value ~= nil then
-		_value = _value.a
-	end
-	local value = _value
-	local _result_1 = maybeMap
-	if _result_1 ~= nil then
-		_result_1.b = 2
+	local size = maybeArr and #maybeArr
+	local value = maybeMap and maybeMap.a
+	if maybeMap then
+		maybeMap.b = 2
 	end
 	print(size, value)
 end
@@ -29,23 +19,22 @@ local function chained(set, map, arr)
 	map.b = 2
 	table.sort(arr)
 	-- ▼ ReadonlyArray.map ▼
-	local _newValue = table.create(#arr)
+	local sorted = table.create(#arr)
 	for _k, v in arr do
-		_newValue[_k] = v + 1
+		sorted[_k] = v + 1
 	end
 	-- ▲ ReadonlyArray.map ▲
-	local sorted = _newValue
 	-- ▼ ReadonlyArray.filter ▼
-	local _newValue_1 = {}
+	local _newValue = {}
 	local _length = 0
 	for _, v in arr do
 		if v > 0 then
 			_length += 1
-			_newValue_1[_length] = v
+			_newValue[_length] = v
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
-	print(both, sorted, #_newValue_1)
+	print(both, sorted, #_newValue)
 end
 local function operands(arr, getArr, f, t)
 	table.insert(getArr(), f())

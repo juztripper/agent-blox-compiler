@@ -19,11 +19,8 @@ local function whiles(values, text, n, maybe)
 		text = string.sub(text, 2)
 	end
 	while true do
-		local _condition = maybe
-		if _condition == nil then
-			_condition = n
-		end
-		if not (_condition ~= 0 and _condition == _condition and _condition) then
+		local _value = maybe or n
+		if not (_value ~= 0 and _value == _value and _value) then
 			break
 		end
 		maybe = nil
@@ -57,7 +54,7 @@ local function doWhiles(values, text, n)
 			local x = n
 			print(x)
 		end
-	until (n > 5)
+	until n > 5
 	repeat
 		do
 			print(#values)

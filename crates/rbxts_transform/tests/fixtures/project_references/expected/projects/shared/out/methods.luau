@@ -19,10 +19,7 @@ local adder = {
 		first = function(self, value, ...)
 			local rest = { ... }
 			local _condition = rest[1]
-			if _condition == nil then
-				_condition = value
-			end
-			return _condition
+			return if _condition == nil then value else _condition
 		end,
 	},
 }

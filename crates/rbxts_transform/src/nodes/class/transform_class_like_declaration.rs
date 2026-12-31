@@ -34,7 +34,7 @@ use crate::shared::diagnostics::errors;
 use crate::util::find_constructor::find_constructor;
 use crate::util::get_instance_fields::get_instance_fields;
 use crate::util::pointer::Pointer;
-use crate::util::symbols::{get_extends_node, validate_identifier};
+use crate::util::symbols::get_extends_node;
 use crate::util::traversal::has_syntactic_modifier;
 use crate::util::types::get_error_type;
 use crate::util::validate_method_assignment::validate_method_assignment;
@@ -72,9 +72,11 @@ fn create_boilerplate(
     if is_abstract && extends_node.is_none() {
         statements.push(create::assignment(class.clone(), AssignmentOperator::Assign, create::map([])));
     } else {
-        let name = match class_name {
-            AnyIdentifier::Temporary(_) => "Anonymous",
-            AnyIdentifier::Identifier(identifier) => identifier.name.as_str(),
+        // rbxts-rs: the class's own name, also when its variable has another (`renamed_identifier`)
+        let name = match (node.name(), class_name) {
+            (Some(name), _) => name.text(),
+            (None, AnyIdentifier::Temporary(_)) => "Anonymous",
+            (None, AnyIdentifier::Identifier(identifier)) => identifier.name.as_str(),
         };
         let mut metatable_fields = vec![(globals::strings::__tostring(), create_name_function(name))];
 
@@ -229,6 +231,10 @@ fn transform_static_declarations(
 ) -> Vec<Stmt> {
     let mut statements = Vec::new();
     for &declaration in static_declarations {
+        let is_block = declaration.kind() == Kind::ClassStaticBlockDeclaration;
+        if is_block || declaration.initializer().is_some() {
+            statements.extend(state.get_member_comments(declaration));
+        }
         if declaration.kind() == Kind::ClassStaticBlockDeclaration {
             let body = declaration.as_class_static_block_declaration().body;
             // rbxts-rs: the block is a statement a TS transformer sees (TypeScript's `isStatement`), lowered here rather
@@ -257,10 +263,6 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
     let mut statements = Vec::new();
 
     let is_export_default = has_syntactic_modifier(node, ModifierFlags::ExportDefault);
-
-    if let Some(name) = node.name() {
-        validate_identifier(state, name);
-    }
 
     /*
         local className;
@@ -296,7 +298,10 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
     let mut statements_inner = create_boilerplate(state, node, &internal_name, is_class_expression);
 
     let constructor = match find_constructor(node) {
-        Some(constructor) => transform_class_constructor(state, constructor, &internal_name),
+        Some(constructor) => {
+            statements_inner.extend(state.get_member_comments(constructor));
+            transform_class_constructor(state, constructor, &internal_name)
+        }
         None => transform_implicit_class_constructor(state, node, &internal_name),
     };
     if !tsrs_ast::has_abstract_modifier(node) {
@@ -369,6 +374,9 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
         let mut method_prereqs = Prereqs::new();
         let method_statements = transform_method_declaration(state, &mut method_prereqs, method, &mut ptr);
         statements_inner.extend(method_prereqs.statements);
+        if !method_statements.is_empty() {
+            statements_inner.extend(state.get_member_comments(method));
+        }
         statements_inner.extend(method_statements);
     }
 
