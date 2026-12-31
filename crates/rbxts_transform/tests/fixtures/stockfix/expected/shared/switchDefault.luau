@@ -43,7 +43,7 @@ end
 -- later cases are tested in order, once each, and only until one matches
 local function testedOnce(x)
 	local log = {}
-	local test = function(value)
+	local function test(value)
 		table.insert(log, `test {value}`)
 		return value
 	end

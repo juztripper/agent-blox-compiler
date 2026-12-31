@@ -214,7 +214,7 @@ end
 -- closures in the condition and the incrementor see the variable of the iteration that they start
 local function closuresInHead()
 	local functions = {}
-	local keep = function(f)
+	local function keep(f)
 		table.insert(functions, f)
 		return true
 	end

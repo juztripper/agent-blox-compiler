@@ -1,7 +1,7 @@
 //! `nodes/expressions/transformIdentifier.ts`
 
 use rbxts_luau::{Expr, create};
-use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
+use tsrs_ast::{Kind, ModifierFlags, Node, NodeFlags, Symbol};
 use tsrs_core::P;
 
 use crate::classes::macro_manager::symbol_names;
@@ -59,6 +59,19 @@ fn get_ancestor_which_is_child_of(parent: P<Node>, mut node: P<Node>) -> Option<
 /// `symbol.valueDeclaration` does not point to imports.
 pub(crate) fn get_declaration_from_import(symbol: P<Symbol>) -> Option<P<Node>> {
     symbol.declarations().iter().copied().find(|&d| get_ancestor(d, tsrs_ast::is_any_import_syntax).is_some())
+}
+
+/// The node is inside of the function that `const name = () => …` declares. (An `async` one is a value: the function goes
+/// to `TS.async`.)
+fn is_in_own_function(declaration: P<Node>, node: P<Node>) -> bool {
+    declaration.kind() == Kind::VariableDeclaration
+        && declaration.as_variable_declaration().name.kind() == Kind::Identifier
+        && declaration.parent().is_some_and(|list| list.flags().intersects(NodeFlags::Const))
+        && declaration.as_variable_declaration().initializer().map(skip_downwards).is_some_and(|function| {
+            matches!(function.kind(), Kind::ArrowFunction | Kind::FunctionExpression)
+                && !has_syntactic_modifier(function, ModifierFlags::Async)
+                && is_ancestor_of(function, node)
+        })
 }
 
 fn check_identifier_hoist(state: &mut TransformState<'_>, node: P<Node>, symbol: P<Symbol>) {
@@ -155,6 +168,18 @@ fn check_identifier_hoist(state: &mut TransformState<'_>, node: P<Node>, symbol:
     }
 
     if sibling_idx == declaration_idx {
+        // rbxts-rs: `const f = () => f()` is a `local function`
+        if is_in_own_function(declaration, node) {
+            state.self_references.insert(symbol);
+            return;
+        }
+        // rbxts-rs: a name that an earlier part of the statement declares: `const a = 1, b = () => a`
+        if get_ancestor(declaration, |n| n.kind() == Kind::VariableDeclaration)
+            .is_some_and(|declaration| declaration.end() <= node.pos())
+        {
+            return;
+        }
+
         // non-async function declarations, class declarations, and variable statements can self refer
         let self_reference = match declaration_statement.kind() {
             Kind::FunctionDeclaration => !has_syntactic_modifier(declaration_statement, ModifierFlags::Async),

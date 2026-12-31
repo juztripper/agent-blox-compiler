@@ -100,7 +100,7 @@ end
 -- this one is no try statement's: a plain `return`
 local function arrowBody()
 	local _exitType, _returns = TS.try(function()
-		local make = function()
+		local function make()
 			return function()
 				return 7
 			end

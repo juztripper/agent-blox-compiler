@@ -2,7 +2,7 @@
 -- Expressions whose value is unused: `&&`, `||`, `??`, `?:` and `,` are statements, not values that are stored.
 local function logical(n, text)
 	local log = {}
-	local add = function(s)
+	local function add(s)
 		table.insert(log, s)
 		return s ~= "false"
 	end
@@ -139,11 +139,11 @@ end
 -- what is thrown away still runs, once
 local function effects()
 	local log = {}
-	local pair = function()
+	local function pair()
 		table.insert(log, "pair")
 		return 1, true
 	end
-	local yes = function()
+	local function yes()
 		table.insert(log, "yes")
 		return true
 	end

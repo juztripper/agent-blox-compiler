@@ -80,6 +80,8 @@ pub struct TransformState<'a> {
     pub hoists_by_statement: FxHashMap<P<Node>, Vec<P<Node>>>,
     /// `isHoisted`: the symbols already hoisted.
     pub is_hoisted: FxHashMap<P<Symbol>, bool>,
+    /// rbxts-rs: the constants whose function uses the constant itself, which `local function` allows.
+    pub self_references: FxHashSet<P<Symbol>>,
     /// rbxts-rs: per block whose functions were moved, its statements in the order they are lowered in
     /// (`util::function_order`).
     pub statement_orders: FxHashMap<P<Node>, Vec<P<Node>>>,
@@ -141,6 +143,7 @@ impl<'a> TransformState<'a> {
             try_uses_stack: Vec::new(),
             hoists_by_statement: FxHashMap::default(),
             is_hoisted: FxHashMap::default(),
+            self_references: FxHashSet::default(),
             statement_orders: FxHashMap::default(),
             switch_continue_flags: FxHashMap::default(),
             if_chain_switches: FxHashSet::default(),

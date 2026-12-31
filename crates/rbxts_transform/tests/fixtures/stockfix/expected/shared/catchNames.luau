@@ -2,7 +2,7 @@
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A catch variable whose name Luau keeps for itself, or that hides a global the compiled code calls. roblox-ts wrote
 -- the name as it was: `throw error` called the caught value, and `catch (end)` crashed the compiler.
-local codeOf = function(value)
+local function codeOf(value)
 	return value.code
 end
 local function fail(code)
@@ -82,7 +82,7 @@ local function uses()
 	local _exitType, _returns = TS.try(function()
 		fail(8)
 	end, function(_error)
-		local read = function()
+		local function read()
 			return _error
 		end
 		local before = {

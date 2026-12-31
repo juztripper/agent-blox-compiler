@@ -209,7 +209,7 @@ local function capturedLoops(n)
 	end
 	-- a step read from a function is not known to be initialized
 	local STEP_LATER
-	local run = function()
+	local function run()
 		do
 			local i = 0
 			while i < 10 do

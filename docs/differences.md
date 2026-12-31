@@ -134,6 +134,8 @@ This runs as fast as roblox-ts's output, and is easier to read in a stack trace 
   ```
 - `ready && start()` as a statement is `if ready then start() end`, and so are `||`, `??`, `?:` and `,`. roblox-ts
   stores each value in a local (`local _ = ready and start()`), of which a function can only have 200.
+- `const f = () => …` is `local function f() … end`. The function has its name in stack traces and in the profiler, and
+  one that calls itself needs no declaration before it.
 
 ## TypeScript 7
 

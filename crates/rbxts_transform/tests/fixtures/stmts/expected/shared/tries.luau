@@ -203,7 +203,7 @@ return function()
 		end
 		local function returnsInCallback()
 			local _exitType, _returns = TS.try(function()
-				local callback = function()
+				local function callback()
 					return 3
 				end
 				return TS.TRY_RETURN, table.pack(callback())

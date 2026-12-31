@@ -68,7 +68,7 @@ local function defaultedPattern(_param, _param_1)
 	local b = _param_1[1]
 	return a + b
 end
-local arrow = function(_param, _param_1)
+local function arrow(_param, _param_1)
 	local a = _param.a
 	local b = _param_1[1]
 	return a + b

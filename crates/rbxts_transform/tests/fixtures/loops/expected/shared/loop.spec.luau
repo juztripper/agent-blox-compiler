@@ -1101,9 +1101,9 @@ return function()
 		end
 	end)
 	it("should support iterator function with single return when indexing tuple as array", function()
-		local shortIterator = (function()
+		local function shortIterator()
 			return true
-		end)
+		end
 		for _value in shortIterator do
 			local tuple = { _value }
 			expect(#tuple).to.equal(1)
@@ -1111,9 +1111,9 @@ return function()
 		end
 	end)
 	it("should support iterator function with multiple returns when indexing tuple as array", function()
-		local longIterator = (function()
+		local function longIterator()
 			return true, true, true, true, true, true
-		end)
+		end
 		for _element, _element_1, _element_2, _element_3, _element_4, _element_5 in longIterator do
 			local tuple = { _element, _element_1, _element_2, _element_3, _element_4, _element_5 }
 			expect(#tuple).to.equal(6)
@@ -1122,13 +1122,13 @@ return function()
 	end)
 	it("should support iterator function with rest tuple elements when indexing as array", function()
 		local callCount = 0
-		local restIterator = (function()
+		local function restIterator()
 			callCount += 1
 			if callCount == 1 then
 				return 10, 20, 30
 			end
 			return nil
-		end)
+		end
 		local _restIterator = restIterator
 		while true do
 			local tuple = { _restIterator() }
@@ -1155,13 +1155,13 @@ return function()
 			return nil
 		end
 		local callCount = 0
-		local iter = (function()
+		local function iter()
 			callCount += 1
 			if callCount == 1 then
 				return 10, 20, 30
 			end
 			return nil
-		end)
+		end
 		local result = collectFirst(iter)
 		expect(result).to.be.ok()
 		expect(#result).to.equal(3)

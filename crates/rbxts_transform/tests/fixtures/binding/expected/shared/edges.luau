@@ -111,7 +111,7 @@ local function defaults(obj)
 end
 local function sideEffects()
 	local order = {}
-	local log = function(n)
+	local function log(n)
 		table.insert(order, n)
 		return n
 	end

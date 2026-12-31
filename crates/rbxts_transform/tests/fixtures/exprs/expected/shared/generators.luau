@@ -36,7 +36,7 @@ local function delegating(n)
 		print(result)
 	end)
 end
-local arrowLike = function()
+local function arrowLike()
 	return TS.generator(function()
 		local x = coroutine.yield(1)
 		coroutine.yield(x * 2)

@@ -2,7 +2,7 @@
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- JSX that roblox-ts lowered differently from TypeScript's JSX semantics.
 local React = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "react")
-local _Inner = function(props)
+local function _Inner(props)
 	return React.createElement("frame")
 end
 -- a tag whose name starts with `_` is the component of that name (TypeScript's `isIntrinsicJsxName`), not a
@@ -47,10 +47,10 @@ local function attributesBeforeChildren()
 	end
 	return React.createElement("frame", _exp, _result)
 end
-local First = function(props)
+local function First(props)
 	return React.createElement("frame")
 end
-local Second = function(props)
+local function Second(props)
 	return React.createElement("frame")
 end
 local Tag = First

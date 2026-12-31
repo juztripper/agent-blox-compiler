@@ -97,7 +97,7 @@ api = "api"
 local function calledLater()
 	local log = {}
 	local write
-	local show = function(s)
+	local function show(s)
 		return write(s)
 	end
 	table.insert(log, "first")
@@ -237,7 +237,7 @@ end
 -- nothing calls `below` before its declaration, so it stays there
 local function unchanged()
 	local below
-	local caller = function()
+	local function caller()
 		return below()
 	end
 	local Caller

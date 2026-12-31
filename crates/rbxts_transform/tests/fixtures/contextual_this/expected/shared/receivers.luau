@@ -12,7 +12,7 @@ end, function(self, arg)
 	print(arg)
 end }
 -- only annotated parameters: TypeScript 7 alone reported "expected method, got function" here
-local annotated = function(self, arg)
+local function annotated(self, arg)
 	print(arg)
 end
 -- through an optional parameter, whose contextual type is a union with undefined
@@ -36,19 +36,19 @@ holder:method("x")
 holder.callback("y")
 holder.short("z")
 -- neighbours that must not change
-local arrow = function()
+local function arrow()
 	return print("arrow")
 end
-local usesThis = function(self, arg)
+local function usesThis(self, arg)
 	print(self, arg)
 end
-local explicitThis = function(self, arg)
+local function explicitThis(self, arg)
 	print(arg)
 end
-local voidSlot = function(arg)
+local function voidSlot(arg)
 	print(arg)
 end
-local plain = function(arg)
+local function plain(arg)
 	print(arg)
 end
 return {

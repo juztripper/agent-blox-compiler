@@ -1,14 +1,14 @@
 -- Compiled with roblox-ts v3.0.0
-local copy = function(list)
+local function copy(list)
 	return table.clone(list)
 end
-local added = function(list, item)
+local function added(list, item)
 	local _array = table.clone(list)
 	local _length = #_array
 	_array[_length + 1] = item
 	return _array
 end
-local joined = function(list, others)
+local function joined(list, others)
 	local _array = table.clone(list)
 	local _length = #_array
 	local _othersLength = #others
@@ -17,28 +17,28 @@ local joined = function(list, others)
 	_array[_length + 1] = 1
 	return _array
 end
-local inFront = function(list, item)
+local function inFront(list, item)
 	local _array = { item }
 	local _length = #_array
 	table.move(list, 1, #list, _length + 1, _array)
 	return _array
 end
-local fromTuple = function()
+local function fromTuple()
 	return { pair() }
 end
-local fromTupleAnd = function()
+local function fromTupleAnd()
 	local _array = { pair() }
 	local _length = #_array
 	_array[_length + 1] = 3
 	return _array
 end
-local written = function()
+local function written()
 	local _array = { 1, 2 }
 	local _length = #_array
 	_array[_length + 1] = 3
 	return _array
 end
-local beforeAChange = function(list)
+local function beforeAChange(list)
 	local _exp = table.clone(list)
 	table.insert(list, 1)
 	local _exp_1 = #list

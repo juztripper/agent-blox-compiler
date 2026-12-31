@@ -31,7 +31,7 @@ local function f(x)
 	end
 	-- probe: before the statement
 	print("before 3")
-	local arrow = function()
+	local function arrow()
 		return 3
 	end
 	return arrow

@@ -66,7 +66,7 @@ end
 local function labels(kind)
 	local log = {}
 	local count = 0
-	local test = function(n)
+	local function test(n)
 		table.insert(log, `test {n}`)
 		return n
 	end
