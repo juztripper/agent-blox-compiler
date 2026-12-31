@@ -1485,18 +1485,20 @@ pub fn root_statement_start(state: &mut TransformState<'_>, parent: Option<P<Nod
 /// - the `insert_before_statement` statements for this statement;
 /// - the plugin comments (`comment`) leading the statement's own Luau, taken from the front of `transformed`.
 ///
-/// The statement's leading comments (what is left of `leading`) follow.
+/// The statement's leading comments (what is left of `leading`) follow. `moved_header`: how many of `leading` are the
+/// block's header comment, when a function was moved before its first statement (`util::function_order`).
 #[inline]
 pub fn before_statement(
     state: &mut TransformState<'_>,
     root: bool,
     statement: P<Node>,
+    moved_header: usize,
     result: &mut Vec<Stmt>,
     leading: &mut Vec<Stmt>,
     transformed: &mut Vec<Stmt>,
 ) {
     if state.plugins.is_some() {
-        before_statement_slow(state, root, statement, result, leading, transformed);
+        before_statement_slow(state, root, statement, moved_header, result, leading, transformed);
     }
 }
 
@@ -1505,6 +1507,7 @@ fn before_statement_slow(
     state: &mut TransformState<'_>,
     root: bool,
     statement: P<Node>,
+    moved_header: usize,
     result: &mut Vec<Stmt>,
     leading: &mut Vec<Stmt>,
     transformed: &mut Vec<Stmt>,
@@ -1512,7 +1515,10 @@ fn before_statement_slow(
     let first = root && state.plugin_file.root_ranges.is_empty();
     if root {
         if first && !leading.is_empty() {
-            let detached = detached_comment_count(state, statement).min(leading.len());
+            let detached = match moved_header {
+                0 => detached_comment_count(state, statement).min(leading.len()),
+                moved => moved,
+            };
             state.plugin_file.detached_comments = detached;
             result.extend(leading.drain(..detached));
         }
@@ -1574,7 +1580,7 @@ pub(crate) fn enclosing_statement(node: P<Node>) -> Option<P<Node>> {
 /// How many leading comments of the file's first statement TypeScript's printer treats as the file's header
 /// (`emitDetachedComments`): the first comments up to a blank line between two of them, when a blank line follows
 /// the last one before the statement.
-fn detached_comment_count(state: &TransformState<'_>, statement: P<Node>) -> usize {
+pub(crate) fn detached_comment_count(state: &TransformState<'_>, statement: P<Node>) -> usize {
     let file = state.source_file;
     let Some(pos) = statement.pos().source_offset() else { return 0 };
     let line_starts = tsrs_scanner::get_ecma_line_starts(&*file);

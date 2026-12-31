@@ -23,7 +23,7 @@ use tsrs_core::P;
 use super::file_state::declared_locals;
 use crate::classes::transform_state::TransformState;
 use crate::util::check_variable_hoist::is_middle_default;
-use crate::util::traversal::{get_ancestor, is_ancestor_of};
+use crate::util::traversal::{get_ancestor, has_declare_modifier, is_ancestor_of};
 
 /// What a frame adds that is decided on demand (at the first query that sums it).
 #[derive(Clone, Copy, Debug)]
@@ -235,7 +235,7 @@ fn hoisted_ahead(state: &mut TransformState<'_>, statement: P<Node>) -> u32 {
     if let Some(parent) = statement.parent()
         && crate::util::symbols::is_block_like(parent)
     {
-        let siblings = parent.statements();
+        let siblings = state.statements_in_order(parent).to_vec();
         if let Some(index) = siblings.iter().position(|&s| s == statement) {
             let file = state.source_file;
             for &later in &siblings[index + 1..] {
@@ -261,6 +261,9 @@ fn hoisted_ahead(state: &mut TransformState<'_>, statement: P<Node>) -> u32 {
 /// statement from its value declaration): a variable statement's names, a function's, class's, enum's or
 /// namespace's.
 fn declared_values(state: &mut TransformState<'_>, statement: P<Node>) -> Vec<P<Symbol>> {
+    if tsrs_ast::can_have_modifiers(statement) && has_declare_modifier(statement) {
+        return Vec::new();
+    }
     let mut names = Vec::new();
     match statement.kind() {
         Kind::VariableStatement => {

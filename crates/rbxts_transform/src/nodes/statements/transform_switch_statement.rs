@@ -11,10 +11,11 @@ use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::statements::transform_continue_statement::create_continue;
-use crate::nodes::transform_statement_list::transform_statement_list;
+use crate::nodes::transform_statement_list::{transform_ordered_statements, transform_statement_list};
 use crate::plugins::live::{Extra, LiveFrame};
 use crate::util::create_hoist_declaration::create_hoist_declaration;
 use crate::util::expression_might_mutate::expression_might_mutate;
+use crate::util::function_order::order_case_functions;
 use crate::util::traversal::skip_downwards;
 
 fn can_compare_identifier_directly(state: &mut TransformState<'_>, node: P<Node>, expression: &Expr) -> bool {
@@ -162,18 +163,18 @@ fn transform_case_clause_body(
 /// the default, unless control fell into it, the later cases are tested in order and the one that matched is kept in
 /// `_case`; the default runs when none did, and each later case runs when it matched or control falls into it. The
 /// default's variables that other clauses use are declared before its `if`, as a case clause's are
-/// (`check_variable_hoist::is_middle_default`).
+/// (`check_variable_hoist::is_middle_default`). `statements` go first.
 fn transform_switch_middle_default(
     state: &mut TransformState<'_>,
     expression: &Expr,
     clauses: &[P<Node>],
     default_index: usize,
+    mut statements: Vec<Stmt>,
 ) -> Vec<Stmt> {
     let fall_through_flag_id = temp_id("fallthrough");
     let fall_through_flag = Expr::TemporaryIdentifier(fall_through_flag_id.clone());
     let case_id = temp_id("case");
     let matched_case = Expr::TemporaryIdentifier(case_id.clone());
-    let mut statements = Vec::new();
     let mut is_fall_through_flag_needed = false;
 
     // the clauses before the default, each setting the flag when control can fall through to the next
@@ -310,14 +311,15 @@ fn transform_switch_statement_inner(state: &mut TransformState<'_>, node: P<Node
 
     let mut is_fall_through_flag_needed = false;
 
-    let mut statements = Vec::new();
+    let case_functions = order_case_functions(state, switch.case_block);
+    let mut statements = transform_ordered_statements(state, None, &case_functions, None);
     let mut can_fall_through_to = false;
     let clauses = switch.case_block.as_case_block().clauses.nodes();
     if let Some(default_index) = clauses.iter().position(|clause| clause.kind() == Kind::DefaultClause)
         && default_index + 1 < clauses.len()
     {
         result.push(create::repeat_stmt(
-            transform_switch_middle_default(state, &expression, clauses, default_index),
+            transform_switch_middle_default(state, &expression, clauses, default_index, statements),
             Expr::True,
         ));
         crate::plugins::live::pop(state, live);

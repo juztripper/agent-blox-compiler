@@ -678,9 +678,9 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
          \tconst q = mk();\n\
          \treturn probeSpill([(() => { const q = 2; return q; })(), q]);\n\
          })();\n\
-         export const bad8 = probeSpill(() => ambientLater());\n\
+         export const fine4 = probeSpill(() => ambientLater());\n\
          export const bad9 = probeHoist(other);\n\
-         function later() { return 1; }\n\
+         const later = () => 1;\n\
          declare function ambientLater(): number;\n\
          import { other } from \"./runtime\";\n",
     );
@@ -712,7 +712,7 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
                 "{prefix} hoist: the value uses `loc`, which is declared in the current statement (a parameter or a \
                  local of the code around its node){tail}"
             ),
-            // a function the file declares further down: the hoist would read a global
+            // a variable the file declares further down: the hoist would read a global
             format!(
                 "{prefix} hoist_spillable: the value uses `later`, which a later statement of the file declares (a \
                  function, class, enum or variable declared after the statement around its node){tail}"
@@ -721,12 +721,6 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
             format!(
                 "{prefix} hoist_spillable: the value uses `q`, which is declared in the current statement (a \
                  parameter or a local of the code around its node){tail}"
-            ),
-            // an ambient function declared further down: roblox-ts declares `local ambientLater` before the statement
-            // that uses it, after the hoist
-            format!(
-                "{prefix} hoist_spillable: the value uses `ambientLater`, which a later statement of the file declares \
-                 (a function, class, enum or variable declared after the statement around its node){tail}"
             ),
             // an import below the use
             format!(
@@ -746,21 +740,21 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
          export const fine3 = probeSpill(() => { const inner = mk(); return nx ?? inner; });\n\
          export const fine4 = probeSpill(() => early());\n",
     );
-    // a function declared further up
+    // a function declared further down goes before the statement that may call it
     let early = "function early() { return 1; }\n";
     let source = std::fs::read_to_string(project.root.join("src/shared/hoists.ts")).unwrap();
-    project.write("src/shared/hoists.ts", &format!("{early}{source}"));
+    project.write("src/shared/hoists.ts", &format!("{source}{early}"));
     let report = project.build(&["stamp", "probe"], |_| {});
     assert_eq!(errors(&report), Vec::<String>::new());
     let file = report.files.iter().find(|f| f.file_name.ends_with("hoists.ts")).unwrap();
     assert_eq!(
         file.luau.as_deref().unwrap(),
-        "-- Compiled with roblox-ts v3.0.0\nlocal function early()\n\treturn 1\nend\n\
+        "-- Compiled with roblox-ts v3.0.0\n\
          local top = mk()\nlocal _hoisted = top\nlocal fine1 = _hoisted\n\
          local _hoisted_1 = sideEffect()\nlocal _hoisted_2 = { _hoisted_1 }\nlocal fine2 = _hoisted_2\n\
          local _spilled = function()\n\tlocal inner = mk()\n\tlocal _condition = nx\n\tif _condition == nil then\n\
          \t\t_condition = inner\n\tend\n\treturn _condition\nend\nlocal fine3 = _spilled\n\
-         local _spilled_1 = function()\n\treturn early()\nend\nlocal fine4 = _spilled_1\nreturn {\n\tfine1 = fine1,\n\
+         local function early()\n\treturn 1\nend\nlocal _spilled_1 = function()\n\treturn early()\nend\nlocal fine4 = _spilled_1\nreturn {\n\tfine1 = fine1,\n\
          \tfine2 = fine2,\n\tfine3 = fine3,\n\tfine4 = fine4,\n}\n"
     );
 
@@ -1075,7 +1069,7 @@ fn a_plugin_error_reports_only_the_plugins_diagnostics() {
     let Some(project) = Project::new("plugin-first") else { return };
     project.write(
         "src/shared/aaplugin.ts",
-        "export const h = probeHoist(laterFn());\nexport function laterFn() {\n\treturn 1;\n}\nexport const nul = null;\n",
+        "export const h = probeHoist(() => later);\nexport const later = 1;\nexport const nul = null;\n",
     );
     project.write("src/shared/zzcheck.ts", "export const bad: number = \"x\";\n");
     let report = project.build(&["stamp", "probe"], |_| {});

@@ -14,7 +14,8 @@ use crate::nodes::transform_property_name::transform_property_name;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
-use crate::util::symbols::{get_extends_node, get_statements};
+use crate::util::function_order::order_functions;
+use crate::util::symbols::get_extends_node;
 
 const CONSTRUCTOR: &str = "constructor";
 
@@ -79,7 +80,8 @@ pub fn transform_implicit_class_constructor(
 pub fn transform_class_constructor(state: &mut TransformState<'_>, node: P<Node>, name: &AnyIdentifier) -> Vec<Stmt> {
     let TransformedParameters { parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
     let body = node.body().expect("a constructor implementation has a body");
-    let body_statements = get_statements(body);
+    order_functions(state, body);
+    let body_statements = state.statements_in_order(body).to_vec();
 
     // property parameters must come after the first super() call
     let super_index = body_statements.iter().position(|&statement| {

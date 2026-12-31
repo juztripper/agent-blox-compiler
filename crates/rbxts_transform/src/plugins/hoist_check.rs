@@ -13,6 +13,7 @@ use tsrs_ast::{Kind, Node, SymbolFlags};
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
+use crate::util::traversal::has_declare_modifier;
 
 /// The temporaries and names an expression uses that it does not declare itself, scope by scope: a local of a
 /// function or block the value holds counts only inside it, after its declaration (a `local function` from its own
@@ -292,9 +293,9 @@ pub(crate) fn hoist_problem(
             continue;
         };
         // the declaration roblox-ts's `checkIdentifierHoist` looks at: the value declaration (not an interface, type
-        // alias or global augmentation merged with it), or an import's. A later one, ambient (`declare`) included:
-        // roblox-ts declares a name used before its declaration as a local ahead of the statement that uses it
-        // (`local f`), after the hoist, which would read the global instead
+        // alias or global augmentation merged with it), or an import's. roblox-ts declares a name used before its
+        // declaration as a local ahead of the statement that uses it (`local f`), after the hoist, which would read a
+        // global instead. A `declare`d name is a global
         let declaration = symbol
             .value_declaration()
             .or_else(|| crate::nodes::expressions::transform_identifier::get_declaration_from_import(symbol))
@@ -307,7 +308,10 @@ pub(crate) fn hoist_problem(
                      around its node)"
                 ));
             }
-            if declared_at.pos() > root.pos() {
+            let order = state.statements_in_order(state.source_file.as_node());
+            let position = |statement| order.iter().position(|&s| s == statement);
+            let is_ambient = tsrs_ast::can_have_modifiers(declared_at) && has_declare_modifier(declared_at);
+            if !is_ambient && position(declared_at) > position(root) {
                 return Some(format!(
                     "uses `{name}`, which a later statement of the file declares (a function, class, enum or variable \
                      declared after the statement around its node)"

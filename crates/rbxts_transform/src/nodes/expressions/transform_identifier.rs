@@ -11,7 +11,9 @@ use crate::util::evaluation::bindings::get_binding_key;
 use crate::util::evaluation::builtins::try_mark_builtin_library;
 use crate::util::evaluation::facts::{mark_binding, set_call_effects};
 use crate::util::symbols::{get_extends_node, is_block_like, is_namespace, is_symbol_mutable};
-use crate::util::traversal::{get_ancestor, has_syntactic_modifier, is_ancestor_of, skip_downwards, skip_upwards};
+use crate::util::traversal::{
+    get_ancestor, has_declare_modifier, has_syntactic_modifier, is_ancestor_of, skip_downwards, skip_upwards,
+};
 use crate::util::types::get_first_construct_symbol;
 
 /// The symbol an identifier refers to: for a shorthand property `{ a }`, the value `a`.
@@ -84,6 +86,10 @@ fn check_identifier_hoist(state: &mut TransformState<'_>, node: P<Node>, symbol:
     if matches!(declaration_statement.kind(), Kind::ForStatement | Kind::TryStatement) {
         return;
     }
+    // rbxts-rs: `declare` says that the name is a global, which a local would hide
+    if tsrs_ast::can_have_modifiers(declaration_statement) && has_declare_modifier(declaration_statement) {
+        return;
+    }
     if declaration_statement.kind() == Kind::ForOfStatement {
         // a default can create a closure over a binding that has not been initialized yet
         if is_ancestor_of(declaration_statement.as_for_in_or_of_statement().initializer, node) {
@@ -92,17 +98,40 @@ fn check_identifier_hoist(state: &mut TransformState<'_>, node: P<Node>, symbol:
         return;
     }
 
-    let Some(parent) = declaration_statement.parent() else { return };
+    let Some(mut parent) = declaration_statement.parent() else { return };
     if !is_block_like(parent) {
         return;
     }
 
-    let Some(sibling) = get_ancestor_which_is_child_of(parent, node) else { return };
+    // rbxts-rs: the functions that are lowered before the first clause of a switch (`order_case_functions`) come before
+    // everything else that its clauses declare
+    let mut case_function = None;
+    if matches!(parent.kind(), Kind::CaseClause | Kind::DefaultClause)
+        && let Some(case_block) = parent.parent()
+        && let Some(functions) = state.statement_orders.get(&case_block)
+    {
+        let function = get_ancestor(node, |n| functions.contains(&n));
+        match (function, functions.contains(&declaration_statement)) {
+            (None, false) => {}
+            (None, true) => return,
+            (Some(function), false) => {
+                state.hoists_by_statement.entry(function).or_default().push(node);
+                state.is_hoisted.insert(symbol, true);
+                return;
+            }
+            (Some(function), true) => {
+                parent = case_block;
+                case_function = Some(function);
+            }
+        }
+    }
+
+    let Some(sibling) = case_function.or_else(|| get_ancestor_which_is_child_of(parent, node)) else { return };
     if !tsrs_ast::is_statement(sibling) {
         return;
     }
 
-    let statements = parent.statements();
+    let statements = state.statements_in_order(parent);
     let declaration_idx = statements.iter().position(|&s| s == declaration_statement);
     let sibling_idx = statements.iter().position(|&s| s == sibling);
 

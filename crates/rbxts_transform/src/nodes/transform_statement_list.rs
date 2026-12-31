@@ -8,6 +8,8 @@ use tsrs_core::P;
 use crate::classes::transform_state::TransformState;
 use crate::nodes::statements::transform_statement::transform_statement;
 use crate::util::create_hoist_declaration::create_hoist_declaration;
+use crate::util::function_order::order_functions;
+use crate::util::symbols::is_block_like;
 use crate::util::traversal::{get_start, source_file_of};
 
 /// Namespace export handling: the container and the names each statement exports.
@@ -68,6 +70,9 @@ pub fn transform_body(state: &mut TransformState<'_>, statement: P<Node>) -> Vec
 
 /// `transformStatementList`: statements with their leading comments and hoisted declarations, stopping after a
 /// final statement (`return`, `break`, `continue`).
+///
+/// rbxts-rs: `statements` are those of `parent` as written; functions that are needed earlier are lowered earlier
+/// (`util::function_order`).
 pub fn transform_statement_list(
     state: &mut TransformState<'_>,
     parent: Option<P<Node>>,
@@ -83,25 +88,82 @@ pub fn transform_statement_list_with_exports(
     statements: &[P<Node>],
     export_info: Option<&ExportInfo<'_>>,
 ) -> Vec<Stmt> {
+    let remove_comments = state.compiler_options.remove_comments.is_true();
+    let mut ordered = statements.to_vec();
+    // (a constructor passes parts of its body, in order)
+    if let Some(block) = parent.filter(|&p| is_block_like(p) && p.statements().len() == statements.len()) {
+        order_functions(state, block);
+        ordered = state.statements_in_order(block).to_vec();
+    }
+    let mut result = transform_ordered_statements(state, parent, &ordered, export_info);
+
+    if !remove_comments {
+        let last_token = match statements.last() {
+            Some(&last_statement) => {
+                let owner = last_statement.parent().expect("a statement has a parent");
+                last_token_pos(owner, Some(last_statement))
+            }
+            // if there are no statements, there still might be an EOF or } token to look for
+            None => parent.and_then(|p| last_token_pos(p, None)),
+        };
+        if let Some(pos) = last_token {
+            result.extend(state.get_leading_comments_at(pos));
+        }
+    }
+
+    result
+}
+
+/// rbxts-rs: how many leading comments of a block's first statement stay at the top of the block when a function moves
+/// before the statement: `--!` directives, which count nowhere else, and a header that a blank line sets apart.
+fn header_comment_count(state: &TransformState<'_>, first_statement: P<Node>, comments: &[Stmt]) -> usize {
+    let is_directive = |comment: &Stmt| matches!(comment, Stmt::Comment(text) if text.starts_with('!'));
+    let directives = comments.iter().rposition(is_directive).map_or(0, |last| last + 1);
+    directives.max(crate::plugins::dispatch::detached_comment_count(state, first_statement)).min(comments.len())
+}
+
+/// The statements in the given order, without the comments after the last one.
+pub fn transform_ordered_statements(
+    state: &mut TransformState<'_>,
+    parent: Option<P<Node>>,
+    statements: &[P<Node>],
+    export_info: Option<&ExportInfo<'_>>,
+) -> Vec<Stmt> {
     let mut result = Vec::new();
     let remove_comments = state.compiler_options.remove_comments.is_true();
+    // rbxts-rs: the block's header comment, when a function moved before the first statement
+    let first_written = parent.filter(|&p| is_block_like(p)).and_then(|p| p.statements().first().copied());
+    let header: Vec<Stmt> = match first_written {
+        Some(first) if !remove_comments && statements.first() != Some(&first) && statements.contains(&first) => {
+            let mut comments = state.get_leading_comments(first);
+            comments.truncate(header_comment_count(state, first, &comments));
+            comments
+        }
+        _ => Vec::new(),
+    };
     // rbxts-rs: a function body's locals, for plugins (`locals().function`)
     let function_body = crate::plugins::dispatch::function_body_of(state, parent);
     // rbxts-rs: the statements lowered so far, for plugins (`live_before_statement`)
     let live = crate::plugins::live::push(state, || crate::plugins::live::LiveFrame::block(&[]));
 
-    for &statement in statements {
+    for (i, &statement) in statements.iter().enumerate() {
         let plugin_mark = crate::plugins::dispatch::root_statement_start(state, parent);
         let before = result.len();
         crate::plugins::live::begin_statement(state, live, statement);
         let mut transformed_statements = transform_statement(state, statement);
         let mut leading_comments = if remove_comments { Vec::new() } else { state.get_leading_comments(statement) };
+        if i == 0 {
+            leading_comments.splice(0..0, header.iter().cloned());
+        } else if first_written == Some(statement) {
+            leading_comments.drain(..header.len());
+        }
         // rbxts-rs: plugin statements for before the statement (root insertions, `insert_before_statement`, a leading
         // plugin comment), and the file's header comment above them
         crate::plugins::dispatch::before_statement(
             state,
             plugin_mark.is_some(),
             statement,
+            header.len(),
             &mut result,
             &mut leading_comments,
             &mut transformed_statements,
@@ -144,20 +206,5 @@ pub fn transform_statement_list_with_exports(
     }
 
     crate::plugins::live::pop(state, live);
-
-    if !remove_comments {
-        let last_token = match statements.last() {
-            Some(&last_statement) => {
-                let owner = last_statement.parent().expect("a statement has a parent");
-                last_token_pos(owner, Some(last_statement))
-            }
-            // if there are no statements, there still might be an EOF or } token to look for
-            None => parent.and_then(|p| last_token_pos(p, None)),
-        };
-        if let Some(pos) = last_token {
-            result.extend(state.get_leading_comments_at(pos));
-        }
-    }
-
     result
 }

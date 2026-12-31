@@ -9,6 +9,8 @@ same, letter for letter.
 | --- | --- | --- |
 | `continue` inside a `switch` | leaves the switch, and the rest of the loop still runs | continues the loop |
 | `default` before other cases | the cases after it are lost | every case is there |
+| A function called above its declaration, or declared after a `return` | is nil, or is never written | is written before the first statement that may call it |
+| `declare function f` below its use | a local hides the global | the global is used |
 | `[, b] = pair()` with a `LuaTuple` | writes a global named `_` | the unused value is a local |
 | Conditional expression left of <code>\|\|</code> in a loop's bounds | <code>\|\|</code> only counts for its `else` side | the whole expression is in parentheses |
 | `list?.join()` on a list of other values than strings | an error, because the values aren't converted | converted, as without `?.` |
