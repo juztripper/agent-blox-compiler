@@ -119,8 +119,9 @@ pub fn transform_macro_call(
     if let Some(small) = small {
         small.write(&mut prereqs.statements[start..]);
     }
-    // these intrinsics consume a single value without introducing a generic call
-    if matches!(r#macro, MacroKind::Call(_)) && matches!(name, "identity" | "assert") {
+    // `$tuple()` in the wrong place has its error; these intrinsics consume a single value without introducing a
+    // generic call
+    if result.is_none() || matches!(r#macro, MacroKind::Call(_)) && matches!(name, "identity" | "assert") {
         return result;
     }
     wrap_macro_return_if_lua_tuple(state, node, result)

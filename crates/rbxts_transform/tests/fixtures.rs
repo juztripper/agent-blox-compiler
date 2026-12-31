@@ -107,6 +107,7 @@
 //!   `tests/error_fixtures/jsx_entity` holds an input stock roblox-ts crashes on, which rbxts-rs reports as errors
 //!   (outside `tests/fixtures`, whose builds must succeed), and `tests/error_fixtures/binding_names` the names of loop
 //!   variables that roblox-ts crashes on.
+//!   `tests/error_fixtures/tuple_mistakes` the mistakes with a `LuaTuple` that stay errors.
 //! - `transform_order`: imports, a triple-slash reference, a module augmentation, an ambient module import, a
 //!   module file augmenting that ambient module, pattern ambient modules and an ambient module shadowing a file, whose files roblox-ts transforms in another order than the program's; [`transform_order`] also checks that order
 //!   (`order.txt`, stock roblox-ts's `getChangedSourceFiles`).
@@ -605,30 +606,40 @@ fn stockfix_jsx_entity() {
     assert!(!entity.is_clean() && !entity.written);
 }
 
-/// Names that Luau can't have, in every place that binds a loop variable (roblox-ts crashes on some): an error at the
-/// name, which says it.
-#[test]
-fn stockfix_binding_names() {
+/// The errors that a build reports for `src/shared/<file>` of an error fixture, which writes no file: line, the text it
+/// is about, first and last line of the message, in the order of the lines. `None` without a `node_modules`.
+fn reported_errors(fixture: &str, file: &str) -> Option<Vec<String>> {
     let node_modules = match node_modules() {
         Ok(path) => path,
-        Err(why) => return skip("stockfix_binding_names", &why),
+        Err(why) => {
+            skip(fixture, &why);
+            return None;
+        }
     };
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/error_fixtures/binding_names");
-    let mut project = TempProject::copy_of(&fixture, "stockfix_binding_names");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/error_fixtures").join(fixture);
+    let mut project = TempProject::copy_of(&folder, fixture);
     project.link("node_modules", &node_modules);
     let report = build(&project.root, false, &[]);
-    let file = report.files.iter().find(|f| f.file_name.ends_with("loops.ts")).expect("loops.ts is reported");
+    let source = std::fs::read_to_string(folder.join("src/shared").join(file)).unwrap();
+    let file = report.files.iter().find(|f| f.file_name.ends_with(file)).expect("the file is reported");
     assert!(file.internal_errors.is_empty() && !file.written, "{:?}", file.internal_errors);
-    let source = std::fs::read_to_string(fixture.join("src/shared/loops.ts")).unwrap();
     let mut found = Vec::new();
     for d in &file.diagnostics {
         let (pos, end) = (d.pos().unwrap() as usize, d.end().unwrap() as usize);
         let line = source[..pos].matches('\n').count() + 1;
         let message = flatten_diagnostic_message(*d, "\n");
         let (first, last) = (message.lines().next().unwrap(), message.lines().last().unwrap());
-        found.push(format!("{line} {}: {first} {last}", &source[pos..end]));
+        found.push(format!("{line} {}: {first} {last}", source[pos..end].lines().next().unwrap()));
     }
     found.sort_by_key(|line| line.split(' ').next().unwrap().parse::<u32>().unwrap());
+    Some(found)
+}
+
+/// Names that Luau can't have, in every place that binds a loop variable (roblox-ts crashes on some): an error at the
+/// name, which says it.
+#[test]
+fn stockfix_binding_names() {
+    let Some(found) = reported_errors("binding_names", "loops.ts") else { return };
     let expected =
         [(3, "$i"), (6, "$k"), (6, "end"), (9, "until"), (17, "next"), (20, "type"), (23, "$x"), (26, "nil")];
     let expected = expected.map(|(line, name)| {
@@ -639,6 +650,32 @@ fn stockfix_binding_names() {
         format!("{line} {name}: {message} Suggestion: Give `{name}` another name.")
     });
     assert_eq!(found, expected);
+}
+
+/// What `stockfix/src/shared/luauTuples.ts` may do with Luau code is a mistake with a TypeScript function. A misplaced
+/// `$tuple` is one error, where rbxts-rs 0.3.1 had a second one about generics.
+#[test]
+fn stockfix_tuple_mistakes() {
+    let Some(found) = reported_errors("tuple_mistakes", "tuples.ts") else { return };
+    let found: Vec<&str> = found.iter().map(|error| error.split(" Suggestion: ").next().unwrap()).collect();
+    let generic = "This generic expects one value, but LuaTuple represents multiple returns.";
+    let mixed = "A function cannot return both a LuaTuple and a single value.";
+    let macro_place = "$tuple() macro is only valid as an expression of a return statement!";
+    assert_eq!(
+        found,
+        [
+            format!("11 get(1, 2): {generic}"),
+            format!("14 function first<V, K>(callback: (value: number) => LuaTuple<[V, K]> | V) {{: {mixed}"),
+            format!("15 callback(1): {mixed}"),
+            "17 (value) => $tuple(value, value): These signatures disagree on how a LuaTuple is passed or returned."
+                .to_owned(),
+            format!("17 first((value) => $tuple(value, value)): {mixed}"),
+            format!("20 either(): {mixed}"),
+            format!("24 $tuple(1, 2): {macro_place}"),
+            format!("27 $tuple(1, 2): {macro_place}"),
+            format!("27 $tuple(3, 4): {macro_place}"),
+        ]
+    );
 }
 
 /// The JSX ordering's pure datatype constructors (`stockfix/src/shared/jsxConstructors.tsx`) recognised through the

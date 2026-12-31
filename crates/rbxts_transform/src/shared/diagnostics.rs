@@ -253,7 +253,12 @@ pub mod errors {
             issue(1149),
         ];
         no_range_macro_outside_for_of = ["$range() macro is only valid as an expression of a for-of loop!"];
-        no_tuple_macro_outside_return = ["$tuple() macro is only valid as an expression of a return statement!"];
+        no_tuple_macro_outside_return = [
+            "$tuple() macro is only valid as an expression of a return statement!",
+            suggestion(
+                "Store values in an ordinary array. To return on a condition, write `if (condition) return $tuple(a, b);`.",
+            ),
+        ];
 
         // import/export
         no_module_specifier_file = ["Could not find file for import. Did you forget to `npm install`?"];

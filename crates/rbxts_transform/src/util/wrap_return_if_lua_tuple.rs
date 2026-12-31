@@ -10,7 +10,9 @@ use crate::shared::diagnostics::errors;
 use crate::util::symbols::is_used_as_statement;
 use crate::util::traversal::skip_downwards;
 use crate::util::types::is_lua_tuple_type;
-use crate::util::validate_lua_tuple::{get_validated_signature, has_single_value_declaration, is_mixed_tuple_union};
+use crate::util::validate_lua_tuple::{
+    describes_luau, get_validated_signature, has_single_value_declaration, has_tuple_branch, is_mixed_tuple_union,
+};
 
 /// The type that the call returns, for how many values it returns.
 fn get_call_return_type(state: &mut TransformState<'_>, node: P<Node>, signature: P<Signature>) -> P<Type> {
@@ -26,6 +28,10 @@ fn get_call_return_type(state: &mut TransformState<'_>, node: P<Node>, signature
                 let target_type = state.checker.get_return_type_of_signature_exported(target);
                 if is_lua_tuple_type(state, target_type) {
                     return target_type;
+                }
+                // rbxts-rs: `world?.get(entity, A, B)`, which declares a conditional type
+                if describes_luau(signature) && has_tuple_branch(state, target_type) {
+                    return state.checker.get_non_nullable_type(return_type);
                 }
                 break;
             }

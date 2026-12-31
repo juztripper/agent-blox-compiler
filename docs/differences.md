@@ -17,6 +17,7 @@ same, letter for letter.
 | Names of temporary variables | can collide with names in your code | never |
 | A function returned inside `try`, `catch` or `finally` | is lost, or reading it fails | returned |
 | `return undefined as never` in a function that returns a `LuaTuple`, as an iterator ends | unpacks `nil`, which is an error | returns `nil`; a value that may be `undefined` is checked first |
+| Typings of Luau code that return, or take from a callback, one value or several (`world.get(entity, A, B)` of jecs, `$tuple` in callbacks of charm, vide and sift) | an error on `master`; 3.0.0 compiles them | compiled as in 3.0.0. Functions written in TypeScript still have to choose one |
 | `catch (error)`, `catch (end)` | `throw` in it calls the caught value, or the compiler crashes | the variable gets another name (`_error`) |
 | Loop variables such as `table` or `type`, where roblox-ts allows them (`for (const [type, n] of map)`) | can break methods such as `push` in the loop | the variable gets another name (`_table`) |
 | Loop variables that Luau can't have, such as `$i` | can crash the compiler | an error at the name |

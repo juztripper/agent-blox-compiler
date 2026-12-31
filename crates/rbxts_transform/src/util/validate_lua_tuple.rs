@@ -4,8 +4,8 @@
 //! would silently get the first one only.
 
 use rustc_hash::FxHashMap;
-use tsrs_ast::{Kind, Node, Symbol};
-use tsrs_checker::{ElementFlags, ObjectFlags, Signature, SignatureKind, Type, TypeFlags};
+use tsrs_ast::{Kind, Node, NodeFlags, Symbol};
+use tsrs_checker::{ContextFlags, ElementFlags, ObjectFlags, Signature, SignatureKind, Type, TypeFlags};
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
@@ -44,6 +44,26 @@ pub fn is_mixed_tuple_union(state: &mut TransformState<'_>, t: P<Type>) -> bool 
 /// `introducesTuple`: specializing a generic cannot change how many values its implementation returns.
 fn introduces_tuple(state: &mut TransformState<'_>, from: P<Type>, to: P<Type>) -> bool {
     is_lua_tuple_type(state, to) && !is_lua_tuple_type(state, from)
+}
+
+/// rbxts-rs: the signature is of Luau code, in a declaration file or behind `declare`. What it says about `LuaTuple` is
+/// said on purpose: it returns, or takes a callback that returns, one value or several.
+pub fn describes_luau(signature: P<Signature>) -> bool {
+    signature.declaration().is_some_and(|declaration| declaration.flags().intersects(NodeFlags::Ambient))
+}
+
+/// rbxts-rs: `T extends [infer U] ? U : LuaTuple<T>`, a conditional type with a `LuaTuple` as one of its results.
+pub fn has_tuple_branch(state: &mut TransformState<'_>, t: P<Type>) -> bool {
+    fn is_tuple_branch(state: &mut TransformState<'_>, branch: P<Node>) -> bool {
+        let t = state.checker.get_type_from_type_node_exported(branch);
+        is_lua_tuple_type(state, t) || has_tuple_branch(state, t)
+    }
+    if !t.flags().intersects(TypeFlags::Conditional) {
+        return false;
+    }
+    let node = t.as_conditional_type().root().and_then(|root| root.get().node());
+    let node = node.expect("a conditional type has a node").as_conditional_type_node();
+    is_tuple_branch(state, node.true_type) || is_tuple_branch(state, node.false_type)
 }
 
 /// `getTupleParameter`: `T` of `LuaTuple<T>`, which is the intersection of `T` and the nominal tuple marker.
@@ -332,7 +352,7 @@ pub fn has_single_value_declaration(
     let Some(declaration) = signature.declaration().filter(|&d| tsrs_ast::is_function_like(d)) else { return false };
     let original = get_declaration_signature(state, declaration);
     let original = return_type(state, original);
-    if is_lua_tuple_type(state, original) {
+    if is_lua_tuple_type(state, original) || describes_luau(signature) && has_tuple_branch(state, original) {
         return false;
     }
     if tsrs_ast::is_function_like_declaration(declaration) || original.flags().intersects(TypeFlags::IndexedAccess) {
@@ -385,13 +405,15 @@ fn incompatible_callback_returns(state: &mut TransformState<'_>, from: P<Type>, 
 fn incompatible_signatures(state: &mut TransformState<'_>, source: P<Signature>, target: P<Signature>) -> bool {
     let from = return_type(state, source);
     let to = return_type(state, target);
-    if incompatible_returns(state, from, to) || incompatible_callback_returns(state, from, to) {
+    // rbxts-rs: `(value, key) => LuaTuple<[V, K]> | V` in the typings of charm, vide and sift: the callback decides
+    let takes_both = describes_luau(target) && is_mixed_tuple_union(state, to);
+    if !takes_both && (incompatible_returns(state, from, to) || incompatible_callback_returns(state, from, to)) {
         return true;
     }
 
     // assigning a generic function can specialize it without a call or an explicit type argument
     let is_generic = !source.type_parameters().is_empty();
-    if is_generic && specializes_tuple(state, from, to) {
+    if is_generic && specializes_tuple(state, source, from, to) {
         return true;
     }
 
@@ -448,12 +470,22 @@ enum Owner {
     Type(P<Type>),
 }
 
-type Specializations = FxHashMap<Owner, Vec<(P<Type>, P<Type>)>>;
+struct Specializations {
+    checked: FxHashMap<Owner, Vec<(P<Type>, P<Type>)>>,
+    /// See [`describes_luau`].
+    describes_luau: bool,
+}
 
 /// `specializesTuple`: follows type arguments and anonymous results without expanding classes, interfaces or mapped
-/// types.
-fn specializes_tuple(state: &mut TransformState<'_>, source: P<Type>, target: P<Type>) -> bool {
-    specializes(state, &mut Specializations::default(), source, target)
+/// types. The types belong to `signature`.
+fn specializes_tuple(
+    state: &mut TransformState<'_>,
+    signature: P<Signature>,
+    source: P<Type>,
+    target: P<Type>,
+) -> bool {
+    let mut checked = Specializations { checked: FxHashMap::default(), describes_luau: describes_luau(signature) };
+    specializes(state, &mut checked, source, target)
 }
 
 fn specializes_any(
@@ -471,7 +503,8 @@ fn specializes(state: &mut TransformState<'_>, checked: &mut Specializations, fr
         return false;
     }
     if introduces_tuple(state, from, to) {
-        return true;
+        // rbxts-rs: roblox-ts refuses `get<T extends Id[]>(...): FlattenTuple<T>` of jecs
+        return !(checked.describes_luau && has_tuple_branch(state, from));
     }
     let from = unwrap_optional(state, from);
     let to = unwrap_optional(state, to);
@@ -483,7 +516,7 @@ fn specializes(state: &mut TransformState<'_>, checked: &mut Specializations, fr
     let flags = from.object_flags();
     let alias = |t: P<Type>| t.alias().and_then(|a| a.symbol());
     let owner = if flags.intersects(ObjectFlags::Reference) { alias(from) } else { from.symbol() };
-    let pairs = checked.entry(owner.map_or(Owner::Type(from), Owner::Symbol)).or_default();
+    let pairs = checked.checked.entry(owner.map_or(Owner::Type(from), Owner::Symbol)).or_default();
     if pairs.len() >= MAX_SPECIALIZATIONS_PER_DECLARATION {
         return incompatible_callback_returns(state, from, to);
     }
@@ -545,12 +578,25 @@ pub fn get_declaration_signature(state: &mut TransformState<'_>, node: P<Node>) 
     state.checker.get_signature_from_declaration_exported(node)
 }
 
+/// rbxts-rs: a function written as the callback of Luau code that takes one value or several (`(value, key) =>
+/// LuaTuple<[V, K]> | undefined`, as in `Sift.Dictionary.map`). No TypeScript code calls it, so each of its returns can
+/// give what it has.
+pub fn is_callback_with_both_returns(state: &mut TransformState<'_>, node: P<Node>) -> bool {
+    if !matches!(node.kind(), Kind::ArrowFunction | Kind::FunctionExpression) || tsrs_ast::is_async_function(node) {
+        return false;
+    }
+    let Some(contextual) = state.checker.get_contextual_type_exported(node, ContextFlags::None) else { return false };
+    let Some(target) = single_call(state, contextual) else { return false };
+    let result = return_type(state, target);
+    describes_luau(target) && is_mixed_tuple_union(state, result)
+}
+
 /// `validateTupleDeclaration`: a function that returns either several values or one, or that its overloads describe
 /// differently.
 pub fn validate_tuple_declaration(state: &mut TransformState<'_>, node: P<Node>) {
     let signature = get_declaration_signature(state, node);
     let t = return_type(state, signature);
-    if is_mixed_tuple_union(state, t) {
+    if is_mixed_tuple_union(state, t) && !is_callback_with_both_returns(state, node) {
         state.add_diagnostic(errors::no_mixed_lua_tuple_return(node));
     }
     if tsrs_ast::is_async_function(node)
@@ -585,7 +631,7 @@ pub fn validate_tuple_signature(state: &mut TransformState<'_>, node: P<Node>, s
     });
     if !is_unsafe {
         let (from, to) = (return_type(state, target), return_type(state, signature));
-        if !specializes_tuple(state, from, to) {
+        if !specializes_tuple(state, target, from, to) {
             return true;
         }
     }

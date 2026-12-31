@@ -9,11 +9,14 @@ use crate::classes::macro_manager::symbol_names;
 use crate::classes::prereqs::Prereqs;
 use crate::classes::transform_state::{TransformState, TryUse};
 use crate::nodes::expressions::transform_expression::transform_expression;
+use crate::shared::diagnostics::errors;
 use crate::util::ensure_transform_order::ensure_transform_order;
 use crate::util::is_blocked_by_try_statement::is_return_blocked_by_try_statement;
 use crate::util::traversal::skip_downwards;
 use crate::util::types::{get_first_defined_symbol, is_lua_tuple_type, is_possibly_undefined};
-use crate::util::validate_lua_tuple::{get_declaration_signature, validate_tuple_assignment};
+use crate::util::validate_lua_tuple::{
+    get_declaration_signature, is_callback_with_both_returns, is_mixed_tuple_union, validate_tuple_assignment,
+};
 
 fn is_tuple_macro(state: &mut TransformState<'_>, expression: P<Node>) -> bool {
     let callee_type = state.get_type(expression.expression().expect("a call has a callee"));
@@ -120,8 +123,16 @@ pub fn transform_return_statement_inner(state: &mut TransformState<'_>, return_e
     let return_type = state.checker.get_return_type_of_signature_exported(signature);
     let returned = state.get_type(return_exp);
     validate_tuple_assignment(state, inner, returned, return_type);
+    // rbxts-rs: except in a callback for Luau code that takes both
+    let decides = if is_mixed_tuple_union(state, return_type) { returned } else { return_type };
+    if inner.kind() != Kind::CallExpression // which has this error already
+        && is_mixed_tuple_union(state, decides)
+        && is_callback_with_both_returns(state, function)
+    {
+        state.add_diagnostic(errors::no_mixed_lua_tuple_return(return_exp));
+    }
     let expressions = match value {
-        value if !is_lua_tuple_type(state, return_type) => vec![value],
+        value if !is_lua_tuple_type(state, decides) => vec![value],
         Expr::Array(members) => members,
         // rbxts-rs: roblox-ts unpacks `undefined` too, which throws
         Expr::Nil => vec![Expr::Nil],
