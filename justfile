@@ -26,6 +26,11 @@ test *filter:
 test-roblox-ts ref="": build
     node tools/roblox-ts-tests.mjs {{ ref }}
 
+# compare what small programs do with roblox-ts and JavaScript, e.g. `just compare --only switch`. Needs lune
+[group("dev")]
+compare *args: build
+    node tools/compare/compare.mjs {{ args }}
+
 # format the code
 [group("dev")]
 format:
