@@ -109,6 +109,15 @@ fn renamed_identifier(
     }
     let id = temp_id(readable_name(name));
     state.symbol_to_id_map.insert(symbol, id.clone());
+    // a parameter property (`constructor(private type: string)`) is two symbols: its name gives the property, and the
+    // constructor uses the parameter
+    if let Some(parameter) = symbol.value_declaration()
+        && parameter.parent().is_some_and(|parent| tsrs_ast::is_parameter_property_declaration(parameter, parent))
+    {
+        let (parameter, property) = state.checker.get_symbols_of_parameter_property_declaration(parameter, name);
+        state.symbol_to_id_map.insert(parameter, id.clone());
+        state.symbol_to_id_map.insert(property, id.clone());
+    }
     Some(id)
 }
 

@@ -63,10 +63,14 @@ export function written() {
 }
 
 class repeat {
+	type: string;
 	constructor(
 		private end: number,
 		readonly $id: string,
-	) {}
+	) {
+		$id += "!";
+		this.type = `${end}${$id}${(() => end)()}`;
+	}
 	next() {
 		const self = this;
 		const then = (end: number) => self.end + end;
@@ -83,7 +87,7 @@ export function classes() {
 		}
 	};
 	const end = new type(1, "x");
-	return [end.next(), repeat.nil, tostring(type), end instanceof repeat, made.again() instanceof made];
+	return [end.next(), end.type, repeat.nil, tostring(type), end instanceof repeat, made.again() instanceof made];
 }
 
 enum pairs {

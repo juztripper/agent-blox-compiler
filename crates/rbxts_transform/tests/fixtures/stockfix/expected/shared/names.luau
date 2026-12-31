@@ -149,6 +149,10 @@ do
 	function _repeat:constructor(_end, _id)
 		self["end"] = _end
 		self["$id"] = _id
+		_id ..= "!"
+		self.type = `{_end}{_id}{(function()
+			return _end
+		end)()}`
 	end
 	function _repeat:next()
 		local _self = self
@@ -198,19 +202,17 @@ local function classes()
 		made = _then
 	end
 	local _end = _type_1.new(1, "x")
-	return { _end:next(), _repeat["nil"], tostring(_type_1), TS.instanceof(_end, _repeat), TS.instanceof(made:again(), made) }
+	return { _end:next(), _end.type, _repeat["nil"], tostring(_type_1), TS.instanceof(_end, _repeat), TS.instanceof(made:again(), made) }
 end
-local _pairs
-do
-	local _inverse = {}
-	_pairs = setmetatable({}, {
-		__index = _inverse,
-	})
-	_pairs["end"] = 1
-	_inverse[1] = "end"
-	_pairs["$b"] = 2
-	_inverse[2] = "$b"
-end
+local _pairs = setmetatable({
+	["end"] = 1,
+	["$b"] = 2,
+}, {
+	__index = {
+		[1] = "end",
+		[2] = "$b",
+	},
+})
 local _select = {}
 do
 	local _container = _select
