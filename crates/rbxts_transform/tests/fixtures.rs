@@ -645,6 +645,40 @@ fn unsupported() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// A file that Luau can't load is an error at the statement, which names the function. roblox-ts builds it.
+#[test]
+fn luau_limits() {
+    let node_modules = match node_modules() {
+        Ok(path) => path,
+        Err(why) => return skip("luau_limits", &why),
+    };
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/error_fixtures/unsupported");
+    let mut project = TempProject::copy_of(&fixture, "luau_limits");
+    project.link("node_modules", &node_modules);
+    let folder = project.root.join("src/shared");
+    std::fs::remove_dir_all(&folder).unwrap();
+    std::fs::create_dir_all(&folder).unwrap();
+    // each `filter` leaves its variables in the function
+    let filters = |count: usize| (0..count).map(|i| format!("\t\tprint(list.filter(x => x > {i}));\n")).collect::<String>();
+    let class = |count| format!("export class Shop {{\n\topen(list: number[]) {{\n{}\t}}\n}}\n", filters(count));
+    std::fs::write(folder.join("fits.ts"), format!("print(1);\n{}", class(60))).unwrap();
+    std::fs::write(folder.join("large.ts"), format!("print(1);\n{}", class(120))).unwrap();
+    let report = build(&project.root, false, &[]);
+    for file in &report.files {
+        let messages: Vec<_> = file.diagnostics.iter().map(|d| flatten_diagnostic_message(*d, "\n")).collect();
+        if file.file_name.ends_with("fits.ts") {
+            assert!(messages.is_empty(), "{messages:?}");
+            continue;
+        }
+        let [message] = &messages[..] else { panic!("one error, not {messages:?}") };
+        assert_eq!(file.diagnostics[0].pos(), Some("print(1);\n".len() as u32));
+        for part in ["Out of local registers", "exceeded limit 200", "in `function Shop:open(list)`", "Split this"] {
+            assert!(message.contains(part), "{message}");
+        }
+    }
+    assert_eq!(report.files.len(), 2);
+}
+
 /// The JSX ordering's pure datatype constructors (`stockfix/src/shared/jsxConstructors.tsx`) recognised through the
 /// linked `@rbxts/types` with `preserveSymlinks` too, where the program names its files by the link path instead of
 /// the real one: the output is the same (`expected/shared/jsxConstructors.luau`).

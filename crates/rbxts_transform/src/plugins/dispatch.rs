@@ -1446,17 +1446,7 @@ fn end_file_slow(state: &mut TransformState<'_>, statements: &mut Vec<Stmt>) {
 /// `local TS`), so the plugins' root ranges can be found in the final list.
 #[inline]
 pub fn note_front_insert(state: &mut TransformState<'_>, index: usize, count: usize) {
-    if state.plugins.is_some() {
-        state.plugin_file.front_inserts.push((index, count));
-    }
-}
-
-/// The complete file's main chunk against Luau's local limit, when a plugin added locals to it (`spill`).
-#[inline]
-pub fn check_main_chunk(state: &mut TransformState<'_>, statements: &mut Vec<Stmt>) {
-    if state.plugins.is_some() {
-        super::spill::check_main_chunk(state, statements);
-    }
+    state.plugin_file.front_inserts.push((index, count));
 }
 
 /// Where a top-level statement's transform began.

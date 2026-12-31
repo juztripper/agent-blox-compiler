@@ -2035,7 +2035,7 @@ impl<'p> BuildSession<'p> {
             return (report, summary, committed, Some(loaded));
         }
         report.timings.render = start.elapsed();
-        // Luau's compiler on every file a plugin emitted into, in parallel: an error keeps the file from being written
+        // Luau's compiler on every file, in parallel: an error keeps the file from being written
         let start = Instant::now();
         let checked: Vec<usize> = (0..report.files.len())
             .filter(|&i| load_checks[i].is_some() && statement_lines[i].is_some() && report.files[i].luau.is_some())
@@ -2054,9 +2054,13 @@ impl<'p> BuildSession<'p> {
         let verdicts = crate::plugins::spill::decide_all(&jobs);
         let (transformed_verdicts, rerendered_verdicts) = verdicts.split_at(checked.len());
         for (&i, verdict) in checked.iter().zip(transformed_verdicts) {
-            let (Some(check), Some(lines)) = (&load_checks[i], &statement_lines[i]) else { continue };
+            let (Some(check), Some(lines), Some(luau)) =
+                (&load_checks[i], &statement_lines[i], &report.files[i].luau)
+            else {
+                continue;
+            };
             if let Some(diagnostic) =
-                crate::plugins::spill::load_check_diagnostic(check, verdict, lines, to_transform[i])
+                crate::plugins::spill::load_check_diagnostic(check, verdict, lines, luau, to_transform[i])
             {
                 let outcome = &mut report.files[i];
                 if diagnostic.category() == Category::Error {
@@ -2066,8 +2070,9 @@ impl<'p> BuildSession<'p> {
             }
         }
         // a re-rendered file has no outcome of its own: its diagnostics are the build's (an error stops the commit)
-        for ((_, file, lines, check), verdict) in rerendered_checks.iter().zip(rerendered_verdicts) {
-            if let Some(diagnostic) = crate::plugins::spill::load_check_diagnostic(check, verdict, lines, *file) {
+        for ((at, file, lines, check), verdict) in rerendered_checks.iter().zip(rerendered_verdicts) {
+            let luau = &rerendered[*at].1;
+            if let Some(diagnostic) = crate::plugins::spill::load_check_diagnostic(check, verdict, lines, luau, *file) {
                 report.diagnostics.push(diagnostic);
             }
         }

@@ -1,8 +1,8 @@
 //! Luau's limits (200 local registers, 255 registers and 200 upvalues per function, its nesting depth), checked on
-//! every file a plugin emitted anything into (docs/design.md, "Plugins": the compiler owns the check for all code, its
-//! own output included). Files no plugin emitted into, and builds without plugins, are left as roblox-ts leaves them.
+//! every file (docs/design.md, "Plugins": the compiler owns the check for all code). roblox-ts checks none, so a file
+//! can build and then fail to load.
 //!
-//! Every file a plugin emitted into is compiled by Luau 0.740 once rendered: whether a file is within the limits is
+//! Every file is compiled by Luau 0.740 once rendered: whether it is within the limits is
 //! decided by Luau's own compiler, not predicted, since whether a `local` takes a register depends on Luau's constant
 //! folding, dead-branch elimination and inlining, which vary with the optimisation and debug levels and between
 //! releases. The compiler is [`rbxts_luau_check`] (luau0-src 0.22.0+luau740, pinned exactly in that crate's
@@ -31,7 +31,7 @@ use super::file_state::SpillableLocal;
 use super::luau_walk::{Visit, walk_statements};
 use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::TransformState;
-use crate::shared::diagnostics::{internal_error, node_range};
+use crate::shared::diagnostics::{internal_error, node_range, suggestion};
 
 /// The most local registers Luau allows in one function, the main chunk included.
 pub const LUAU_MAX_LOCALS: u32 = 200;
@@ -240,7 +240,7 @@ fn optimize_directive(statements: &[Stmt]) -> Option<u32> {
         .find_map(|text| text.strip_prefix("!optimize").map(|level| level.trim().parse().unwrap_or(1)))
 }
 
-/// A file a plugin emitted into, for the load check: where its TS statements' Luau ends in the final statement list
+/// A file for the load check: where its TS statements' Luau ends in the final statement list
 /// (for each, the index past its last statement, and the statement's text range), and its `--!optimize` directive's
 /// level. Text ranges rather than nodes: a watch build keeps the mark with a cached file's Luau (its late strings may
 /// change value and decide whether it loads), and the file's text, not its node objects, is what stays the same.
@@ -262,19 +262,15 @@ impl LoadCheck {
     }
 }
 
-/// Checks a complete file a plugin emitted anything into (`plugin_file.emitted`): spills the `hoist_spillable`
-/// locals when the main chunk may pass Luau's limits, and marks the file for the load check
-/// (`plugin_file.load_check`). Files no plugin emitted into are left as roblox-ts leaves them.
+/// Checks a complete file: spills the `hoist_spillable` locals of plugins when the main chunk may pass Luau's limits,
+/// and marks the file for the load check (`plugin_file.load_check`).
 pub(crate) fn check_main_chunk(state: &mut TransformState<'_>, statements: &mut Vec<Stmt>) {
-    if !state.plugin_file.emitted {
-        return;
-    }
-    let pressure = main_pressure(statements);
     let mut spilled_at = None;
-    if (pressure.locals > LUAU_MAX_LOCALS || pressure.registers > LUAU_MAX_REGISTERS)
-        && !state.plugin_file.spillable.is_empty()
-    {
-        spilled_at = spill(state, statements);
+    if !state.plugin_file.spillable.is_empty() {
+        let pressure = main_pressure(statements);
+        if pressure.locals > LUAU_MAX_LOCALS || pressure.registers > LUAU_MAX_REGISTERS {
+            spilled_at = spill(state, statements);
+        }
     }
     state.plugin_file.load_check = Some(LoadCheck {
         statement_ends: statement_ends(state, spilled_at),
@@ -401,6 +397,7 @@ pub(crate) fn load_check_diagnostic(
     check: &LoadCheck,
     verdict: &Verdict,
     lines: &[u32],
+    luau: &str,
     file: P<SourceFile>,
 ) -> Option<P<Diagnostic>> {
     let refusal = match verdict {
@@ -412,7 +409,8 @@ pub(crate) fn load_check_diagnostic(
     };
     let index = lines.partition_point(|&line| line <= refusal.error.line).saturating_sub(1);
     let anchor = check.anchor(index);
-    let luau_says = format!("\"{}\" (output line {})", refusal.error.message, refusal.error.line);
+    let function = function_at(luau, refusal.error.line).map(|name| format!(", in `{name}`")).unwrap_or_default();
+    let luau_says = format!("\"{}\" (output line {}{function})", refusal.error.message, refusal.error.line);
     let level = |optimization_level: u8| match check.directive {
         Some(directive) => format!("optimisation level {directive} (the file's --!optimize directive)"),
         None => format!("optimisation level {optimization_level}"),
@@ -447,6 +445,7 @@ pub(crate) fn load_check_diagnostic(
             )
         }
     };
+    let message = format!("{message}\n{}", suggestion(advice(&refusal.error.message)));
     let diagnostic = new_diagnostic(Some(file), anchor, new_ad_hoc_message(&message), &[]);
     if category != Category::Error {
         diagnostic.set_category(category);
@@ -454,7 +453,41 @@ pub(crate) fn load_check_diagnostic(
     Some(diagnostic)
 }
 
-/// For each top-level TS statement, the index past its Luau in the final statement list: the root ranges, moved by
+/// The function of the output that holds a line, as it starts there (`function Shop:open(player)`), by the indentation.
+fn function_at(luau: &str, line: u32) -> Option<&str> {
+    let lines: Vec<&str> = luau.lines().take(line as usize).collect();
+    let depth = |line: &str| line.bytes().take_while(|&b| b == b'\t').count();
+    let mut inside = depth(lines.last()?);
+    for line in lines.iter().rev().filter(|line| !line.trim().is_empty()) {
+        if depth(line) < inside {
+            inside = depth(line);
+            if line.contains("function") {
+                return Some(line.trim());
+            }
+        }
+    }
+    None
+}
+
+/// What to do about Luau's message.
+fn advice(message: &str) -> &'static str {
+    if message.contains("local registers") {
+        "Split this into smaller functions or modules, or put related values into one object. A function, or a file \
+         outside of its functions, can have 200 local variables, and the output of some code, such as `filter`, needs a \
+         few."
+    } else if message.contains("upvalue") {
+        "Put the variables that this function uses from outside into objects. It can use 200."
+    } else if message.contains("registers") {
+        "Split this expression. A function can hold 255 values at once, its variables and the arguments of a call \
+         included."
+    } else if message.contains("recursion") || message.contains("nesting") || message.contains("complex") {
+        "Split this expression, or nest it less."
+    } else {
+        "This is a mistake of the compiler. Write this code in another way, and report it."
+    }
+}
+
+/// For each top-level TS statement, the index past its Luau in the final statement list: their ends as they were lowered, moved by
 /// the statements inserted in front of them since (`plugin_file.front_inserts`) and by the spill table.
 fn statement_ends(state: &TransformState<'_>, spilled_at: Option<usize>) -> Vec<(usize, TextRange)> {
     let shift = |mut i: usize| {
@@ -470,7 +503,12 @@ fn statement_ends(state: &TransformState<'_>, spilled_at: Option<usize>) -> Vec<
         }
         i
     };
-    state.plugin_file.root_ranges.iter().map(|range| (shift(range.end), node_range(range.node).1)).collect()
+    let place = |end: usize, node: P<Node>| (shift(end), node_range(node).1);
+    if state.plugins.is_some() {
+        state.plugin_file.root_ranges.iter().map(|range| place(range.end, range.node)).collect()
+    } else {
+        state.plugin_file.root_ends.iter().map(|&(end, node)| place(end, node)).collect()
+    }
 }
 
 /// The spilled hoists' table and fields.

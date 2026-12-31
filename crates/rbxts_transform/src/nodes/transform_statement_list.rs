@@ -121,6 +121,8 @@ pub fn transform_statement_list_with_exports(
         result.extend(transformed_statements);
         if let Some(mark) = plugin_mark {
             crate::plugins::dispatch::root_statement_end(state, mark, statement, &result, start);
+        } else if parent.is_some_and(|p| p.kind() == Kind::SourceFile) {
+            state.plugin_file.root_ends.push((result.len(), statement));
         }
         if let Some(body) = function_body {
             crate::plugins::dispatch::count_function_locals(state, body, &result[before..]);

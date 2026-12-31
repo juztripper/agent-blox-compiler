@@ -27,7 +27,7 @@ pub fn new_ad_hoc_message(text: &str) -> &'static Message {
     Box::leak(Box::new(Message::ad_hoc(Box::leak(text.into()))))
 }
 
-fn suggestion(text: &str) -> String {
+pub(crate) fn suggestion(text: &str) -> String {
     format!("Suggestion: {text}")
 }
 

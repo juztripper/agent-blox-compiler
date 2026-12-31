@@ -254,8 +254,8 @@ pub fn transform_source_file(state: &mut TransformState<'_>, node: P<SourceFile>
     crate::plugins::dispatch::note_front_insert(state, directives.len(), header_statements.len());
     statements.splice(0..0, directives.into_iter().chain(header_statements).chain(comments));
 
-    // rbxts-rs: Luau's local limit on the complete main chunk, when a plugin added locals (docs/design.md, "Plugins")
-    crate::plugins::dispatch::check_main_chunk(state, &mut statements);
+    // rbxts-rs: Luau's limits, once the file is written as text
+    crate::plugins::spill::check_main_chunk(state, &mut statements);
 
     statements
 }

@@ -231,6 +231,8 @@ pub struct PluginFileState {
     pub root_inserts: Vec<Stmt>,
     /// The file's top-level statements, as transformed.
     pub root_ranges: Vec<RootRange>,
+    /// Without plugins, only the index past the Luau of each top-level statement, for the load check (`spill`).
+    pub root_ends: Vec<(usize, P<Node>)>,
     /// `request_import_elision` aliases, in request order.
     pub elision_requests: Vec<P<Node>>,
     /// `mark_import_used` aliases, and user imports `import_named` reused.
@@ -286,7 +288,7 @@ pub struct PluginFileState {
     /// (index, count) in the order they were inserted: plugin imports, the header, `local exports`, the
     /// `Compiled with` comment and `local TS`. They move `root_ranges` to the final list.
     pub front_inserts: Vec<(usize, usize)>,
-    /// A plugin emitted into the file: Luau's compiler checks it once rendered (`spill::decide_all`).
+    /// For Luau's compiler, which checks the file once it is rendered (`spill::decide_all`).
     pub(crate) load_check: Option<super::spill::LoadCheck>,
     /// `local` names declared at the top level of the main chunk so far (statements done, root insertions,
     /// imports, header).
