@@ -119,5 +119,5 @@ jobs:
       - run: cd packages && sha256sum *.tgz | tee SHA256SUMS
       - run: |
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "Install: \`npm install --save-dev https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/agent-blox-compiler.tgz\`"
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" $(case "$TAG" in *-*) echo --prerelease ;; esac) --notes "Install: \`npm install --save-dev https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/agent-blox-compiler.tgz\`"
           gh release upload "$TAG" packages/* --clobber --repo "$GITHUB_REPOSITORY"

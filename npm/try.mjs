@@ -27,10 +27,12 @@ const address = `http://127.0.0.1:${server.address().port}`;
 const systems = fs.readdirSync(packages).map((x) => /^agent-blox-compiler-(.+)\.tgz$/.exec(x)?.[1]).filter(Boolean);
 packMain(systems, served, address);
 
+// an empty cache of its own, so that everything is really downloaded
+const env = { ...process.env, npm_config_cache: path.join(work, "cache"), NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" };
 /** Runs a command without blocking the server above. */
 const run = (command, args) =>
 	new Promise((resolve) => {
-		const child = spawn(command, args, { cwd: game, shell: process.platform === "win32", env: { ...process.env, NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" } });
+		const child = spawn(command, args, { cwd: game, shell: process.platform === "win32", env });
 		let output = "";
 		for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => (output += data));
 		child.on("close", (code) => resolve({ code, output }));
@@ -49,9 +51,9 @@ write("src/prices.ts", "export const prices = new Map([[\"apple\", 5]]);\nexport
 
 let step = await run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"]);
 expect("npm install", step.code === 0, step.output);
-fs.rmSync(path.join(game, "node_modules"), { recursive: true, force: true });
+for (const folder of [path.join(game, "node_modules"), path.join(work, "cache")]) fs.rmSync(folder, { recursive: true, force: true });
 asked.length = 0;
-step = await run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--cache", path.join(work, "cache")]);
+step = await run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"]);
 expect("npm ci", step.code === 0, step.output);
 expect(`it downloads the program for ${system} only`, asked.length === 2 && asked.includes(`agent-blox-compiler-${system}.tgz`), asked.join("\n"));
 step = await run("npx", ["--no-install", "rbxtsc", "--build-info"]);
