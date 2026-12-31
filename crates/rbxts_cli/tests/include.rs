@@ -297,6 +297,8 @@ fn a_linked_output_folder_is_cleaned() {
     rbxts_test_support::unlink_dir(&out);
 
     rbxts_test_support::link_dir(&out, &fixture.game.join("src"));
+    let tsconfig = std::fs::read_to_string(fixture.game.join("tsconfig.json")).unwrap();
+    std::fs::write(fixture.game.join("tsconfig.json"), tsconfig.replacen('{', "{ \"include\": [\"src\"],", 1)).unwrap();
     let expected = text_error(&format!(
         "Output directory \"{}\" contains source directory \"{}\".",
         out.display(),
