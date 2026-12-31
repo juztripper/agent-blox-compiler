@@ -605,8 +605,8 @@ fn stockfix_jsx_entity() {
     assert!(!entity.is_clean() && !entity.written);
 }
 
-/// Each error of `tests/error_fixtures/unsupported` is where its comment `^ text` points, says so, and is the only one
-/// there.
+/// Each error and warning of `tests/error_fixtures/unsupported` is where a comment `^ text` points and says so, and
+/// there are no others.
 #[test]
 fn unsupported() {
     let node_modules = match node_modules() {
@@ -617,30 +617,31 @@ fn unsupported() {
     let mut project = TempProject::copy_of(&fixture, "unsupported");
     project.link("node_modules", &node_modules);
     let report = build(&project.root, false, &[]);
-    let file = report.files.iter().find(|f| f.file_name.ends_with("unsupported.ts")).expect("the file is reported");
-    assert!(file.internal_errors.is_empty() && !file.written, "{:?}", file.internal_errors);
-
-    let source = std::fs::read_to_string(fixture.join("src/shared/unsupported.ts")).unwrap();
-    let mut expected = Vec::new();
-    let mut code_line = 0;
-    for (i, line) in source.lines().enumerate() {
-        match line.trim_start().strip_prefix("//").map(str::trim_start).and_then(|c| c.strip_prefix("^ ")) {
-            Some(text) => expected.push((code_line, line.chars().take_while(|&c| c != '^').count(), text)),
-            None => code_line = i,
-        }
-    }
     let mut failures = Vec::new();
-    for d in &file.diagnostics {
-        let before = &source[..d.pos().unwrap() as usize];
-        let line = before.matches('\n').count();
-        let column = before.lines().last().filter(|_| !before.ends_with('\n')).map_or(0, |l| l.chars().count());
-        let message = flatten_diagnostic_message(*d, "\n");
-        match expected.iter().position(|&(l, c, text)| l == line && c == column && message.contains(text)) {
-            Some(i) => drop(expected.remove(i)),
-            None => failures.push(format!("not expected: {}:{} {message}", line + 1, column + 1)),
+    for file in &report.files {
+        let name = Path::new(&file.file_name).file_name().unwrap();
+        assert!(file.internal_errors.is_empty() && !file.written, "{:?}", file.internal_errors);
+        let source = std::fs::read_to_string(fixture.join("src/shared").join(name)).unwrap();
+        let mut expected = Vec::new();
+        let mut code_line = 0;
+        for (i, line) in source.lines().enumerate() {
+            match line.trim_start().strip_prefix("//").map(str::trim_start).and_then(|c| c.strip_prefix("^ ")) {
+                Some(text) => expected.push((code_line, line.chars().take_while(|&c| c != '^').count(), text)),
+                None => code_line = i,
+            }
         }
+        for d in &file.diagnostics {
+            let before = &source[..d.pos().unwrap() as usize];
+            let line = before.matches('\n').count();
+            let column = before[before.rfind('\n').map_or(0, |i| i + 1)..].chars().count();
+            let message = flatten_diagnostic_message(*d, "\n");
+            match expected.iter().position(|&(l, c, text)| l == line && c == column && message.contains(text)) {
+                Some(i) => drop(expected.remove(i)),
+                None => failures.push(format!("not expected: {name:?}:{}:{} {message}", line + 1, column + 1)),
+            }
+        }
+        failures.extend(expected.iter().map(|(l, c, text)| format!("missing: {name:?}:{}:{} {text}", l + 1, c + 1)));
     }
-    failures.extend(expected.iter().map(|(line, column, text)| format!("missing: {}:{} {text}", line + 1, column + 1)));
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

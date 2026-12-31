@@ -93,6 +93,10 @@ pub mod errors {
             "This `declare`s a global with a name that no global can have in Luau.",
             suggestion("Declare the name that the global has at run time."),
         ];
+        no_export_let_twice = [
+            "A variable that functions assign to can only be exported under one name!",
+            suggestion("Export one name, or a function that returns the variable."),
+        ];
         no_reserved_class_fields = ["Cannot use class field reserved for compiler internal usage."];
         no_class_metamethods = ["Metamethods cannot be used in class definitions!"];
         no_length_index_in_tuples = ["Cannot index member `length` in a tuple!", suggestion("Use .size() instead.")];
@@ -358,6 +362,17 @@ pub mod warnings {
             "This statement would generate a call to the runtime library. The runtime library should not be used from ReplicatedFirst.",
         ];
     );
+
+    /// rbxts-rs: `export … from` of a variable that its module can still assign to.
+    pub fn export_let_copied(node: P<Node>, name: &str) -> P<Diagnostic> {
+        let lines = [
+            format!("`{name}` is copied when this module loads. Whoever imports it from here won't see it change."),
+            suggestion(&format!(
+                "Import `{name}` from the module that declares it, or export a function that returns it."
+            )),
+        ];
+        at_node(node, new_ad_hoc_message(&lines.join("\n")), Category::Warning)
+    }
 
     /// `truthyChange`
     pub fn truthy_change(checks: &str, node: P<Node>) -> P<Diagnostic> {

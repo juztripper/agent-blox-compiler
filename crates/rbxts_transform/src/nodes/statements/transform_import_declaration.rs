@@ -10,7 +10,7 @@ use crate::nodes::statements::transform_variable_statement::transform_variable;
 use crate::nodes::transform_property_name::transform_property_name;
 use crate::util::clean_module_name::clean_module_name;
 use crate::util::create_import_expression::{create_import_expression, resolve_module_specifier};
-use crate::util::symbols::{get_original_symbol_of_node, is_symbol_of_value};
+use crate::util::symbols::{changes_after_load, get_original_symbol_of_node, is_symbol_of_value};
 use crate::util::traversal::source_file_of;
 
 /// Whether an import binding is used as a value: referenced (import elision on the original program) and naming a
@@ -27,6 +27,26 @@ fn is_used_value_import(state: &mut TransformState<'_>, alias_declaration: P<Nod
     referenced && symbol.is_none_or(is_symbol_of_value)
 }
 
+/// rbxts-rs: whether the import `name` has to be read from its module each time, because the variable can change
+/// there. roblox-ts copies it into a local, which keeps the value of the moment. One that is used above the import
+/// has its local already.
+fn is_live_import(state: &mut TransformState<'_>, name: P<Node>) -> bool {
+    let Some(alias) = state.checker.get_symbol_at_location_exported(name) else { return false };
+    let original = state.checker.skip_alias(alias);
+    changes_after_load(state, original) && !state.is_hoisted.contains_key(&alias)
+}
+
+/// The variable of an import, or for a live one ([`is_live_import`]) what its uses read.
+fn declare_import(state: &mut TransformState<'_>, prereqs: &mut Prereqs, name: P<Node>, value: Expr) {
+    if is_live_import(state, name) {
+        let alias = state.checker.get_symbol_at_location_exported(name).expect("an import has a symbol");
+        state.live_imports.insert(alias, value);
+    } else {
+        transform_variable(state, prereqs, name, Some(value));
+    }
+}
+
+/// How often the module is used, so whether it needs a local; a live import reads it any number of times.
 fn count_import_exp_uses(state: &mut TransformState<'_>, import_clause: P<Node>) -> usize {
     let clause = import_clause.as_import_clause();
     let mut uses = 0;
@@ -34,7 +54,7 @@ fn count_import_exp_uses(state: &mut TransformState<'_>, import_clause: P<Node>)
     if let Some(name) = clause.name
         && is_used_value_import(state, import_clause, name)
     {
-        uses += 1;
+        uses += if is_live_import(state, name) { 2 } else { 1 };
     }
 
     if let Some(named_bindings) = clause.named_bindings {
@@ -46,7 +66,7 @@ fn count_import_exp_uses(state: &mut TransformState<'_>, import_clause: P<Node>)
             for &element in named_bindings.elements() {
                 let name = element.name().expect("an import specifier has a name");
                 if is_used_value_import(state, element, name) {
-                    uses += 1;
+                    uses += if is_live_import(state, name) { 2 } else { 1 };
                 }
             }
         }
@@ -111,7 +131,7 @@ pub fn transform_import_declaration(state: &mut TransformState<'_>, node: P<Node
                 .is_some_and(|symbol| state.get_module_exports(symbol).iter().any(|v| v.name() == "default"));
             let value = import_exp.get(state);
             let value = if has_default { create::property(value, "default") } else { value };
-            transform_variable(state, &mut binding_prereqs, import_clause_name, Some(value));
+            declare_import(state, &mut binding_prereqs, import_clause_name, value);
         }
 
         if let Some(named_bindings) = clause.named_bindings {
@@ -133,12 +153,7 @@ pub fn transform_import_declaration(state: &mut TransformState<'_>, node: P<Node
                         let property_name = element.property_name().unwrap_or(name);
                         let value = import_exp.get(state);
                         let index = transform_property_name(state, &mut binding_prereqs, property_name);
-                        transform_variable(
-                            state,
-                            &mut binding_prereqs,
-                            name,
-                            Some(create::computed_index(value, index)),
-                        );
+                        declare_import(state, &mut binding_prereqs, name, create::computed_index(value, index));
                     }
                 }
             }

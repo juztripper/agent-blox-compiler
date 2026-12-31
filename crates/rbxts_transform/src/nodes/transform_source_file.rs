@@ -12,8 +12,9 @@ use crate::nodes::statements::transform_export_declaration::count_import_exp_use
 use crate::nodes::transform_property_name::property_name_key;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::constants::COMPILER_VERSION;
-use crate::util::symbols::{get_original_symbol_of_node, is_symbol_mutable, is_symbol_of_value, local_identifier};
-use crate::util::traversal::{get_ancestor, has_declare_modifier};
+use crate::shared::diagnostics::{errors, warnings};
+use crate::util::symbols::{get_original_symbol_of_node, changes_after_load, is_symbol_mutable, is_symbol_of_value, local_identifier};
+use crate::util::traversal::{get_ancestor, get_module_ancestor, has_declare_modifier};
 
 fn get_export_declarations(export_symbol: P<Symbol>) -> &'static [P<Node>] {
     let declarations = export_symbol.declarations();
@@ -96,6 +97,11 @@ fn is_export_symbol_only_from_declare(export_symbol: P<Symbol>) -> bool {
     })
 }
 
+/// Whether the variable is a top-level one of the file, whose uses are its property of the file's exports.
+fn is_declared_in_file(symbol: P<Symbol>, source_file: P<SourceFile>) -> bool {
+    symbol.value_declaration().is_some_and(|d| get_module_ancestor(d) == source_file.as_node())
+}
+
 /// `handleExports`: the export table at the end of the file.
 fn handle_exports(
     state: &mut TransformState<'_>,
@@ -130,14 +136,33 @@ fn handle_exports(
             }
 
             // handled in transformIdentifier
-            if is_symbol_mutable(state, original_symbol) {
+            // rbxts-rs: only under one name (`get_module_exports_alias_map`) and in the module that declares the
+            // variable. roblox-ts leaves the other exports out
+            if is_symbol_mutable(state, original_symbol) && is_declared_in_file(original_symbol, source_file) {
                 must_push_exports = true;
+                let access = state.get_module_id_property_access(original_symbol);
+                let access = access.expect("an exported variable has a property");
+                let (key, _) = get_export_pair(state, export_symbol);
+                if matches!(&access, Expr::ComputedIndex(index) if index.index == key) {
+                    continue;
+                }
+                if changes_after_load(state, original_symbol) {
+                    let name = get_export_declarations(export_symbol)[0];
+                    state.add_diagnostic(errors::no_export_let_twice(name));
+                }
+                export_pairs.push((key, access));
                 continue;
             }
 
             // ignore exports in the form of `export declare const x: T;`
             if is_export_symbol_only_from_declare(export_symbol) {
                 continue;
+            }
+
+            // an import that is exported again
+            if changes_after_load(state, original_symbol) {
+                let name = get_export_declarations(export_symbol)[0];
+                state.add_diagnostic(warnings::export_let_copied(name, original_symbol.name()));
             }
 
             export_pairs.push(get_export_pair(state, export_symbol));

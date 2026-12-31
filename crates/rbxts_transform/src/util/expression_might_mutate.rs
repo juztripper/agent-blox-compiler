@@ -56,6 +56,7 @@ pub fn expression_might_mutate(state: &mut TransformState<'_>, expression: &Expr
                 } else if node.kind() == Kind::Identifier
                     && let Some(symbol) = state.checker.get_symbol_at_location_exported(node)
                     && !is_symbol_mutable(state, symbol)
+                    && !state.live_imports.contains_key(&symbol)
                 {
                     return false;
                 }

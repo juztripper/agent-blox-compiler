@@ -17,6 +17,10 @@ same, letter for letter.
 | Names of temporary variables | can collide with names in your code | never |
 | A function returned inside `try`, `catch` or `finally` | is lost, or reading it fails | returned |
 | `return undefined as never` in a function that returns a `LuaTuple`, as an iterator ends | unpacks `nil`, which is an error | returns `nil`; a value that may be `undefined` is checked first |
+| `import { count }` of an `export let` that its module changes later | a copy from when the module loaded | read from the module each time; a file that exports it again gets a warning, because that is a copy |
+| `export let a = 1; export { a as b }` | only `b` is exported | both; an error if a function assigns to it |
+| An import of an `export let`, exported again | is `nil` | exported |
+| `export * from "./other"` next to an `export let` or `export { x } from` of the same name | the other module's replaces it | the file's own export stays |
 | Variables, functions, classes and imports named `end`, `$value`, `größe`, `type` or `table`, which Luau reserves, can't have or needs for the output | an error; in `catch (error)` and some loops the wrong code or a crash | they have another name in the Luau (`_end`); exports, properties and class names keep it |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
 | JSX entity that is no character (`&#x110000;`) | the compiler crashes | an error at its place |

@@ -91,6 +91,8 @@ pub struct TransformState<'a> {
     module_id_by_symbol: FxHashMap<P<Symbol>, AnyIdentifier>,
     /// `symbolToIdMap`: symbols whose identifier is replaced by a temporary (a `for` loop variable copied per iteration).
     pub symbol_to_id_map: FxHashMap<P<Symbol>, TemporaryIdentifier>,
+    /// rbxts-rs: imports of variables that their module can still change, with what to read instead of a local (`_p.q`).
+    pub live_imports: FxHashMap<P<Symbol>, Expr>,
     /// `loopFinalizers`: per `for` loop, the statements that carry its variables into the next iteration, needed before
     /// each `continue`.
     pub loop_finalizers: FxHashMap<P<Node>, Vec<Stmt>>,
@@ -140,6 +142,7 @@ impl<'a> TransformState<'a> {
             runtime_lib_uses: 0,
             module_id_by_symbol: FxHashMap::default(),
             symbol_to_id_map: FxHashMap::default(),
+            live_imports: FxHashMap::default(),
             loop_finalizers: FxHashMap::default(),
             class_element_to_object_key_map: FxHashMap::default(),
             is_in_replicated_first,

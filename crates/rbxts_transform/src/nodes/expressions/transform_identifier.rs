@@ -29,6 +29,9 @@ pub fn transform_identifier_defined(state: &mut TransformState<'_>, node: P<Node
     let symbol = identifier_symbol(state, node).expect("a defined identifier has a symbol");
 
     let mut identifier = local_identifier(state, symbol, node.text());
+    if !identifier.is_any_identifier() {
+        return identifier;
+    }
     let key = get_binding_key(state, symbol, node);
     mark_binding(&mut identifier, symbol, key);
     try_mark_builtin_library(state, node, &mut identifier);

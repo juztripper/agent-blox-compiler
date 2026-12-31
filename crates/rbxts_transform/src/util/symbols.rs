@@ -9,7 +9,8 @@ use tsrs_core::P;
 
 use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::TransformState;
-use crate::util::traversal::{get_ancestor, skip_upwards};
+use crate::util::evaluation::bindings::get_binding_usage;
+use crate::util::traversal::{get_ancestor, skip_upwards, source_file_of};
 
 /// `isSymbolMutable`: a parameter or a `let` variable.
 pub fn is_symbol_mutable(state: &mut TransformState<'_>, id_symbol: P<Symbol>) -> bool {
@@ -26,6 +27,17 @@ pub fn is_symbol_mutable(state: &mut TransformState<'_>, id_symbol: P<Symbol>) -
     }
     state.multi_transform_state.is_defined_as_let_cache.insert(id_symbol, result);
     result
+}
+
+/// rbxts-rs: whether an exported variable can change after its module has loaded, so that an importer has to read it
+/// from the module each time.
+pub fn changes_after_load(state: &mut TransformState<'_>, symbol: P<Symbol>) -> bool {
+    is_symbol_mutable(state, symbol)
+        && symbol.value_declaration().is_some_and(|declaration| {
+            // a declaration file doesn't show the assignments
+            declaration.flags().intersects(NodeFlags::Ambient)
+                || get_binding_usage(state, source_file_of(declaration)).written_by_closure.contains(&symbol)
+        })
 }
 
 /// `isSymbolOfValue`: a value at runtime (not a type, not a const enum).
@@ -66,8 +78,12 @@ fn declares_local(declaration: P<Node>) -> bool {
     ) && !declaration.flags().intersects(NodeFlags::Ambient)
 }
 
-/// The variable of `symbol`, which is called `name`, in the output.
+/// The variable of `symbol`, which is called `name`, in the output: an identifier, but for an import that is read from
+/// its module (`live_imports`).
 pub fn local_identifier(state: &mut TransformState<'_>, symbol: P<Symbol>, name: &str) -> Expr {
+    if let Some(access) = state.live_imports.get(&symbol) {
+        return access.clone();
+    }
     match renamed_identifier(state, symbol, name) {
         Some(id) => Expr::TemporaryIdentifier(id),
         None => create::id(name),
