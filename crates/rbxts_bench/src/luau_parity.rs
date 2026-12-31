@@ -443,6 +443,7 @@ mod tests {
     /// The hand-written edge cases (`tools/luau-edge-cases.cjs`), as roblox-ts's renderer renders them.
     #[test]
     // rbxts-rs: deliberate differences (the fixture's expected text has rbxts-rs's form):
+    // - edge/blocks: a `return` without a value has no space after it;
     // - edge/literalCalls: a literal that is indexed or called keeps its parentheses (`("abc"):upper()`), where
     //   roblox-ts renders `"abc":upper()`, which does not parse;
     // - edge/precedence: an if-expression left of `or` is parenthesized (`(if a then b else c) or d`), where roblox-ts
