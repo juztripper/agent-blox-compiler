@@ -46,7 +46,6 @@
             nodejs_24
             gh
             git
-            release-plz
             sccache
           ];
 

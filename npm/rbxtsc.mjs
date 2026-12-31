@@ -6,21 +6,26 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
 function fail(message) {
-	console.error(`rbxts-rs: ${message}`);
+	console.error(`agent-blox-compiler: ${message}`);
 	process.exit(1);
 }
 
-const name = `@rbxts-rs/${process.platform}-${process.arch}`;
+const system = `${process.platform}-${process.arch}`;
 const { optionalDependencies } = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8"));
-if (!(name in optionalDependencies)) {
-	fail(`there is no program for ${process.platform}-${process.arch}. It can be built from source: https://github.com/apemallet/rbxts-rs/blob/main/docs/installing.md`);
-}
+// Windows on ARM runs programs for x64
+const name = [system, system === "win32-arm64" && "win32-x64"]
+	.map((x) => x && `agent-blox-compiler-${x}`)
+	.find((x) => x && x in optionalDependencies);
+if (!name) fail(`there is no program for ${system}. docs/installing.md says how to build one from source.`);
 let program;
 try {
 	const folder = dirname(createRequire(import.meta.url).resolve(`${name}/package.json`));
 	program = join(folder, process.platform === "win32" ? "rbxtsc.exe" : "rbxtsc");
 } catch {
-	fail(`the package ${name} is not installed. Install again with optional dependencies, so without --omit=optional or --no-optional. If that changes nothing, delete node_modules and the lock file first.`);
+	fail(
+		`the package ${name} is not installed. If the download was refused, allow github.com and *.githubusercontent.com. ` +
+			`Otherwise install again without --omit=optional. If that changes nothing, delete node_modules first.`,
+	);
 }
 
 const child = spawn(program, process.argv.slice(2), { stdio: "inherit" });
