@@ -37,6 +37,45 @@ do
 	Mixed.Computed = _value
 	_inverse[_value] = "Computed"
 end
+local four = function()
+	return 4
+end
+-- a member that names another one
+local Related
+do
+	local _inverse = {}
+	Related = setmetatable({}, {
+		__index = _inverse,
+	})
+	local _value = four()
+	Related.base = _value
+	_inverse[_value] = "base"
+	local _value_1 = Related.base + 1
+	Related.next = _value_1
+	_inverse[_value_1] = "next"
+	local _value_2 = Related.next * four()
+	Related["end"] = _value_2
+	_inverse[_value_2] = "end"
+	local _value_3 = Related["end"] + #{ Related.base }
+	Related.last = _value_3
+	_inverse[_value_3] = "last"
+end
+local _type
+do
+	local _inverse = {}
+	_type = setmetatable({}, {
+		__index = _inverse,
+	})
+	local _value = four()
+	_type.a = _value
+	_inverse[_value] = "a"
+	local _value_1 = _type.a + 1
+	_type.b = _value_1
+	_inverse[_value_1] = "b"
+end
+local function related()
+	return { Related.base, Related.next, Related["end"], Related.last, Related[5], _type.b }
+end
 local function enums()
 	return { Early.B, Early[7], Values["two words"], Values[1], Values[-1], Values[0.5], Values[8], Mixed.Text, Mixed[2], Mixed[3] }
 end
@@ -110,6 +149,7 @@ local function returns()
 	return { table.concat(log, " "), value(1), value(2) == nil, early(9) == nil }
 end
 return {
+	related = related,
 	enums = enums,
 	parentheses = parentheses,
 	concatenation = concatenation,

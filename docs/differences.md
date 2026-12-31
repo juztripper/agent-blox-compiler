@@ -23,6 +23,7 @@ same, letter for letter.
 | `export * from "./other"` next to an `export let` or `export { x } from` of the same name | the other module's replaces it | the file's own export stays |
 | `//!native` after a licence or another comment | below `local TS`, where Luau ignores it | above the first code, like every directive that leads the file |
 | A file past Luau's limits, such as 200 local variables in a function | builds, and then fails to load in Roblox | an error at the code; Luau's own compiler reads every file |
+| `enum E { a = f(), b = a + 1 }` | reads a variable `a`, which is `nil` | reads `E.a` |
 | `0 in list` | looks for the element before the first | the first element, as `list[0]` |
 | `{ ...position }` of a Vector3, an Instance or another Roblox value | an error at run time | an error, as in `const { ...rest } = position` |
 | `const { Body, ...rest } = response` of a table from `@rbxts/types` | an error | compiles |

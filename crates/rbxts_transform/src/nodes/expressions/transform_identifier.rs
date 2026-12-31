@@ -1,12 +1,13 @@
 //! `nodes/expressions/transformIdentifier.ts`
 
 use rbxts_luau::{Expr, create};
-use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
+use tsrs_ast::{Kind, ModifierFlags, Node, Symbol, SymbolFlags};
 use tsrs_core::P;
 
 use crate::classes::macro_manager::symbol_names;
 use crate::classes::transform_state::TransformState;
 use crate::shared::diagnostics::errors;
+use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
 use crate::util::evaluation::bindings::get_binding_key;
 use crate::util::evaluation::builtins::try_mark_builtin_library;
 use crate::util::evaluation::facts::{mark_binding, set_call_effects};
@@ -191,6 +192,15 @@ pub fn transform_identifier(state: &mut TransformState<'_>, node: P<Node>) -> Ex
     // rbxts-rs: a rest parameter without a table, for a plugin that compiles the argument of `f(...args)` itself
     if state.forwarded_rests.contains(&symbol) {
         return create::array(vec![create::var_args()]);
+    }
+
+    // rbxts-rs: `a` in `enum E { a = f(), b = a + 1 }` is `E.a` (roblox-ts reads a variable that doesn't exist)
+    if symbol.flags().intersects(SymbolFlags::EnumMember)
+        && let Some(member) = symbol.value_declaration()
+        && let Some(declaration) = member.parent().filter(|parent| parent.kind() == Kind::EnumDeclaration)
+    {
+        let table = transform_identifier_defined(state, declaration.as_enum_declaration().name);
+        return create::computed_index(convert_to_indexable_expression(table), create::string(node.text()));
     }
 
     check_identifier_hoist(state, node, symbol);

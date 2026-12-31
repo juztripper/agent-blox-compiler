@@ -15,6 +15,22 @@ enum Mixed {
 	Number = 2,
 	Computed = "abc".size(),
 }
+const four = () => 4;
+// a member that names another one
+enum Related {
+	base = four(),
+	next = base + 1,
+	end = next * four(),
+	last = end + [base].size(),
+}
+enum type {
+	a = four(),
+	b = a + 1,
+}
+
+export function related() {
+	return [Related.base, Related.next, Related.end, Related.last, Related[5], type.b];
+}
 
 export function enums() {
 	return [
