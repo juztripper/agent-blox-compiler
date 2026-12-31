@@ -5,5 +5,6 @@ return {
 		{ call = "patterns", expect = { "outer", "1", 3, 7, 2 } },
 		{ call = "beforeSuper", expect = { "local made", "local", "outer", "outer made", " made" } },
 		{ call = "ownName", expect = { 5, 3 } },
+		{ call = "unusableNames", expect = { 40, 7 } },
 	},
 }

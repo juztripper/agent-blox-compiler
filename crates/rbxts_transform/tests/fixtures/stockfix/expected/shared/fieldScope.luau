@@ -186,10 +186,37 @@ local function ownName()
 	local item = Item.new(1, 2)
 	return { item.value, item.sum }
 end
+-- names that Luau can't have
+local _gre = 1
+local _end = 2
+local function unusableNames()
+	local Item = setmetatable({}, {
+		__tostring = function()
+			return "Item"
+		end,
+	})
+	Item.__index = Item
+	function Item.new(_gre_1, _end_1)
+		local self = setmetatable({}, Item)
+		self:constructor(_gre_1, _end_1)
+		return self
+	end
+	function Item:constructor(_gre_1, _end_1)
+		if _end_1 == nil then
+			_end_1 = 7
+		end
+		self["end"] = _end_1
+		self.size = _gre + _end
+		self.size += _gre_1 * 10 + _end_1
+	end
+	local item = Item.new(3)
+	return { item.size, item["end"] }
+end
 return {
 	parameter = parameter,
 	parameterProperty = parameterProperty,
 	patterns = patterns,
 	beforeSuper = beforeSuper,
 	ownName = ownName,
+	unusableNames = unusableNames,
 }

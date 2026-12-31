@@ -17,7 +17,7 @@ use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
 use crate::util::function_order::{declared_names, order_functions};
 use crate::util::get_declared_variables::get_declared_variables_from_binding_name;
-use crate::util::symbols::get_extends_node;
+use crate::util::symbols::{get_extends_node, readable_name};
 use crate::util::traversal::is_ancestor_of;
 
 const CONSTRUCTOR: &str = "constructor";
@@ -148,7 +148,7 @@ fn rename_constructor_variables(state: &mut TransformState<'_>, constructor: P<N
     let names = names_used_by_properties(state, constructor.parent().expect("a constructor has a class"));
     for name in declared {
         if names.contains(name.text()) {
-            let id = temp_id(name.text());
+            let id = temp_id(readable_name(name.text()));
             // a parameter property is two symbols: the property, found at its name, and the parameter that is used
             let at_name = state.checker.get_symbol_at_location_exported(name);
             let in_body = state.checker.resolve_name_exported(name.text(), body, SymbolFlags::Value, false);

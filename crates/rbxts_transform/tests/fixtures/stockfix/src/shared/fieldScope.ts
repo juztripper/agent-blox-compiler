@@ -86,3 +86,17 @@ export function ownName() {
 	const item = new Item(1, 2);
 	return [item.value, item.sum];
 }
+
+// names that Luau can't have
+const größe = 1;
+const end = 2;
+export function unusableNames() {
+	class Item {
+		size = größe + end;
+		constructor(größe: number, public end = 7) {
+			this.size += größe * 10 + end;
+		}
+	}
+	const item = new Item(3);
+	return [item.size, item.end];
+}
