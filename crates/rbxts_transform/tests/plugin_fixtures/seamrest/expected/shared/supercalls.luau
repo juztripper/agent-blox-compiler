@@ -26,11 +26,7 @@ do
 		if _result ~= nil then
 			_result = _result(self, v, "injected", nil)
 		end
-		local _condition = _result
-		if _condition == nil then
-			_condition = -1
-		end
-		return _condition
+		return _result or -1
 	end
 	function Sub:probeKeyed()
 		return super.k_probeKeyed(self) + 1

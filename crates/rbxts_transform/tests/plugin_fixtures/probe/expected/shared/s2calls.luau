@@ -85,11 +85,7 @@ do
 		if _result_1 ~= nil then
 			_result_1 = _result_1(self, v, "injected", nil)
 		end
-		local _condition = _result_1
-		if _condition == nil then
-			_condition = 0
-		end
-		return _condition
+		return _result_1 or 0
 	end
 end
 return {

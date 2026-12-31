@@ -18,20 +18,11 @@ end
 -- probe: prereq
 local _probed = bump()
 local prereq = _probed
-local _exp = counter
-local _condition = maybe
-if _condition == nil then
-	_condition = bump()
-end
-local ordered = { _exp, _condition }
+local ordered = { counter, maybe or bump() }
 probeInject(bump(), "injected", nil)
 local swapped = impl(`n{counter}`, 1)
 local captured = (function()
-	local _condition_1 = maybe
-	if _condition_1 == nil then
-		_condition_1 = bump()
-	end
-	return _condition_1
+	return maybe or bump()
 end)()
 -- probe: before the root statement
 local _ = nil

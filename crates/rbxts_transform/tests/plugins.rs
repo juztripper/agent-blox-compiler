@@ -660,7 +660,7 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
          export const fine1 = probeHoist(top);\n\
          export const fine2 = probeHoist([probeHoist(sideEffect())]);\n\
          export const fine3 = probeSpill(() => { const inner = mk(); return nx ?? inner; });\n\
-         export const bad1 = probeHoist(nx ?? sideEffect());\n\
+         export const bad1 = probeHoist(nx ?? (mk(), sideEffect()));\n\
          export function bad2(p: number) {\n\
          \treturn probeSpill(p);\n\
          }\n\
@@ -758,8 +758,7 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
         "-- Compiled with roblox-ts v3.0.0\nlocal function early()\n\treturn 1\nend\n\
          local top = mk()\nlocal _hoisted = top\nlocal fine1 = _hoisted\n\
          local _hoisted_1 = sideEffect()\nlocal _hoisted_2 = { _hoisted_1 }\nlocal fine2 = _hoisted_2\n\
-         local _spilled = function()\n\tlocal inner = mk()\n\tlocal _condition = nx\n\tif _condition == nil then\n\
-         \t\t_condition = inner\n\tend\n\treturn _condition\nend\nlocal fine3 = _spilled\n\
+         local _spilled = function()\n\tlocal inner = mk()\n\treturn nx or inner\nend\nlocal fine3 = _spilled\n\
          local _spilled_1 = function()\n\treturn early()\nend\nlocal fine4 = _spilled_1\nreturn {\n\tfine1 = fine1,\n\
          \tfine2 = fine2,\n\tfine3 = fine3,\n\tfine4 = fine4,\n}\n"
     );

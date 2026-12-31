@@ -5,11 +5,7 @@ local empty = {}
 local holes = { 1, nil, 3 }
 local nested = { { 1 }, { 2, { 3 } }, {} }
 local calls = { sideEffect(), sideEffect() }
-local _condition = n
-if _condition == nil then
-	_condition = 2
-end
-local withPrereq = { 1, _condition, 3 }
+local withPrereq = { 1, n or 2, 3 }
 local spreadOnly = table.clone(arr)
 local _array = { 1, 2 }
 local _length = #_array
@@ -110,21 +106,12 @@ _array_14[_length_13 + 1] = 3
 local spreadLiteral = _array_14
 local _array_15 = table.clone(arr)
 local _length_14 = #_array_15
-local _condition_1 = n
-if _condition_1 == nil then
-	_condition_1 = 1
-end
-_array_15[_length_14 + 1] = _condition_1
+_array_15[_length_14 + 1] = n or 1
 _array_15[_length_14 + 2] = 2
 local prereqAfterSpread = _array_15
-local _array_16 = {}
+local _array_16 = { n or 1 }
 local _length_15 = #_array_16
-local _condition_2 = n
-if _condition_2 == nil then
-	_condition_2 = 1
-end
-_array_16[_length_15 + 1] = _condition_2
-table.move(arr, 1, #arr, _length_15 + 2, _array_16)
+table.move(arr, 1, #arr, _length_15 + 1, _array_16)
 local prereqBeforeSpread = _array_16
 local _array_17 = {}
 local _length_16 = #_array_17

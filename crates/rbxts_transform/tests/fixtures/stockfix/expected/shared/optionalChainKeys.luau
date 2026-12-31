@@ -14,11 +14,7 @@ local function keyPrerequisites(x)
 		end
 	end
 	local r = _r
-	local _condition = r
-	if _condition == nil then
-		_condition = -1
-	end
-	return { _condition, kv }
+	return { r or -1, kv }
 end
 -- a receiver that is not optional: the key comes after it
 local function keyAfterReceiver()

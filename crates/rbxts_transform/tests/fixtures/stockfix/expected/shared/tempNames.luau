@@ -28,11 +28,7 @@ local function fallbackCapture()
 			_1 = _1.value
 		end
 		local r = _1
-		local _2 = r
-		if _2 == nil then
-			_2 = _0
-		end
-		return { _2 }
+		return { r or _0 }
 	end)() do
 		table.insert(out, v)
 	end
@@ -47,11 +43,7 @@ local function loopVariable(list)
 			_n_1 = _n_1.value
 		end
 		local n = _n_1
-		local _condition = n
-		if _condition == nil then
-			_condition = 0
-		end
-		table.insert(out, _condition + _n.base)
+		table.insert(out, (n or 0) + _n.base)
 	end
 	return out
 end

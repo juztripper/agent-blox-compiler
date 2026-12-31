@@ -13,17 +13,7 @@ local function oneSided(flag, bag)
 		_result = _original
 	end
 	local a = _result
-	local _result_1
-	if flag then
-		local _condition = bag.inner.x
-		if _condition == nil then
-			_condition = 2
-		end
-		_result_1 = _condition
-	else
-		_result_1 = 3
-	end
-	local b = _result_1
+	local b = if flag then bag.inner.x or 2 else 3
 	return a + b + i
 end
 -- statement conditional whose condition needs prerequisites and truthiness checks

@@ -51,6 +51,13 @@ Errors about unsupported syntax, such as `#name`, getters or regular expressions
 `Symbol.iterator` (a missing global in the output), `await using` (a `const` that is never cleaned up), `using` (called
 `var`) and `new.target` (a crash) are such errors too. Errors about a name say which name it is.
 
+## Luau as a person would write it
+
+- `count ?? 1` is `count or 1` where the type says that `count` can't be `false`. Where it can (`boolean`, `unknown`, a
+  type parameter), it is `if flag == nil then true else flag`. roblox-ts uses a variable and an `if` statement for
+  numbers, strings and booleans.
+- `name || "none"`, with its check for `""`, is one `if` expression too.
+
 ## Less work at runtime
 
 - A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every` or

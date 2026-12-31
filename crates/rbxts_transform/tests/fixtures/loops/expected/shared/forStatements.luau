@@ -384,11 +384,7 @@ local function loopConditions(values, text, flag)
 			else
 				_shouldIncrement = true
 			end
-			local _condition = flag
-			if _condition == nil then
-				_condition = i < 3
-			end
-			if not _condition then
+			if not (if flag == nil then i < 3 else flag) then
 				break
 			end
 			print(i)

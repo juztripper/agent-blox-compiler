@@ -15,6 +15,7 @@ use crate::nodes::expressions::transform_object_literal_expression::{
 use crate::nodes::transform_logical::{flatten_logical_operands, transform_logical_operands};
 use crate::nodes::transform_property_name::transform_property_name;
 use crate::shared::diagnostics::errors;
+use crate::util::add_one_if_array_type::add_one_if_array_type;
 use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
 use crate::util::create_binary_from_operator::{
     create_binary_from_operator, create_bitwise_from_operands, is_bitwise_operator,
@@ -22,7 +23,7 @@ use crate::util::create_binary_from_operator::{
 use crate::util::ensure_transform_order::ensure_transform_order;
 use crate::util::evaluation::effects::{effects_commute, get_effects, get_effects_of_statements, join_effects};
 use crate::util::types::{
-    is_boolean_literal_type, is_definitely_type, is_number_type, is_possibly_type, is_roblox_type, is_string_type,
+    is_definitely_type, is_number_type, is_possibly_type, is_roblox_type, is_string_type,
 };
 use crate::util::validate_method_assignment::validate_method_assignment;
 use crate::util::validate_not_any::validate_not_any_type;
@@ -55,30 +56,6 @@ fn binary_operator_supported(op: Kind) -> bool {
     ) || (is_bitwise_operator(op) && !tsrs_ast::is_assignment_operator(op))
 }
 
-/// The type of `left ?? right`: the checker's own when they are the operands of a `??` or `??=` in the source,
-/// else as the checker computes it (`checkBinaryLikeExpression`): the left type when it has no `null` or
-/// `undefined`, else the subtype-reduced union of the non-nullable left type and the right type.
-fn coalesce_type(state: &mut TransformState<'_>, left: P<Node>, right: P<Node>) -> P<tsrs_checker::Type> {
-    if let Some(parent) = left.parent()
-        && parent.kind() == Kind::BinaryExpression
-        && parent.as_binary_expression().left == left
-        && parent.as_binary_expression().right() == right
-        && matches!(
-            parent.as_binary_expression().operator_token.kind(),
-            Kind::QuestionQuestionToken | Kind::QuestionQuestionEqualsToken
-        )
-    {
-        return state.get_type(parent);
-    }
-    let left_type = state.get_type(left);
-    let non_nullable = state.checker.get_non_nullable_type(left_type);
-    if non_nullable == left_type {
-        return left_type;
-    }
-    let right_type = state.get_type(right);
-    state.checker.get_union_type_ex_exported(&[non_nullable, right_type], tsrs_checker::UnionReduction::Subtype)
-}
-
 /// `compile_binary`: `left op right` lowered as `transformBinaryExpression` lowers a binary expression with these
 /// operands (a left operand of the same logical or bitwise operator is flattened into the chain, as it would be).
 /// `anchor` (the hook's node) carries the diagnostics the binary expression would.
@@ -107,11 +84,7 @@ pub(crate) fn lower_binary(
     if matches!(op, Kind::AmpersandAmpersandToken | Kind::BarBarToken | Kind::QuestionQuestionToken) {
         let mut operands = flatten_logical_operands(left, op);
         operands.push(right);
-        let coalesce_possibly_false = op == Kind::QuestionQuestionToken && {
-            let t = coalesce_type(state, left, right);
-            is_possibly_type(state, t, &[&is_boolean_literal_type(false)])
-        };
-        return Ok(transform_logical_operands(state, prereqs, op, operands, coalesce_possibly_false));
+        return Ok(transform_logical_operands(state, prereqs, op, operands, false));
     }
 
     if is_bitwise_operator(op) {
@@ -123,6 +96,9 @@ pub(crate) fn lower_binary(
     let right_value = ordered.next().expect("right");
 
     if op == Kind::InKeyword {
+        let (left_type, right_type) = (state.get_type(left), state.get_type(right));
+        let is_index = is_definitely_type(state, left_type, &[&is_number_type]);
+        let left_value = if is_index { add_one_if_array_type(state, right_type, left_value) } else { left_value };
         return Ok(create::binary(
             create::computed_index(convert_to_indexable_expression(right_value), left_value),
             BinaryOperator::Ne,

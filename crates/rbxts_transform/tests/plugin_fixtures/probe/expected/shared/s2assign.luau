@@ -30,10 +30,7 @@ do
 		local b = self:setAttribute("count", self.attrs.count + 1)
 		local c = (self:setAttribute("count", 5))
 		local _condition = self.attrs.flag
-		if _condition == nil then
-			_condition = true
-		end
-		self:setAttribute("flag", _condition)
+		self:setAttribute("flag", if _condition == nil then true else _condition)
 		self:setAttribute("count", self.attrs.count - sideEffect())
 		self:setAttribute("flag", nil)
 		self.plain.count = 1
