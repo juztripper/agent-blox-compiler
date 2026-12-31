@@ -19,6 +19,7 @@ use crate::util::get_constant_integer::get_constant_integer;
 use crate::util::get_declared_variables::get_declared_variables;
 use crate::util::get_literal_number_value::get_literal_number_value;
 use crate::util::offset::offset;
+use crate::util::symbols::validate_identifier;
 use crate::util::traversal::{get_ancestor, is_ancestor_of, skip_downwards, source_file_of};
 
 /// `ts.FindAllReferences.Core.eachSymbolReferenceInFile(definition, …, searchContainer)`: the references to the
@@ -370,6 +371,8 @@ fn transform_for_statement_optimized(state: &mut TransformState<'_>, node: P<Nod
 
     // commit to the optimization and start transforming..
 
+    // rbxts-rs: roblox-ts only checks the name of a loop that it doesn't optimize
+    validate_identifier(state, dec_name);
     let id = as_any_identifier(transform_identifier_defined(state, dec_name));
 
     let mut start_prereqs = Prereqs::new();

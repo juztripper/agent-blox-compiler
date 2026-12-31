@@ -110,6 +110,10 @@ fn try_inline_pattern(
         } else if element.kind() == Kind::BindingElement {
             let binding = element.as_binding_element();
             let name = binding.name().expect("a binding element has a name");
+            if name.kind() == Kind::Identifier {
+                // rbxts-rs: roblox-ts doesn't check these names
+                validate_identifier(state, name);
+            }
             ids.push(transform_binding_name(state, name, initializers, binding.initializer()));
         } else {
             let value = temp_id("binding");

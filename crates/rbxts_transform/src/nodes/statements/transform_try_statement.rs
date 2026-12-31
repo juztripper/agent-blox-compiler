@@ -2,7 +2,7 @@
 //! continue) its functions report back.
 
 use rbxts_luau::{AnyIdentifier, BinaryOperator, ElseBody, Expr, IfStatement, ReturnStatement, Stmt, create, globals};
-use tsrs_ast::Node;
+use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
 use crate::classes::prereqs::{as_any_identifier, temp_id};
@@ -12,6 +12,20 @@ use crate::nodes::statements::transform_continue_statement::create_continue;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::plugins::live::LiveFrame;
 use crate::util::is_blocked_by_try_statement::{is_break_blocked_by_try_statement, is_return_blocked_by_try_statement};
+use crate::util::symbols::is_usable_identifier;
+
+/// rbxts-rs: `catch (error)` and `catch (end)` bind a temporary instead. roblox-ts writes the name as it is, which
+/// hides the global that `throw` calls, or crashes the renderer. Other declarations with such a name are refused, but
+/// `error` is what many people call a caught value.
+fn rename_catch_variable(state: &mut TransformState<'_>, name: P<Node>) {
+    if name.kind() != Kind::Identifier || is_usable_identifier(name.text()) {
+        return;
+    }
+    let symbol = state.checker.get_symbol_at_location_exported(name).expect("a catch variable has a symbol");
+    // a temporary's name starts with `_`, so a keyword is fine
+    let hint: String = name.text().chars().filter(|&c| c.is_ascii_alphanumeric() || c == '_').collect();
+    state.symbol_to_id_map.insert(symbol, temp_id(if hint.is_empty() { "error" } else { &hint }));
+}
 
 fn transform_catch_clause(state: &mut TransformState<'_>, node: P<Node>) -> Expr {
     let clause = node.as_catch_clause();
@@ -20,6 +34,7 @@ fn transform_catch_clause(state: &mut TransformState<'_>, node: P<Node>) -> Expr
 
     if let Some(variable_declaration) = clause.variable_declaration {
         let name = variable_declaration.name().expect("a catch variable has a name");
+        rename_catch_variable(state, name);
         parameters.push(transform_binding_name(state, name, &mut statements, None));
     }
 

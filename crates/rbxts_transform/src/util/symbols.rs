@@ -48,6 +48,12 @@ pub fn validate_identifier(state: &mut TransformState<'_>, node: P<Node>) {
     }
 }
 
+/// rbxts-rs: a local of this name would not be valid Luau, or would hide a global that the compiled code uses.
+pub fn is_usable_identifier(name: &str) -> bool {
+    // roblox-ts writes `tonumber` too, but does not reserve it
+    rbxts_luau::is_valid_identifier(name) && !rbxts_luau::is_reserved_identifier(name) && name != "tonumber"
+}
+
 /// `getExtendsNode`: the class's `extends` clause type.
 pub fn get_extends_node(node: P<Node>) -> Option<P<Node>> {
     let clauses = node.class_like_data()?.heritage_clauses()?;

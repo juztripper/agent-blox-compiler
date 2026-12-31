@@ -104,7 +104,8 @@
 //!   which differs from stock roblox-ts's exactly by those fixes, and `runtime/check.luau` runs it with Lune (when
 //!   `lune` is on the PATH) against JavaScript's results for the same calls (`runtime/<file>.luau`).
 //!   `tests/error_fixtures/jsx_entity` holds an input stock roblox-ts crashes on, which rbxts-rs reports as errors
-//!   (outside `tests/fixtures`, whose builds must succeed).
+//!   (outside `tests/fixtures`, whose builds must succeed), and `tests/error_fixtures/binding_names` the names of loop
+//!   variables that roblox-ts crashes on or lets through.
 //! - `transform_order`: imports, a triple-slash reference, a module augmentation, an ambient module import, a
 //!   module file augmenting that ambient module, pattern ambient modules and an ambient module shadowing a file, whose files roblox-ts transforms in another order than the program's; [`transform_order`] also checks that order
 //!   (`order.txt`, stock roblox-ts's `getChangedSourceFiles`).
@@ -601,6 +602,41 @@ fn stockfix_jsx_entity() {
     );
     let entity = report.files.iter().find(|f| f.file_name.ends_with("entity.tsx")).expect("entity.tsx is reported");
     assert!(!entity.is_clean() && !entity.written);
+}
+
+/// Names that Luau can't have in every place that binds a loop variable (roblox-ts crashes on some and lets others
+/// through): an error at the name, which says it.
+#[test]
+fn stockfix_binding_names() {
+    let node_modules = match node_modules() {
+        Ok(path) => path,
+        Err(why) => return skip("stockfix_binding_names", &why),
+    };
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/error_fixtures/binding_names");
+    let mut project = TempProject::copy_of(&fixture, "stockfix_binding_names");
+    project.link("node_modules", &node_modules);
+    let report = build(&project.root, false, &[]);
+    let file = report.files.iter().find(|f| f.file_name.ends_with("loops.ts")).expect("loops.ts is reported");
+    assert!(file.internal_errors.is_empty() && !file.written, "{:?}", file.internal_errors);
+    let source = std::fs::read_to_string(fixture.join("src/shared/loops.ts")).unwrap();
+    let mut found = Vec::new();
+    for d in &file.diagnostics {
+        let (pos, end) = (d.pos().unwrap() as usize, d.end().unwrap() as usize);
+        let line = source[..pos].matches('\n').count() + 1;
+        let message = flatten_diagnostic_message(*d, "\n");
+        let (first, last) = (message.lines().next().unwrap(), message.lines().last().unwrap());
+        found.push(format!("{line} {}: {first} {last}", &source[pos..end]));
+    }
+    found.sort_by_key(|line| line.split(' ').next().unwrap().parse::<u32>().unwrap());
+    let expected = [(3, "$i"), (6, "table"), (10, "$k"), (10, "end"), (13, "string"), (13, "next"), (16, "until")];
+    let expected = expected.iter().chain(&[(20, "$x"), (23, "nil")]).map(|&(line, name)| {
+        let message = match name {
+            "table" | "string" | "next" => "Cannot use identifier reserved for compiler internal usage.",
+            _ => "Invalid Luau identifier!",
+        };
+        format!("{line} {name}: {message} Suggestion: Give `{name}` another name.")
+    });
+    assert_eq!(found, expected.collect::<Vec<_>>());
 }
 
 /// The JSX ordering's pure datatype constructors (`stockfix/src/shared/jsxConstructors.tsx`) recognised through the
