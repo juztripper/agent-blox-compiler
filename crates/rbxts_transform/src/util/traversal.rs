@@ -3,6 +3,8 @@
 use tsrs_ast::{Kind, ModifierFlags, Node, SourceFile};
 use tsrs_core::P;
 
+use crate::classes::transform_state::TransformState;
+
 /// `isAncestorOf`: `ancestor` is `node` or one of its ancestors.
 pub fn is_ancestor_of(ancestor: P<Node>, node: P<Node>) -> bool {
     let mut current = Some(node);
@@ -93,4 +95,24 @@ pub fn has_declare_modifier(node: P<Node>) -> bool {
 /// The text of an identifier-like name node (identifiers, private identifiers, string and numeric literals).
 pub fn name_text(node: P<Node>) -> &'static str {
     node.text()
+}
+
+/// `ts.FindAllReferences.Core.eachSymbolReferenceInFile(definition, …, searchContainer)`: the references to the
+/// definition's symbol inside `container`, besides the definition itself.
+///
+/// rbxts-rs: through the checker's in-file reference search, as in `checkVariableHoist`.
+pub fn symbol_references_in(state: &mut TransformState<'_>, definition: P<Node>, container: P<Node>) -> Vec<P<Node>> {
+    let Some(symbol) = state.checker.get_symbol_at_location_exported(definition) else { return Vec::new() };
+    let file = source_file_of(definition);
+    state
+        .checker
+        .get_references_to_symbol_in_file(file, symbol)
+        .into_iter()
+        .filter(|&token| token != definition && is_ancestor_of(container, token))
+        .collect()
+}
+
+/// `ts.isFunctionLike`
+pub fn is_function_like(node: P<Node>) -> bool {
+    tsrs_ast::is_function_like(Some(node))
 }

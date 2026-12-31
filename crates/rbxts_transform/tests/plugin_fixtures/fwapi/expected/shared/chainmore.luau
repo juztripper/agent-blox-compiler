@@ -7,11 +7,10 @@
 -- through a `!`
 local n1 = "inlined"
 local n2 = Rewrite.impl(sideEffect())
-local _n3 = Rewrite.impl
-if _n3 ~= nil then
-	_n3 = _n3(sideEffect())
+local n3 = Rewrite.impl
+if n3 ~= nil then
+	n3 = n3(sideEffect())
 end
-local n3 = _n3
 local n4 = "inlined"
 -- declined through a `!`: lowered as usual
 local _n5 = get()
@@ -19,17 +18,15 @@ local n5 = _n5 and _n5.inner:other(sideEffect())
 -- Callee::Method
 local m1 = Probed:impl(sideEffect())
 local _self = Probed
-local _m2 = _self.impl
-if _m2 ~= nil then
-	_m2 = _m2(_self, sideEffect())
+local m2 = _self.impl
+if m2 ~= nil then
+	m2 = m2(_self, sideEffect())
 end
-local m2 = _m2
 local _self_1 = Probed
-local _m3 = _self_1.impl
-if _m3 ~= nil then
-	_m3 = _m3(_self_1, 1)
+local m3 = _self_1.impl
+if m3 ~= nil then
+	m3 = m3(_self_1, 1)
 end
-local m3 = _m3
 local function methods()
 	local _self_2 = Probed
 	local _result = _self_2.impl

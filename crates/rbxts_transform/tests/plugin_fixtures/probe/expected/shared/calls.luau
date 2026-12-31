@@ -16,8 +16,7 @@ local function useHoist()
 	return _hoisted_1
 end
 -- probe: prereq
-local _probed = bump()
-local prereq = _probed
+local prereq = bump()
 local ordered = { counter, maybe or bump() }
 probeInject(bump(), "injected", nil)
 local swapped = impl(`n{counter}`, 1)

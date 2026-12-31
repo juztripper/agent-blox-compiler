@@ -8,45 +8,41 @@ local plain = {
 	w = 3,
 	moved = 2,
 }
-local _object = {
+local valueStatements = {
 	a = g(1),
 	b = g(3),
 	w = g(6),
 }
 local _original = j
 j += 1
-_object.moved = if _original > 0 then g(4) else g(5)
-local valueStatements = _object
-local _object_1 = {
+valueStatements.moved = if _original > 0 then g(4) else g(5)
+local both = {
 	a = g(1),
 	[g(2)] = 3,
 }
 local _original_1 = j
 j += 1
-_object_1.w = if _original_1 > 1 then g(7) else g(8)
+both.w = if _original_1 > 1 then g(7) else g(8)
 local _original_2 = j
 j += 1
-_object_1.moved = if _original_2 > 0 then g(4) else g(5)
-local both = _object_1
-local _object_2 = {
+both.moved = if _original_2 > 0 then g(4) else g(5)
+local nested = {
 	a = g(1),
 	w = g(7),
 }
 local _original_3 = j
 j += 1
-_object_2.moved = {
+nested.moved = {
 	x = if _original_3 > 0 then g(4) else g(5),
 	y = g(6),
 }
-local nested = _object_2
-local _object_3 = {
+local extraOnly = {
 	a = g(1),
 }
 local _original_4 = j
 j += 1
-_object_3.w = if _original_4 > 0 then g(3) else g(4)
-_object_3.moved = g(2)
-local extraOnly = _object_3
+extraOnly.w = if _original_4 > 0 then g(3) else g(4)
+extraOnly.moved = g(2)
 local computedFirst = {
 	[g(1)] = 1,
 	w = 4,

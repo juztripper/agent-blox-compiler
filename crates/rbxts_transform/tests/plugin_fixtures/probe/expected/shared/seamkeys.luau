@@ -59,18 +59,16 @@ if _o2 then
 	_k_f = _o2.k_f
 end
 local o2 = _k_f and _k_f(val())
-local _o3 = getMaybeKeyed()
-if _o3 then
+local o3 = getMaybeKeyed()
+if o3 then
 	keyName()
-	_o3 = _o3.k_a
+	o3 = o3.k_a
 end
-local o3 = _o3
-local _o4 = getMaybeKeyed()
-if _o4 then
+local o4 = getMaybeKeyed()
+if o4 then
 	keyName()
-	_o4 = _o4:k_m(val())
+	o4 = o4:k_m(val())
 end
-local o4 = _o4
 local _o5 = getKeyed()
 keyName()
 local _k_m_2 = _o5.k_m
@@ -96,23 +94,22 @@ if _o7_1 then
 	_k_g = _o7_1.k_g
 end
 local o7 = _k_g and _k_g(_o7_1, val())
-local _o8 = getMaybeKeyed()
-if _o8 then
+local o8 = getMaybeKeyed()
+if o8 then
 	keyName()
-	local _o8_1 = _o8:k_g(val())
+	local _o8 = o8:k_g(val())
 	local _k_h_1
-	if _o8_1 then
+	if _o8 then
 		keyName()
-		_k_h_1 = _o8_1.k_h
+		_k_h_1 = _o8.k_h
 	end
 	if _k_h_1 then
 		local _exp = _k_h_1(val())
 		keyName()
 		_k_h_1 = _exp.k_a
 	end
-	_o8 = _k_h_1
+	o8 = _k_h_1
 end
-local o8 = _o8
 local _o9 = getMaybeKeyed()
 local _k_m_4
 if _o9 then

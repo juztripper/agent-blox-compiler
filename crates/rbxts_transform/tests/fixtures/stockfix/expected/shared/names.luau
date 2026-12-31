@@ -86,16 +86,15 @@ local function hoisted()
 	do
 		local _type_2 = value.type
 		-- ▼ ReadonlyArray.filter ▼
-		local _newValue = {}
+		local _end_2 = {}
 		local _length = 0
 		for _, _then in _type_2["end"] do
 			if _then > 1 then
 				_length += 1
-				_newValue[_length] = _then
+				_end_2[_length] = _then
 			end
 		end
 		-- ▲ ReadonlyArray.filter ▲
-		local _end_2 = _newValue
 		do
 			local _type = 5
 			return { read(), #_end_2, #_type_2["end"], _type }
@@ -179,7 +178,7 @@ local function classes()
 			super.constructor(self, ...)
 		end
 	end
-	local _class
+	local made
 	do
 		local _then = setmetatable({}, {
 			__tostring = function()
@@ -196,9 +195,8 @@ local function classes()
 		function _then:again()
 			return _then.new()
 		end
-		_class = _then
+		made = _then
 	end
-	local made = _class
 	local _end = _type_1.new(1, "x")
 	return { _end:next(), _repeat["nil"], tostring(_type_1), TS.instanceof(_end, _repeat), TS.instanceof(made:again(), made) }
 end

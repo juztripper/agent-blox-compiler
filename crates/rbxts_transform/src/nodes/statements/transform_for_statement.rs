@@ -13,7 +13,7 @@ use crate::nodes::statements::transform_expression_statement::transform_expressi
 use crate::nodes::statements::transform_variable_statement::{
     check_declaration_keyword, transform_variable_declaration,
 };
-use crate::nodes::transform_condition::{negate, transform_condition};
+use crate::nodes::transform_condition::transform_condition;
 use crate::nodes::transform_statement_list::transform_body;
 use crate::plugins::live::LiveFrame;
 use crate::util::get_constant_integer::get_constant_integer;
@@ -21,26 +21,8 @@ use crate::util::get_declared_variables::get_declared_variables;
 use crate::util::get_literal_number_value::get_literal_number_value;
 use crate::util::offset::offset;
 use crate::util::symbols::readable_name;
-use crate::util::traversal::{get_ancestor, is_ancestor_of, skip_downwards, source_file_of};
-
-/// `ts.FindAllReferences.Core.eachSymbolReferenceInFile(definition, …, searchContainer)`: the references to the
-/// definition's symbol inside `container`, besides the definition itself.
-///
-/// rbxts-rs: through the checker's in-file reference search, as in `checkVariableHoist`.
-fn symbol_references_in(state: &mut TransformState<'_>, definition: P<Node>, container: P<Node>) -> Vec<P<Node>> {
-    let Some(symbol) = state.checker.get_symbol_at_location_exported(definition) else { return Vec::new() };
-    let file = source_file_of(definition);
-    state
-        .checker
-        .get_references_to_symbol_in_file(file, symbol)
-        .into_iter()
-        .filter(|&token| token != definition && is_ancestor_of(container, token))
-        .collect()
-}
-
-fn is_function_like(node: P<Node>) -> bool {
-    tsrs_ast::is_function_like(Some(node))
-}
+use crate::util::fold::negate;
+use crate::util::traversal::{get_ancestor, is_ancestor_of, is_function_like, skip_downwards, symbol_references_in};
 
 /// `isIdWriteOrAsyncRead`: the variable is written outside the incrementor, or read from a function in the loop.
 fn is_id_write_or_async_read(state: &mut TransformState<'_>, for_statement: P<Node>, id: P<Node>) -> bool {

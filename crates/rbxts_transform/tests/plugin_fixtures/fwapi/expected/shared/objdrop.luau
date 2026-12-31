@@ -9,38 +9,35 @@ local getter = {
 	},
 	w = 4,
 }
-local _object = {
+local setter = {
 	tag = h(1),
 }
 local _original = k
 k += 1
-_object.attributes = if _original > 0 then h(2) else h(3)
-_object.w = 4
-local setter = _object
+setter.attributes = if _original > 0 then h(2) else h(3)
+setter.w = 4
 local field = {
 	a = h(1),
 	b = h(3),
 	attributes = h(4),
 	w = 4,
 }
-local _object_1 = {
+local method = {
 	a = h(1),
 }
 local _original_1 = k
 k += 1
-_object_1.attributes = {
+method.attributes = {
 	x = if _original_1 > 0 then h(2) else h(3),
 }
-_object_1.w = 4
-local method = _object_1
-local _object_2 = table.clone({
+method.w = 4
+local spread = table.clone({
 	s = h(1),
 })
-setmetatable(_object_2, nil)
-_object_2.b = h(2)
-_object_2.attributes = h(3)
-_object_2.w = 4
-local spread = _object_2
+setmetatable(spread, nil)
+spread.b = h(2)
+spread.attributes = h(3)
+spread.w = 4
 return {
 	getter = getter,
 	setter = setter,

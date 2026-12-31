@@ -1,0 +1,150 @@
+-- Compiled with roblox-ts v3.0.0
+-- What an initializer needs statements for is written into the variable itself, where nothing in them has its name.
+local function direct(list)
+	local count = 1
+	local old = count
+	count += 1
+	-- ▼ ReadonlyArray.map ▼
+	local doubled = table.create(#list)
+	for _k, value in list do
+		doubled[_k] = value * 2
+	end
+	-- ▲ ReadonlyArray.map ▲
+	-- ▼ ReadonlyArray.find ▼
+	local found
+	for _, value in list do
+		if value > 1 then
+			found = value
+			break
+		end
+	end
+	-- ▲ ReadonlyArray.find ▲
+	local either
+	if count > 1 then
+		-- ▼ ReadonlyArray.filter ▼
+		local _newValue = {}
+		local _length = 0
+		for _, value in list do
+			if value > 1 then
+				_length += 1
+				_newValue[_length] = value
+			end
+		end
+		-- ▲ ReadonlyArray.filter ▲
+		either = _newValue
+	else
+		either = {}
+	end
+	local _type = table.clone(list)
+	local _length = #_type
+	_type[_length + 1] = count
+	return { old, count, #doubled, found, #either, #_type }
+end
+local function sameName(list)
+	-- ▼ ReadonlyArray.find ▼
+	local _result
+	for _, item in list do
+		if item > 1 then
+			_result = item
+			break
+		end
+	end
+	-- ▲ ReadonlyArray.find ▲
+	local item = _result
+	-- ▼ ReadonlyArray.map ▼
+	local _newValue = table.create(#list)
+	for _k, entry in list do
+		local value = entry + 1
+		_newValue[_k] = value
+	end
+	-- ▲ ReadonlyArray.map ▲
+	local value = _newValue
+	-- ▼ ReadonlyArray.map ▼
+	local print = table.create(#list)
+	for _k, value in list do
+		local text = tostring(value)
+		print[_k] = text
+	end
+	-- ▲ ReadonlyArray.map ▲
+	local tostring2 = 5
+	return { item, value[1], print[1], tostring2 }
+end
+local function laterChanges(list)
+	local read = {}
+	local _arg0 = function(value, _, all)
+		table.insert(read, function()
+			return #all
+		end)
+		return value
+	end
+	-- ▼ ReadonlyArray.map ▼
+	local kept = table.create(#list)
+	for _k, _v in list do
+		kept[_k] = _arg0(_v, _k - 1, list)
+	end
+	-- ▲ ReadonlyArray.map ▲
+	local get = function()
+		return #kept
+	end
+	kept = {}
+	local count = #list
+	local _next = function()
+		local now = count
+		count += 1
+		return function()
+			return now
+		end
+	end
+	local first = _next()
+	local second = _next()
+	return { get(), read[1](), first(), second(), count }
+end
+local function selfReference()
+	local Made
+	local _class
+	do
+		_class = setmetatable({}, {
+			__tostring = function()
+				return "Anonymous"
+			end,
+		})
+		_class.__index = _class
+		function _class.new(...)
+			local self = setmetatable({}, _class)
+			return self:constructor(...) or self
+		end
+		function _class:constructor()
+			self.value = 1
+		end
+		function _class:again()
+			return Made.new()
+		end
+	end
+	Made = _class
+	local Other
+	do
+		local Inner = setmetatable({}, {
+			__tostring = function()
+				return "Inner"
+			end,
+		})
+		Inner.__index = Inner
+		function Inner.new(...)
+			local self = setmetatable({}, Inner)
+			return self:constructor(...) or self
+		end
+		function Inner:constructor()
+		end
+		function Inner:me()
+			return Inner
+		end
+		Other = Inner
+	end
+	return { Made:again().value, Other.new():me() == Other }
+end
+return {
+	direct = direct,
+	sameName = sameName,
+	laterChanges = laterChanges,
+	selfReference = selfReference,
+}

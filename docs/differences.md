@@ -63,6 +63,8 @@ Errors about unsupported syntax, such as `#name`, getters or regular expressions
 - `part?.Name` is `part and part.Name`, and `part?.Destroy()` is `if part then part:Destroy() end`. A receiver that is no
   variable gets one, named after what it holds: `local _humanoid = character and character.humanoid`. Where it can be
   `false`, it is compared with `nil`. roblox-ts nests `if` statements around one variable that holds each value in turn.
+- `const ids = list.map(…)` builds `ids`, instead of `_newValue` with `local ids = _newValue` after it, unless something
+  in between has that name.
 - `{ name, ids: list.map(…) }` stays one table: the loop goes before it. Only where that could change the fields before
   it, the table is filled field by field, with `_object.ids = …` instead of `_object[_left] = …`.
 

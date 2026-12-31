@@ -19,23 +19,22 @@ local function chained(set, map, arr)
 	map.b = 2
 	table.sort(arr)
 	-- ▼ ReadonlyArray.map ▼
-	local _newValue = table.create(#arr)
+	local sorted = table.create(#arr)
 	for _k, v in arr do
-		_newValue[_k] = v + 1
+		sorted[_k] = v + 1
 	end
 	-- ▲ ReadonlyArray.map ▲
-	local sorted = _newValue
 	-- ▼ ReadonlyArray.filter ▼
-	local _newValue_1 = {}
+	local _newValue = {}
 	local _length = 0
 	for _, v in arr do
 		if v > 0 then
 			_length += 1
-			_newValue_1[_length] = v
+			_newValue[_length] = v
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
-	print(both, sorted, #_newValue_1)
+	print(both, sorted, #_newValue)
 end
 local function operands(arr, getArr, f, t)
 	table.insert(getArr(), f())

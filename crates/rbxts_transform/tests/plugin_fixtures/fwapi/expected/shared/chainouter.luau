@@ -6,18 +6,16 @@ local i1 = "inlined"
 local r1 = Rewrite.impl(sideEffect())
 -- o.m?.()
 local i2 = "inlined"
-local _r2 = Rewrite.impl
-if _r2 ~= nil then
-	_r2 = _r2(sideEffect())
+local r2 = Rewrite.impl
+if r2 ~= nil then
+	r2 = r2(sideEffect())
 end
-local r2 = _r2
 -- o?.m?.()
 local i3 = "inlined"
-local _r3 = Rewrite.impl
-if _r3 ~= nil then
-	_r3 = _r3(sideEffect())
+local r3 = Rewrite.impl
+if r3 ~= nil then
+	r3 = r3(sideEffect())
 end
-local r3 = _r3
 -- deeper chains
 local i4 = "inlined"
 local r4 = Rewrite.impl(1)

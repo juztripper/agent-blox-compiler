@@ -23,6 +23,8 @@ pub mod expression_chain;
 pub mod expression_might_mutate;
 pub mod find_constructor;
 pub mod fixup_whitespace_and_decode_entities;
+pub mod declare_directly;
+pub mod fold;
 pub mod get_block_comment_text;
 pub mod get_constant_integer;
 pub mod get_constant_value_literal;

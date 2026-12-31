@@ -65,55 +65,48 @@ local keyPrereqs = {
 	last = 3,
 }
 -- spread first: table.clone
-local _object = table.clone(record)
-setmetatable(_object, nil)
-_object.z = 1
-local spreadFirst = _object
+local spreadFirst = table.clone(record)
+setmetatable(spreadFirst, nil)
+spreadFirst.z = 1
 -- spread after fields: a loop
-local _object_1 = {
+local spreadAfter = {
 	z = 1,
 }
 for _k, _v in record do
-	_object_1[_k] = _v
+	spreadAfter[_k] = _v
 end
-local spreadAfter = _object_1
 -- a spread that may be undefined
-local _object_2 = {}
+local spreadMaybe = {}
 if maybe then
 	for _k, _v in maybe do
-		_object_2[_k] = _v
+		spreadMaybe[_k] = _v
 	end
 end
-_object_2.b = 2
-local spreadMaybe = _object_2
-local _object_3 = {
+spreadMaybe.b = 2
+local spreadMaybeAfter = {
 	b = 2,
 }
 if maybe then
 	for _k, _v in maybe do
-		_object_3[_k] = _v
+		spreadMaybeAfter[_k] = _v
 	end
 end
-local spreadMaybeAfter = _object_3
 -- spread of an object literal and of a call
-local _object_4 = table.clone({
+local spreadLiteral = table.clone({
 	q = 1,
 })
-setmetatable(_object_4, nil)
-_object_4.r = 2
-local spreadLiteral = _object_4
-local _object_5 = table.clone(getRecord())
-setmetatable(_object_5, nil)
-local spreadCall = _object_5
-local _object_6 = table.clone(record)
-setmetatable(_object_6, nil)
+setmetatable(spreadLiteral, nil)
+spreadLiteral.r = 2
+local spreadCall = table.clone(getRecord())
+setmetatable(spreadCall, nil)
+local twoSpreads = table.clone(record)
+setmetatable(twoSpreads, nil)
 if maybe then
 	for _k, _v in maybe do
-		_object_6[_k] = _v
+		twoSpreads[_k] = _v
 	end
 end
-_object_6.last = true
-local twoSpreads = _object_6
+twoSpreads.last = true
 -- a computed method name with statements: they go before the object, which stays inline
 local methodKeyPrereqs = {
 	first = 1,

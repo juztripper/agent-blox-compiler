@@ -2,13 +2,12 @@
 -- compile_expr of the claimed call itself: lowered as roblox-ts lowers it, on the receiver already compiled
 local n = 0
 local s1 = wrap(getChain():s(sideEffect()))
-local _s2 = maybeChain
-if _s2 then
-	local _fn = _s2.s
+local s2 = maybeChain
+if s2 then
+	local _fn = s2.s
 	n += 1
-	_s2 = wrap(_fn(_s2, n))
+	s2 = wrap(_fn(s2, n))
 end
-local s2 = _s2
 local s3 = wrap(getChain().inner:s(2))
 local s4 = probeSelf and wrap(probeSelf(3))
 local s5 = wrap(probeSelf(4))

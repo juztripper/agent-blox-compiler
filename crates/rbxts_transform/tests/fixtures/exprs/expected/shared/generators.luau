@@ -23,16 +23,15 @@ local function delegating(n)
 		end
 		local _next_1 = counter(n + 1).next
 		local _currentInput_1
-		local _returnValue
+		local result
 		while true do
 			local _result = _next_1(_currentInput_1)
 			if _result.done then
-				_returnValue = _result.value
+				result = _result.value
 				break
 			end
 			_currentInput_1 = coroutine.yield(_result.value)
 		end
-		local result = _returnValue
 		print(result)
 	end)
 end

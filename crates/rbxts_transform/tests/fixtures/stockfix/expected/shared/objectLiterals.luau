@@ -32,15 +32,15 @@ local function inOrder()
 		return count
 	end
 	local nothing = nil
-	local _object = {
+	local made = {
 		a = say("a"),
 		b = nothing and nothing.id or say("b"),
 		before = count,
 	}
 	local _original = count
 	count += 1
-	_object.counted = _original
-	_object.after = count
+	made.counted = _original
+	made.after = count
 	local _exp = { increment() }
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#_exp)
@@ -48,20 +48,19 @@ local function inOrder()
 		_newValue[_k] = value * 10
 	end
 	-- ▲ ReadonlyArray.map ▲
-	_object.list = _newValue
-	_object.last = count
-	_object.c = say("c")
-	local made = _object
+	made.list = _newValue
+	made.last = count
+	made.c = say("c")
 	return { table.concat(log, ""), made.before, made.counted, made.after, made.list[1], made.last }
 end
 local function computedKeys()
 	local key = "x"
-	local _object = {
+	local made = {
 		[key] = 1,
 	}
 	key = "y"
 	local _left = key
-	_object[_left] = 2
+	made[_left] = 2
 	local _left_1 = `{key}2`
 	local _exp = { 3 }
 	-- ▼ ReadonlyArray.map ▼
@@ -70,14 +69,13 @@ local function computedKeys()
 		_newValue[_k] = value
 	end
 	-- ▲ ReadonlyArray.map ▲
-	_object[_left_1] = _newValue[1]
+	made[_left_1] = _newValue[1]
 	for _k, _v in {
 		z = 4,
 	} do
-		_object[_k] = _v
+		made[_k] = _v
 	end
-	_object.z = #{ 5 }
-	local made = _object
+	made.z = #{ 5 }
 	return made
 end
 return {

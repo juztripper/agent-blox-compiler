@@ -21,6 +21,7 @@ use crate::util::binding::object_accessor::object_accessor;
 use crate::util::binding::transform_binding_pattern::transform_binding_pattern;
 use crate::util::check_variable_hoist::check_variable_hoist;
 use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
+use crate::util::declare_directly::declare_directly;
 use crate::util::evaluation::facts::{copy_value_facts, get_call_effects, is_constant_reference};
 use crate::util::symbols::is_symbol_mutable;
 use crate::util::validate_not_any::validate_not_any_type;
@@ -162,7 +163,10 @@ pub fn transform_variable_declaration(state: &mut TransformState<'_>, node: P<No
     if name.kind() == Kind::Identifier {
         let mut variable_prereqs = Prereqs::new();
         transform_variable(state, &mut variable_prereqs, name, value);
-        statements.extend(variable_prereqs.statements);
+        let is_declared = matches!(&variable_prereqs.statements[..], [declaration] if declare_directly(&mut statements, declaration));
+        if !is_declared {
+            statements.extend(variable_prereqs.statements);
+        }
     } else {
         let value = value.expect("a destructuring declaration has an initializer");
         // optimize empty destructure

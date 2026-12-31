@@ -3,7 +3,6 @@
 -- a backslash became an escape, a leading newline was dropped by a long bracket, and an invalid escape (whose
 -- cooked string is undefined) gave invalid Luau.
 local function show(strings, ...)
-	local values = { ... }
 	local out = {}
 	for _, s in strings do
 		table.insert(out, s)
@@ -22,7 +21,6 @@ local function plain()
 end]], [[q"']], "]]==]" }, 1, 2)
 end
 local function cooked(strings, ...)
-	local values = { ... }
 	return { strings[1] == nil, strings[2] == nil, strings[3] }
 end
 local function invalidEscape()

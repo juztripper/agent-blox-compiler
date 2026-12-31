@@ -6,7 +6,8 @@ use tsrs_core::P;
 
 use crate::classes::prereqs::Prereqs;
 use crate::classes::transform_state::TransformState;
-use crate::nodes::transform_condition::{negate, transform_condition};
+use crate::nodes::transform_condition::transform_condition;
+use crate::util::fold::negate;
 use crate::nodes::transform_statement_list::transform_body;
 
 /// `transformWhileStatement`: a condition with prerequisites moves into the loop as `if not condition then break end`.

@@ -13,6 +13,7 @@ use crate::nodes::transform_logical::flatten_logical_operands;
 use crate::util::create_truthiness_checks::{
     create_truthiness_checks, needs_variable_for_checks, will_create_truthiness_checks,
 };
+use crate::util::fold::negate;
 use crate::util::types::can_be_false;
 use crate::util::validate_not_any::validate_not_any_type;
 
@@ -33,18 +34,6 @@ fn condition_operator(node: P<Node>) -> Option<Kind> {
             matches!(operator, Kind::AmpersandAmpersandToken | Kind::BarBarToken | Kind::QuestionQuestionToken)
         }),
         _ => None,
-    }
-}
-
-/// `not condition`, and `a ~= b` for `a == b`.
-pub fn negate(condition: Expr) -> Expr {
-    match condition {
-        Expr::Binary(mut binary) if matches!(binary.operator, BinaryOperator::Eq | BinaryOperator::Ne) => {
-            binary.operator =
-                if binary.operator == BinaryOperator::Eq { BinaryOperator::Ne } else { BinaryOperator::Eq };
-            Expr::Binary(binary)
-        }
-        condition => create::unary(UnaryOperator::Not, condition),
     }
 }
 

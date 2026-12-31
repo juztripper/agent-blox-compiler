@@ -172,14 +172,13 @@ local function shortCircuit()
 		count += 1
 		table.insert(_exp, _original)
 	end
-	local _value = nothing
-	if _value then
-		local _exp = _value[key()].list
+	local value = nothing
+	if value then
+		local _exp = value[key()].list
 		local _original = count
 		count += 1
-		_value = _exp[_original + 1]
+		value = _exp[_original + 1]
 	end
-	local value = _value
 	local lastCall = nil
 	local _inner = lastCall and lastCall.inner
 	local _call = _inner and _inner.call

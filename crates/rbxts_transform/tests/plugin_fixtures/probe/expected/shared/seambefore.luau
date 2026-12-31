@@ -59,8 +59,7 @@ do
 end
 -- probe: prereq
 -- a plugin comment leading its statement's Luau goes above the statement's leading comment
-local _probed = 5
-local p1 = _probed
+local p1 = 5
 -- several insertions before one statement go in TypeScript's visit order (source order), not roblox-ts's lowering
 -- order: a `for` head's condition before its incrementor, a class's members as written (a static field before a
 -- method's parameter initializer and a later instance field)

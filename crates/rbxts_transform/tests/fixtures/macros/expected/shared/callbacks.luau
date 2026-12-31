@@ -2,111 +2,101 @@
 -- Callbacks written in the call of an array method (`macros/callbacks.rs`): a small one is the body of the loop, a longer
 -- one is stored, and either only gets the arguments that it takes.
 -- ▼ ReadonlyArray.map ▼
-local _newValue = table.create(#list)
+local lefts = table.create(#list)
 for _k, item in list do
-	_newValue[_k] = item.left
+	lefts[_k] = item.left
 end
 -- ▲ ReadonlyArray.map ▲
-local lefts = _newValue
 -- ▼ ReadonlyArray.map ▼
-local _newValue_1 = table.create(#list)
+local indexes = table.create(#list)
 for _k, item in list do
 	local index = _k - 1
-	_newValue_1[_k] = item.left + index
+	indexes[_k] = item.left + index
 end
 -- ▲ ReadonlyArray.map ▲
-local indexes = _newValue_1
 -- ▼ ReadonlyArray.map ▼
-local _newValue_2 = table.create(#list)
+local ones = table.create(#list)
 for _k, _v in list do
-	_newValue_2[_k] = 1
+	ones[_k] = 1
 end
 -- ▲ ReadonlyArray.map ▲
-local ones = _newValue_2
 -- ▼ ReadonlyArray.mapFiltered ▼
-local _newValue_3 = {}
+local names = {}
 local _length = 0
 for _, item in list do
 	local _result = item.name
 	if _result ~= nil then
 		_length += 1
-		_newValue_3[_length] = _result
+		names[_length] = _result
 	end
 end
 -- ▲ ReadonlyArray.mapFiltered ▲
-local names = _newValue_3
 -- ▼ ReadonlyArray.mapFiltered ▼
-local _newValue_4 = {}
+local called = {}
 local _length_1 = 0
 for _k, _v in list do
 	local _result = named(_v, _k - 1, list)
 	if _result ~= nil then
 		_length_1 += 1
-		_newValue_4[_length_1] = _result
+		called[_length_1] = _result
 	end
 end
 -- ▲ ReadonlyArray.mapFiltered ▲
-local called = _newValue_4
 -- ▼ ReadonlyArray.some ▼
-local _result = false
+local some = false
 for _, _param in list do
 	local left = _param.left
 	if left > 1 then
-		_result = true
+		some = true
 		break
 	end
 end
 -- ▲ ReadonlyArray.some ▲
-local some = _result
 -- ▼ ReadonlyArray.every ▼
-local _result_1 = true
+local every = true
 for _, item in list do
 	if not (item.left > 1 and item.name ~= nil) then
-		_result_1 = false
+		every = false
 		break
 	end
 end
 -- ▲ ReadonlyArray.every ▲
-local every = _result_1
 -- ▼ ReadonlyArray.find ▼
-local _result_2
+local found
 for _, item in list do
 	if item.name == "a" then
-		_result_2 = item
+		found = item
 		break
 	end
 end
 -- ▲ ReadonlyArray.find ▲
-local found = _result_2
 -- ▼ ReadonlyArray.findIndex ▼
-local _result_3 = -1
+local at = -1
 for _i, item in list do
 	local i = _i - 1
 	if item.left == i then
-		_result_3 = _i - 1
+		at = _i - 1
 		break
 	end
 end
 -- ▲ ReadonlyArray.findIndex ▲
-local at = _result_3
 -- may be nil: compared with true
 -- ▼ ReadonlyArray.filter ▼
-local _newValue_5 = {}
+local maybe = {}
 local _length_2 = 0
 for _, item in list do
 	if isFine(item) == true then
 		_length_2 += 1
-		_newValue_5[_length_2] = item
+		maybe[_length_2] = item
 	end
 end
 -- ▲ ReadonlyArray.filter ▲
-local maybe = _newValue_5
 for _, item in list do
 	use(item)
 end
 for _, item in list do
-	local _result_4 = item.left + 1
-	item.left = _result_4
+	local _result = item.left + 1
+	item.left = _result
 end
 for _, item in list do
 	local _ = item.left
@@ -120,14 +110,13 @@ for _k, item in list do
 end
 -- each item has its own locals
 -- ▼ ReadonlyArray.map ▼
-local _newValue_6 = table.create(#list)
+local later = table.create(#list)
 for _k, item in list do
-	_newValue_6[_k] = function()
+	later[_k] = function()
 		return item.left
 	end
 end
 -- ▲ ReadonlyArray.map ▲
-local later = _newValue_6
 -- a callback that has to stay a function: it leaves early, writes to its parameter, or takes the list
 local _arg0 = function(item)
 	if item.left > 1 then
@@ -145,26 +134,24 @@ local _arg0_1 = function(item)
 	return item
 end
 -- ▼ ReadonlyArray.map ▼
-local _newValue_7 = table.create(#list)
+local written = table.create(#list)
 for _k, _v in list do
-	_newValue_7[_k] = _arg0_1(_v)
+	written[_k] = _arg0_1(_v)
 end
 -- ▲ ReadonlyArray.map ▲
-local written = _newValue_7
 local _arg0_2 = function(item, i, all)
 	return #all > i
 end
 -- ▼ ReadonlyArray.filter ▼
-local _newValue_8 = {}
+local whole = {}
 local _length_3 = 0
 for _k, _v in list do
 	if _arg0_2(_v, _k - 1, list) == true then
 		_length_3 += 1
-		_newValue_8[_length_3] = _v
+		whole[_length_3] = _v
 	end
 end
 -- ▲ ReadonlyArray.filter ▲
-local whole = _newValue_8
 local _arg0_3 = function(item, i)
 	if i == nil then
 		i = 1
@@ -172,12 +159,11 @@ local _arg0_3 = function(item, i)
 	return i
 end
 -- ▼ ReadonlyArray.map ▼
-local _newValue_9 = table.create(#list)
+local defaults = table.create(#list)
 for _k, _v in list do
-	_newValue_9[_k] = _arg0_3(_v, _k - 1)
+	defaults[_k] = _arg0_3(_v, _k - 1)
 end
 -- ▲ ReadonlyArray.map ▲
-local defaults = _newValue_9
 -- a longer one, which gains nothing
 local _arg0_4 = function(item)
 	use(item.left + 1, item.left + 2, item.left + 3, item.left + 4)
@@ -190,37 +176,37 @@ end
 -- the parameter has the name of the list
 local function shadow(items)
 	-- ▼ ReadonlyArray.filter ▼
-	local _newValue_10 = {}
+	local _newValue = {}
 	local _length_4 = 0
 	for _, items in items do
 		if items.left > 1 then
 			_length_4 += 1
-			_newValue_10[_length_4] = items
+			_newValue[_length_4] = items
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
 	-- ▼ ReadonlyArray.map ▼
-	local _newValue_11 = table.create(#_newValue_10)
-	for _k, items in _newValue_10 do
-		_newValue_11[_k] = items.left
+	local _newValue_1 = table.create(#_newValue)
+	for _k, items in _newValue do
+		_newValue_1[_k] = items.left
 	end
 	-- ▲ ReadonlyArray.map ▲
-	return _newValue_11
+	return _newValue_1
 end
 -- the list is read once, before the callback can change it
 local function once(bag)
 	-- ▼ ReadonlyArray.filter ▼
-	local _newValue_10 = {}
+	local _newValue = {}
 	local _length_4 = 0
 	for _, item in bag.items do
 		bag.items = {}
 		if item.left > 1 then
 			_length_4 += 1
-			_newValue_10[_length_4] = item
+			_newValue[_length_4] = item
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
-	return _newValue_10
+	return _newValue
 end
 return {
 	shadow = shadow,
