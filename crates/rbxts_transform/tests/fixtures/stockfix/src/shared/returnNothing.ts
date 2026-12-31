@@ -97,3 +97,23 @@ export function iterator() {
 	}
 	return log;
 }
+
+// types that show `undefined`, `void` or `never` where a tuple is: narrowing misses what a closure assigns, and a
+// function that returns a table is a `() => void` too. These are unpacked, as roblox-ts does.
+export function hiddenTuple(stored: [number, string]) {
+	const assigned = (): Pair => {
+		let found: Pair | undefined = undefined;
+		[stored].forEach((value) => {
+			found = value as unknown as Pair;
+		});
+		return found as unknown as Pair;
+	};
+	const callback: () => void = () => stored;
+	const get = <T>(): T => stored as T;
+	return [
+		count(assigned),
+		count((): Pair => callback() as unknown as Pair),
+		count((): Pair => callback() as never),
+		count((): Pair => get<never>()),
+	];
+}

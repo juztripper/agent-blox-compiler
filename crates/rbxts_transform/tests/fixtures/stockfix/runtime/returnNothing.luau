@@ -16,6 +16,7 @@ return {
 		{ call = "optionalInTry", expect = nothing },
 		{ call = "optionalInTry", args = { stored }, label = "(stored)", expect = same },
 		{ call = "stated", args = { stored }, label = "(stored)", expect = { same, same, pair, pair } },
+		{ call = "hiddenTuple", args = { stored }, label = "(stored)", expect = { same, same, same, same } },
 		{ call = "iterator", expect = { "1 v1", "2 v2", "3 v3" } },
 	},
 }

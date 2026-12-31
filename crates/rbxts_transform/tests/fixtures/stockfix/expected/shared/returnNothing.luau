@@ -36,7 +36,11 @@ local function asserted()
 		end
 		return unpack(nothing)
 	end), count(function()
-		return helper()
+		local _value = helper()
+		if _value == nil then
+			return nil
+		end
+		return unpack(_value)
 	end) }
 end
 local function voidCall(log)
@@ -44,7 +48,11 @@ local function voidCall(log)
 		table.insert(log, "ran")
 	end
 	local f = function()
-		return run()
+		local _value = run()
+		if _value == nil then
+			return nil
+		end
+		return unpack(_value)
 	end
 	local a = f()
 	local _array = {}
@@ -170,6 +178,45 @@ local function iterator()
 	end
 	return log
 end
+-- types that show `undefined`, `void` or `never` where a tuple is: narrowing misses what a closure assigns, and a
+-- function that returns a table is a `() => void` too. These are unpacked, as roblox-ts does.
+local function hiddenTuple(stored)
+	local assigned = function()
+		local found = nil
+		for _, value in { stored } do
+			found = value
+		end
+		if found == nil then
+			return nil
+		end
+		return unpack(found)
+	end
+	local callback = function()
+		return stored
+	end
+	local get = function()
+		return stored
+	end
+	return { count(assigned), count(function()
+		local _value = callback()
+		if _value == nil then
+			return nil
+		end
+		return unpack(_value)
+	end), count(function()
+		local _value = callback()
+		if _value == nil then
+			return nil
+		end
+		return unpack(_value)
+	end), count(function()
+		local _value = get()
+		if _value == nil then
+			return nil
+		end
+		return unpack(_value)
+	end) }
+end
 return {
 	asserted = asserted,
 	voidCall = voidCall,
@@ -180,4 +227,5 @@ return {
 	optionalInTry = optionalInTry,
 	stated = stated,
 	iterator = iterator,
+	hiddenTuple = hiddenTuple,
 }

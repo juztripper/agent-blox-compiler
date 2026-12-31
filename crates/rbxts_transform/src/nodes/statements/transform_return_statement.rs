@@ -39,9 +39,7 @@ fn create_return(state: &mut TransformState<'_>, node: P<Node>, expressions: Vec
 enum Returned {
     /// The table of a stored tuple.
     Table,
-    /// `undefined`: one value.
-    Nothing,
-    /// Either of the two.
+    /// That table or `undefined`.
     Maybe,
     /// The call of a function that never returns.
     Never,
@@ -59,7 +57,9 @@ impl Returned {
 }
 
 /// rbxts-rs: TypeScript only lets `undefined` be returned as a `LuaTuple` with an assertion. `x!` and `x as LuaTuple<T>`
-/// say that there is a tuple. `x as never` and `x as any` say nothing, so the type below them counts.
+/// say that there is a tuple. `x as never` and `x as any` say nothing, so the type below them counts. A type of only
+/// `undefined`, `void` or `never` proves nothing: the variable can be assigned in a closure, which narrowing doesn't
+/// see, and a function that returns a table is a `() => void` too.
 fn classify_returned(state: &mut TransformState<'_>, expression: P<Node>) -> Returned {
     let inner = skip_downwards(expression);
     if inner.kind() == Kind::ConditionalExpression {
@@ -82,7 +82,7 @@ fn classify_returned(state: &mut TransformState<'_>, expression: P<Node>) -> Ret
     // `state.get_type` is the type that the assertions give it
     let t = state.checker.get_type_at_location(inner);
     if t.flags().intersects(TypeFlags::Undefined | TypeFlags::Void | TypeFlags::Null) {
-        return Returned::Nothing;
+        return Returned::Maybe;
     }
     if t.flags().intersects(TypeFlags::Never) {
         return if inner.kind() == Kind::CallExpression { Returned::Never } else { Returned::Maybe };
@@ -124,10 +124,10 @@ pub fn transform_return_statement_inner(state: &mut TransformState<'_>, return_e
         value if !is_lua_tuple_type(state, return_type) => vec![value],
         Expr::Array(members) => members,
         // rbxts-rs: roblox-ts unpacks `undefined` too, which throws
+        Expr::Nil => vec![Expr::Nil],
         value => match classify_returned(state, return_exp) {
             Returned::Table => vec![create::call(globals::unpack(), vec![value])],
-            Returned::Nothing | Returned::Never => vec![value],
-            Returned::Maybe => {
+            Returned::Maybe | Returned::Never => {
                 let value = prereqs.push_to_var_if_non_id(value, "value");
                 let nothing = create_return(state, return_exp, vec![Expr::Nil]);
                 prereqs.push(create::if_stmt(
