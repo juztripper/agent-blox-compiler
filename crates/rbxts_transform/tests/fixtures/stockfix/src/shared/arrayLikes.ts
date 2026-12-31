@@ -21,3 +21,15 @@ export function named() {
 	delete list["label"];
 	return [...before, list[key] ?? "none"];
 }
+
+// an index can be written as text
+export function indexesAsText() {
+	const list = [5, 6, 7];
+	const last = "2" as const;
+	const either: "0" | "1" = list.size() > 2 ? "1" : "0";
+	const { "1": second } = list;
+	list["0"] += 10;
+	let third = 0;
+	[...{ 0: list[1], "2": third }] = [1, 2, 3];
+	return [list["0"], second, list[last], list[either], third];
+}
