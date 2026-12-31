@@ -18,7 +18,7 @@ use tsrs_ast::{Kind, Node, SymbolFlags};
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
-use crate::plugins::live::binding_identifiers;
+use crate::util::get_declared_variables::get_declared_variables;
 
 /// A function declaration that becomes Luau: not an overload, not `declare`.
 fn is_function_with_body(statement: P<Node>) -> bool {
@@ -26,21 +26,14 @@ fn is_function_with_body(statement: P<Node>) -> bool {
 }
 
 /// The names a statement declares in its block.
-fn declared_names(statement: P<Node>) -> Vec<P<Node>> {
-    let mut names = Vec::new();
+pub fn declared_names(statement: P<Node>) -> Vec<P<Node>> {
     match statement.kind() {
-        Kind::VariableStatement => {
-            let list = statement.as_variable_statement().declaration_list;
-            for &declaration in list.as_variable_declaration_list().declarations.nodes() {
-                binding_identifiers(declaration.as_variable_declaration().name, &mut names);
-            }
-        }
+        Kind::VariableStatement => get_declared_variables(statement.as_variable_statement().declaration_list),
         Kind::FunctionDeclaration | Kind::ClassDeclaration | Kind::EnumDeclaration | Kind::ModuleDeclaration => {
-            names.extend(statement.name().filter(|name| name.kind() == Kind::Identifier));
+            statement.name().filter(|name| name.kind() == Kind::Identifier).into_iter().collect()
         }
-        _ => {}
+        _ => Vec::new(),
     }
-    names
 }
 
 /// The statements of one scope and the names that they declare.

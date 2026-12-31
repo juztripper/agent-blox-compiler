@@ -39,33 +39,17 @@ do
 		self.plain.count = 1
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					self:setAttribute("count", self.attrs.count + 1)
-				else
-					_shouldIncrement = true
-				end
-				if not (i < 2) then
-					break
-				end
+			while i < 2 do
 				print(i)
+				self:setAttribute("count", self.attrs.count + 1)
 			end
 		end
 		-- claimed inside parentheses of a `for` head: the parentheses wrap the value
 		do
 			local _ = (self:setAttribute("count", 0))
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					local _1 = (self:setAttribute("count", self.attrs.count + 1))
-				else
-					_shouldIncrement = true
-				end
-				if not (self.attrs.count < 1) then
-					break
-				end
+			while self.attrs.count < 1 do
 				print(a)
+				local _1 = (self:setAttribute("count", self.attrs.count + 1))
 			end
 		end
 		return { a, b, c }

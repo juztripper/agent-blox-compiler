@@ -73,17 +73,9 @@ local function loop()
 	print("before 1")
 	do
 		local i = 0
-		local _shouldIncrement = false
-		while true do
-			if _shouldIncrement then
-				i += 1
-			else
-				_shouldIncrement = true
-			end
-			if not (i < 3) then
-				break
-			end
+		while i < 3 do
 			print(i)
+			i += 1
 		end
 	end
 end

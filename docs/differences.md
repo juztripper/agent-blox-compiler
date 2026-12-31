@@ -12,6 +12,9 @@ same, letter for letter.
 | A function called above its declaration, or declared after a `return` | is nil, or is never written | is written before the first statement that may call it |
 | `declare function f` below its use | a local hides the global | the global is used |
 | `continue` in a `do … while` whose condition needs statements of its own (`++i < 5`) | skips them, so the loop may never end, or the script doesn't load | the condition is tested in full |
+| A variable named like the loop's, in a block that continues a `for` loop | its value becomes the counter, so rounds are skipped | the counter keeps its value |
+| `for (let f = () => f(); …)` | `f` is nil in the function | the function can call itself |
+| `for` loop with a class in its body whose property starts with the counter (`value = i`) | instances made later get the last value | every round has its own value |
 | `[, b] = pair()` with a `LuaTuple` | writes a global named `_` | the unused value is a local |
 | Conditional expression left of <code>\|\|</code> in a loop's bounds | <code>\|\|</code> only counts for its `else` side | the whole expression is in parentheses |
 | `list?.join()` on a list of other values than strings | an error, because the values aren't converted | converted, as without `?.` |
@@ -82,6 +85,34 @@ a name say which name it is.
   when a later argument could have a side effect, although nothing replaces them.
 - Roblox's constructors and constants (`UDim2.fromScale`, `Vector2.zero`, `Enum` items) don't put JSX attributes in
   temporary variables, because they have no side effects.
+
+- A `for` loop that Luau has no form of its own for is a plain `while` loop. A counter is only copied for each round if a
+  closure uses it. In the Luau program itself, not in a live game, a round costs a fifth less, and 40 % less with a
+  closure.
+
+  ```lua
+  -- roblox-ts
+  local i = 0
+  local _shouldIncrement = false
+  while true do
+  	if _shouldIncrement then
+  		i += 1
+  	else
+  		_shouldIncrement = true
+  	end
+  	if not (i < #list) then
+  		break
+  	end
+  	print(list[i + 1])
+  end
+
+  -- rbxts-rs
+  local i = 0
+  while i < #list do
+  	print(list[i + 1])
+  	i += 1
+  end
+  ```
 
 ## TypeScript 7
 

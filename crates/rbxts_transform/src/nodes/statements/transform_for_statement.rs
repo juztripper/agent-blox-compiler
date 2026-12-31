@@ -2,6 +2,7 @@
 //! `--optimizedLoops` allows it, otherwise as a `while` loop.
 
 use rbxts_luau::{AssignmentOperator, ElseBody, Expr, Stmt, TemporaryIdentifier, UnaryOperator, create};
+use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, NodeFlags, Symbol};
 use tsrs_core::P;
 
@@ -14,13 +15,15 @@ use crate::nodes::statements::transform_variable_statement::{is_var_declaration,
 use crate::nodes::transform_statement_list::transform_body;
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
+use crate::util::create_hoist_declaration::create_hoist_declaration;
 use crate::util::create_truthiness_checks::create_truthiness_checks;
+use crate::util::function_order::declared_names;
 use crate::util::get_constant_integer::get_constant_integer;
 use crate::util::get_declared_variables::get_declared_variables;
 use crate::util::get_literal_number_value::get_literal_number_value;
 use crate::util::offset::offset;
-use crate::util::symbols::check_unvalidated_loop_name;
-use crate::util::traversal::{get_ancestor, is_ancestor_of, skip_downwards, source_file_of};
+use crate::util::symbols::{check_unvalidated_loop_name, get_statements};
+use crate::util::traversal::{continues_loop_around, get_ancestor, is_ancestor_of, skip_downwards, source_file_of};
 
 /// `ts.FindAllReferences.Core.eachSymbolReferenceInFile(definition, …, searchContainer)`: the references to the
 /// definition's symbol inside `container`, besides the definition itself.
@@ -41,123 +44,261 @@ fn is_function_like(node: P<Node>) -> bool {
     tsrs_ast::is_function_like(Some(node))
 }
 
-/// `isIdWriteOrAsyncRead`: the variable is written outside the incrementor, or read from a function in the loop.
-fn is_id_write_or_async_read(state: &mut TransformState<'_>, for_statement: P<Node>, id: P<Node>) -> bool {
-    let incrementor = for_statement.as_for_statement().incrementor;
-    symbol_references_in(state, id, for_statement).into_iter().any(|token| {
-        // write
-        if tsrs_ast::is_write_access(token) && incrementor.is_none_or(|i| !is_ancestor_of(i, token)) {
-            return true;
-        }
-
-        // async read
-        let ancestor = get_ancestor(token, |v| v == for_statement || is_function_like(v));
-        ancestor.is_some_and(|a| a != for_statement)
-    })
+/// The code around `node`, up to `container`, that runs at another time: a function, or the initializer of an instance
+/// property (written into the constructor).
+fn is_captured(node: P<Node>, container: P<Node>) -> bool {
+    let is_deferred =
+        |v| is_function_like(v) || v.kind() == Kind::PropertyDeclaration && !tsrs_ast::has_static_modifier(v);
+    get_ancestor(node, |v| v == container || is_deferred(v)).is_some_and(|a| a != container)
 }
 
 fn symbol_of(state: &mut TransformState<'_>, id: P<Node>) -> P<Symbol> {
     state.checker.get_symbol_at_location_exported(id).expect("a declared variable has a symbol")
 }
 
-/// `transformLoopVariables`: declares the loop's variables. Closures need a fresh local for each iteration, so a
-/// temporary outside the `while` loop carries the value from one iteration to the next.
+/// The names of variables that `node` uses. (`this` is `self`, which no variable can be called.)
+fn collect_names(node: P<Node>, names: &mut FxHashSet<&'static str>) {
+    if node.kind() == Kind::Identifier && tsrs_ast::is_expression_node(node) {
+        names.insert(node.text());
+    }
+    node.for_each_child(&mut |child| {
+        collect_names(child, names);
+        false
+    });
+}
+
+fn count_nodes(node: P<Node>) -> usize {
+    let mut count = 1;
+    node.for_each_child(&mut |child| {
+        count += count_nodes(child);
+        false
+    });
+    count
+}
+
+fn contains(node: P<Node>, check: &dyn Fn(P<Node>) -> bool) -> bool {
+    check(node) || node.for_each_child(&mut |child| contains(child, check))
+}
+
+fn count_continues(node: P<Node>) -> usize {
+    if !continues_loop_around(node) {
+        return 0;
+    }
+    let mut count = usize::from(node.kind() == Kind::ContinueStatement);
+    node.for_each_child(&mut |child| {
+        count += count_continues(child);
+        false
+    });
+    count
+}
+
+/// The names that the loop's body declares where the body ends or continues the loop: the statements placed there would
+/// read them instead of the names around the loop.
+fn names_declared_in_body(body: P<Node>) -> FxHashSet<&'static str> {
+    fn collect(node: P<Node>, names: &mut FxHashSet<&'static str>) {
+        names.extend(declared_names(node).iter().map(|name| name.text()));
+        if continues_loop_around(node) {
+            node.for_each_child(&mut |child| {
+                collect(child, names);
+                false
+            });
+        }
+    }
+    let mut names = FxHashSet::default();
+    for statement in get_statements(body) {
+        collect(statement, &mut names);
+    }
+    names
+}
+
+struct LoopVariable {
+    id: P<Node>,
+    symbol: P<Symbol>,
+    /// Carries the value from one iteration to the next, when each iteration has a variable of its own.
+    carried_id: TemporaryIdentifier,
+    /// The initial value, when the initializer refers to the variable: those references must keep the initial
+    /// binding instead of observing later iterations.
+    copy_id: Option<TemporaryIdentifier>,
+    is_written_in_body: bool,
+}
+
+/// How a loop becomes a `while` loop, decided before any of it is transformed.
+struct LoopPlan {
+    /// The variables that need a fresh local for each iteration: closures keep the value of their iteration.
+    ///
+    /// rbxts-rs: those that a closure uses and something writes. roblox-ts also copies a variable that the body writes.
+    copied: Vec<LoopVariable>,
+    /// The incrementor goes to the end of the body and before each `continue`. Otherwise a flag makes the start of
+    /// every iteration but the first run it, as in roblox-ts.
+    is_incrementor_last: bool,
+}
+
+/// rbxts-rs: a loop of roblox-ts tests a flag in every iteration (`if _shouldIncrement then i += 1 else …`). Here the
+/// incrementor stands at the end of the body and before each `continue`, unless it would not mean the same there:
+/// - it uses a name that the body declares (the loop's own variables get another name instead);
+/// - it, or the condition, has a closure over a variable that is copied for each iteration;
+///
+/// or unless it is long and would be repeated often.
+fn plan_loop(state: &mut TransformState<'_>, node: P<Node>) -> LoopPlan {
+    let for_statement = node.as_for_statement();
+    let (initializer, condition, incrementor, body) =
+        (for_statement.initializer, for_statement.condition, for_statement.incrementor, for_statement.statement());
+
+    let declared_in_body = names_declared_in_body(body);
+    let mut incrementor_names = FxHashSet::default();
+    if let Some(incrementor) = incrementor {
+        collect_names(incrementor, &mut incrementor_names);
+    }
+
+    let mut copied = Vec::new();
+    let mut is_incrementor_last = true;
+    let declared = initializer.filter(|i| i.kind() == Kind::VariableDeclarationList).map(get_declared_variables);
+    for id in declared.unwrap_or_default() {
+        let symbol = symbol_of(state, id);
+        let references = symbol_references_in(state, id, node);
+        let is_in = |part: Option<P<Node>>, reference| part.is_some_and(|part| is_ancestor_of(part, reference));
+        let written: Vec<P<Node>> = references.iter().copied().filter(|&r| tsrs_ast::is_write_access(r)).collect();
+        let is_declared_in_body = declared_in_body.contains(id.text());
+
+        if !written.is_empty() && references.iter().any(|&r| is_captured(r, node)) {
+            let is_written_in_body = written.iter().any(|&r| is_ancestor_of(body, r));
+            is_incrementor_last &= !references
+                .iter()
+                .any(|&r| (is_in(condition, r) || is_in(incrementor, r)) && is_captured(r, node));
+            let copy_id = references
+                .iter()
+                .any(|&r| is_in(initializer, r))
+                .then(|| temp_id(format!("{}Copy", id.text())));
+            copied.push(LoopVariable { id, symbol, carried_id: temp_id(id.text()), copy_id, is_written_in_body });
+        } else if is_declared_in_body && incrementor_names.contains(id.text()) {
+            state.symbol_to_id_map.insert(symbol, temp_id(id.text()));
+        }
+        incrementor_names.remove(id.text());
+    }
+
+    is_incrementor_last &= incrementor_names.is_disjoint(&declared_in_body);
+    if let Some(incrementor) = incrementor {
+        let (size, repeats) = (count_nodes(incrementor), count_continues(body));
+        let is_small = size <= 4 || size * repeats <= 40;
+        is_incrementor_last &= is_small && (repeats == 0 || !contains(incrementor, &is_function_like));
+    }
+    LoopPlan { copied, is_incrementor_last }
+}
+
+/// `transformLoopVariables`: declares the loop's variables, a temporary for one that is copied for each iteration.
 fn transform_loop_variables(
     state: &mut TransformState<'_>,
     node: P<Node>,
     initializer: P<Node>,
-    while_statements: &mut Vec<Stmt>,
+    copied: &[LoopVariable],
 ) -> Vec<Stmt> {
     if is_var_declaration(initializer) {
         state.add_diagnostic(errors::no_var(node));
     }
 
-    struct LoopVariable {
-        id: P<Node>,
-        symbol: P<Symbol>,
-        carried_id: TemporaryIdentifier,
-        /// The initial value, when the initializer refers to the variable: those references must keep the initial
-        /// binding instead of observing later iterations.
-        copy_id: Option<TemporaryIdentifier>,
-    }
-    let mut loop_variables = Vec::new();
-    for id in get_declared_variables(initializer) {
-        if !is_id_write_or_async_read(state, node, id) {
-            continue;
-        }
-        let symbol = symbol_of(state, id);
-        let carried_id = temp_id(id.text());
-        let copy_id =
-            (!symbol_references_in(state, id, initializer).is_empty()).then(|| temp_id(format!("{}Copy", id.text())));
-        state.symbol_to_id_map.insert(symbol, copy_id.as_ref().unwrap_or(&carried_id).clone());
-        loop_variables.push(LoopVariable { id, symbol, carried_id, copy_id });
+    for variable in copied {
+        let id = variable.copy_id.as_ref().unwrap_or(&variable.carried_id).clone();
+        state.symbol_to_id_map.insert(variable.symbol, id);
     }
 
     let mut statements = Vec::new();
     for &declaration in initializer.as_variable_declaration_list().declarations.nodes() {
         statements.extend(transform_variable_declaration(state, declaration));
     }
-
-    let mut finalizers = Vec::new();
-    for LoopVariable { id, symbol, carried_id, copy_id } in loop_variables {
-        if let Some(copy_id) = copy_id {
-            // local _i = _iCopy
-            statements.push(create::local(carried_id.clone(), Some(copy_id.into())));
-        }
-
-        state.symbol_to_id_map.remove(&symbol);
-        let real_id = transform_identifier_defined(state, id);
-
-        // local i = _i
-        while_statements.push(create::local(as_any_identifier(real_id.clone()), Some(carried_id.clone().into())));
-
-        // _i = i
-        finalizers.push(create::assignment(carried_id.into(), AssignmentOperator::Assign, real_id));
+    // rbxts-rs: a variable that a function in the initializer uses before it is declared
+    if let Some(hoists) = create_hoist_declaration(state, initializer) {
+        statements.insert(0, hoists);
     }
-    state.loop_finalizers.insert(node, finalizers);
 
+    for variable in copied {
+        if let Some(copy_id) = &variable.copy_id {
+            // local _i = _iCopy
+            statements.push(create::local(variable.carried_id.clone(), Some(copy_id.clone().into())));
+        }
+    }
     statements
 }
 
-/// `transformForStatementFallback`
+/// Leaves the loop's variables of one iteration under their own names, as `local i = _i` declares them.
+fn transform_iteration_variables(
+    state: &mut TransformState<'_>,
+    body: P<Node>,
+    copied: &[LoopVariable],
+    is_incrementor_last: bool,
+) -> (Vec<Stmt>, Vec<Stmt>) {
+    let declared_in_body = names_declared_in_body(body);
+    let (mut declarations, mut finalizers) = (Vec::new(), Vec::new());
+    for variable in copied {
+        state.symbol_to_id_map.remove(&variable.symbol);
+        let is_copied_back = variable.is_written_in_body || !is_incrementor_last;
+        // the body has a variable of the same name, which `_i = i` would read
+        if is_copied_back && declared_in_body.contains(variable.id.text()) {
+            state.symbol_to_id_map.insert(variable.symbol, temp_id(variable.id.text()));
+        }
+        let own_id = transform_identifier_defined(state, variable.id);
+
+        // local i = _i
+        declarations.push(create::local(as_any_identifier(own_id.clone()), Some(variable.carried_id.clone().into())));
+        if is_copied_back {
+            // _i = i
+            finalizers.push(create::assignment(variable.carried_id.clone().into(), AssignmentOperator::Assign, own_id));
+        }
+    }
+    (declarations, finalizers)
+}
+
+/// `transformForStatementFallback`: a `while` loop.
 fn transform_for_statement_fallback(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
     let for_statement = node.as_for_statement();
     let (initializer, condition, incrementor, statement) =
         (for_statement.initializer, for_statement.condition, for_statement.incrementor, for_statement.statement());
 
-    let mut result = Vec::new();
-    let mut while_statements = Vec::new();
+    let LoopPlan { copied, is_incrementor_last } = plan_loop(state, node);
 
+    let mut result = Vec::new();
     if let Some(initializer) = initializer {
         result.extend(if initializer.kind() == Kind::VariableDeclarationList {
-            transform_loop_variables(state, node, initializer, &mut while_statements)
+            transform_loop_variables(state, node, initializer, &copied)
         } else {
             transform_expression_statement_inner(state, initializer)
         });
     }
 
+    let mut while_statements = Vec::new();
+    let mut incrementor_statements = Vec::new();
+    let mut finalizers = Vec::new();
+    if is_incrementor_last {
+        // the incrementor and the condition use the variable that carries the value
+        for variable in &copied {
+            state.symbol_to_id_map.insert(variable.symbol, variable.carried_id.clone());
+        }
+    } else {
+        (while_statements, finalizers) = transform_iteration_variables(state, statement, &copied, false);
+    }
+
     if let Some(incrementor) = incrementor {
-        let should_increment = temp_id("shouldIncrement");
+        incrementor_statements = transform_expression_statement_inner(state, incrementor);
+        if !is_incrementor_last {
+            let should_increment = temp_id("shouldIncrement");
 
-        // local _shouldIncrement = false
-        result.push(create::local(should_increment.clone(), Some(create::bool(false))));
+            // local _shouldIncrement = false
+            result.push(create::local(should_increment.clone(), Some(create::bool(false))));
 
-        let incrementor_statements = transform_expression_statement_inner(state, incrementor);
-
-        // if _shouldIncrement then
-        // 	[incrementorStatements]
-        // else
-        // 	_shouldIncrement = true
-        // end
-        while_statements.push(create::if_stmt(
-            Expr::TemporaryIdentifier(should_increment.clone()),
-            incrementor_statements,
-            ElseBody::Block(vec![create::assignment(
-                Expr::TemporaryIdentifier(should_increment),
-                AssignmentOperator::Assign,
-                create::bool(true),
-            )]),
-        ));
+            // if _shouldIncrement then
+            // 	[incrementorStatements]
+            // else
+            // 	_shouldIncrement = true
+            // end
+            while_statements.push(create::if_stmt(
+                Expr::TemporaryIdentifier(should_increment.clone()),
+                std::mem::take(&mut incrementor_statements),
+                ElseBody::Block(vec![create::assignment(
+                    Expr::TemporaryIdentifier(should_increment),
+                    AssignmentOperator::Assign,
+                    create::bool(true),
+                )]),
+            ));
+        }
     }
 
     let mut condition_prereqs = Prereqs::new();
@@ -185,16 +326,27 @@ fn transform_for_statement_fallback(state: &mut TransformState<'_>, node: P<Node
         condition_exp = create::bool(true);
     }
 
+    if is_incrementor_last {
+        let (declarations, copies) = transform_iteration_variables(state, statement, &copied, true);
+        while_statements.extend(declarations);
+        finalizers = copies;
+        finalizers.extend(incrementor_statements);
+    }
+    state.loop_finalizers.insert(node, finalizers);
+
     // rbxts-rs: the body sees the initializer's locals (in the `do` block) and the loop's own, for plugins
     // (`live_before_statement`)
     let live = crate::plugins::live::push(state, || LiveFrame::block(&result));
     let inner = crate::plugins::live::push(state, || LiveFrame::block(&while_statements));
-    while_statements.extend(transform_body(state, statement));
+    let body_statements = transform_body(state, statement);
     crate::plugins::live::pop(state, inner);
     crate::plugins::live::pop(state, live);
 
+    // comments may follow a `break` or `return`
+    let is_final = body_statements.iter().rev().find(|s| !s.is_comment()).is_some_and(Stmt::is_final);
+    while_statements.extend(body_statements);
     if let Some(finalizers) = state.loop_finalizers.remove(&node)
-        && while_statements.last().is_none_or(|last| !last.is_final())
+        && !is_final
     {
         while_statements.extend(finalizers);
     }

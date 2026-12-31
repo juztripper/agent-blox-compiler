@@ -102,3 +102,33 @@ export function doWithContinue(values: number[]) {
 	} while (++i < before);
 	probeLive();
 }
+
+// loops whose variables are copied for each iteration, and one that keeps the flag
+export function forLoops(values: number[]) {
+	const functions: Array<() => number> = [];
+	for (let i = 0; i < values.size(); i++) {
+		probeLive();
+		if (i === 1) continue;
+		const own = i;
+		functions.push(() => i + own);
+		probeLive();
+	}
+	for (let i = 0; i < values.size(); i++) {
+		i += 1;
+		const i2 = i;
+		functions.push(() => i);
+		probeLive();
+		{
+			const i = i2;
+			probeLive();
+			if (i === 3) continue;
+		}
+	}
+	for (let i = 0, first = () => i; i < values.size(); i += values.size() - first()) {
+		probeLive();
+		const values = [i];
+		probeLive();
+		print(values);
+	}
+	probeLive();
+}

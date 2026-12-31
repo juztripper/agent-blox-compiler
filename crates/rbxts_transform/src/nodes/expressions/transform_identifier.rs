@@ -83,7 +83,19 @@ fn check_identifier_hoist(state: &mut TransformState<'_>, node: P<Node>, symbol:
     }
 
     let Some(declaration_statement) = get_ancestor(declaration, tsrs_ast::is_statement) else { return };
-    if matches!(declaration_statement.kind(), Kind::ForStatement | Kind::TryStatement) {
+    if declaration_statement.kind() == Kind::TryStatement {
+        return;
+    }
+    if declaration_statement.kind() == Kind::ForStatement {
+        // rbxts-rs: `for (let f = () => f(); …)`, whose function uses the variable before its declaration is complete
+        if let Some(initializer) = declaration_statement.as_for_statement().initializer
+            && is_ancestor_of(initializer, node)
+            && get_ancestor(declaration, |n| n.kind() == Kind::VariableDeclaration)
+                .is_some_and(|declaration| node.end() <= declaration.end())
+        {
+            state.hoists_by_statement.entry(initializer).or_default().push(node);
+            state.is_hoisted.insert(symbol, true);
+        }
         return;
     }
     // rbxts-rs: `declare` says that the name is a global, which a local would hide

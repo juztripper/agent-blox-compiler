@@ -14,21 +14,11 @@ local function optionalChainInitializer()
 	end
 end
 local function optionalChainIncrementor()
-	do
-		local _shouldIncrement = false
-		while true do
-			if _shouldIncrement then
-				local _result = maybe
-				if _result ~= nil then
-					_result:f()
-				end
-			else
-				_shouldIncrement = true
-			end
-			if not (g() < 1) then
-				break
-			end
-			g()
+	while g() < 1 do
+		g()
+		local _result = maybe
+		if _result ~= nil then
+			_result:f()
 		end
 	end
 end
@@ -38,20 +28,12 @@ local function doubleParentheses()
 		if _result ~= nil then
 			_result:f()
 		end
-		local _shouldIncrement = false
-		while true do
-			if _shouldIncrement then
-				local _result_1 = maybe
-				if _result_1 ~= nil then
-					_result_1:f()
-				end
-			else
-				_shouldIncrement = true
-			end
-			if not (g() < 2) then
-				break
-			end
+		while g() < 2 do
 			g()
+			local _result_1 = maybe
+			if _result_1 ~= nil then
+				_result_1:f()
+			end
 		end
 	end
 end
@@ -89,14 +71,7 @@ local function assignmentInParentheses()
 	do
 		x = 1
 		local _ = x
-		local _shouldIncrement = false
 		while true do
-			if _shouldIncrement then
-				local _original = x
-				x += 1
-			else
-				_shouldIncrement = true
-			end
 			break
 		end
 	end
