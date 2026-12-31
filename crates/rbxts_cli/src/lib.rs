@@ -297,7 +297,7 @@ impl Cli {
                 return 0;
             }
             Ok(Command::Version) => {
-                stdout::line(&rbxts_transform::shared::constants::COMPILER_VERSION);
+                stdout::line(rbxts_transform::shared::constants::COMPILER_VERSION);
                 return 0;
             }
             Ok(Command::BuildInfo) => {
@@ -456,12 +456,12 @@ pub fn print_report(report: &CompileReport, cwd: &str, build: &BuildArgs) {
         if format.pretty {
             stdout::line(&format!("\u{1b}[33m{warning}\u{1b}[0m"));
         } else {
-            stdout::line(&warning);
+            stdout::line(warning);
         }
     }
     if build.verbose {
         for message in &report.plugin_messages {
-            stdout::line(&message);
+            stdout::line(message);
         }
     }
     let reported = reported_diagnostics(report);

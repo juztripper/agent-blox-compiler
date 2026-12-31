@@ -254,7 +254,7 @@ pub fn find_tsconfig_path(project: &str, cwd: &str) -> Result<String, ProjectErr
 /// A config's text as TypeScript decodes it: UTF-16 with a byte order mark (Windows PowerShell writes it), else UTF-8.
 fn decode(bytes: &[u8]) -> String {
     let utf16 = |unit: fn([u8; 2]) -> u16| {
-        let units: Vec<u16> = bytes[2..].chunks_exact(2).map(|pair| unit([pair[0], pair[1]])).collect();
+        let units: Vec<u16> = bytes[2..].as_chunks().0.iter().map(|pair| unit(*pair)).collect();
         String::from_utf16_lossy(&units)
     };
     match bytes {

@@ -161,8 +161,13 @@ pub enum Parsed {
     BuildInfo,
     /// yargs's failure message (the CLI prints it and exits with 1).
     Fail(String),
-    /// The options given or defaulted, by declared name, and rbxts-rs's: whether the command is `check`.
-    Options { check: bool, options: Vec<(String, Value)> },
+    /// What to build.
+    Options {
+        /// rbxts-rs: the command is `check`.
+        check: bool,
+        /// The options given or defaulted, by declared name.
+        options: Vec<(String, Value)>,
+    },
 }
 
 /// One yargs-parser run.

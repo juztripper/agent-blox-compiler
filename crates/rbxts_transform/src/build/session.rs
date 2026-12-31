@@ -2109,7 +2109,7 @@ impl<'p> BuildSession<'p> {
                 for file in &include.files {
                     let stamp = outputs::Stamp {
                         size: file.bytes.len() as u64,
-                        hash: outputs::content_hash(&file.bytes),
+                        hash: outputs::content_hash(file.bytes),
                         modified: 0,
                     };
                     output_stamps.insert(path_key_of(services, &file.output), stamp);
