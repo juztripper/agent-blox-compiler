@@ -13,6 +13,7 @@ do
 		return self:constructor(...) or self
 	end
 	function Comp:constructor()
+		-- @probeattrs
 		self.attrs = {
 			count = 0,
 			label = "",

@@ -15,10 +15,10 @@ use crate::nodes::transform_logical::transform_logical;
 use crate::nodes::transform_logical_or_coalescing_assignment_expression::transform_logical_or_coalescing_assignment_expression;
 use crate::nodes::transform_writable::{transform_writable_assignment, transform_writable_expression};
 use crate::shared::diagnostics::errors;
+use crate::util::add_one_if_array_type::add_one_if_array_type;
 use crate::util::array_binding_pattern_contains_hoists::array_like_expression_contains_spread;
 use crate::util::binding::get_assignment_pattern_type::type_of_assignment_pattern;
 use crate::util::binding::object_accessor::object_accessor;
-use crate::util::add_one_if_array_type::add_one_if_array_type;
 use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
 use crate::util::create_binary_from_operator::{
     create_assignment_expression, create_binary_from_operator, create_bitwise_from_operator,

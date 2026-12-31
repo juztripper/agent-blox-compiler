@@ -115,8 +115,7 @@ fn transform_logical_condition(
             let value = prereqs.push_to_var(create::binary(condition, luau_operator, value), "value");
             condition = create_truthiness_checks(state, prereqs, value, operand);
         } else {
-            let checked =
-                if is_condition { value } else { create_truthiness_checks(state, prereqs, value, operand) };
+            let checked = if is_condition { value } else { create_truthiness_checks(state, prereqs, value, operand) };
             condition = join(condition, luau_operator, checked);
         }
     }

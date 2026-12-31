@@ -163,7 +163,8 @@ pub fn transform_variable_declaration(state: &mut TransformState<'_>, node: P<No
     if name.kind() == Kind::Identifier {
         let mut variable_prereqs = Prereqs::new();
         transform_variable(state, &mut variable_prereqs, name, value);
-        let is_declared = matches!(&variable_prereqs.statements[..], [declaration] if declare_directly(&mut statements, declaration));
+        let is_declared =
+            matches!(&variable_prereqs.statements[..], [declaration] if declare_directly(&mut statements, declaration));
         if !is_declared {
             statements.extend(variable_prereqs.statements);
         }

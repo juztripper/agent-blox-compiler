@@ -672,7 +672,8 @@ fn luau_limits() {
     std::fs::remove_dir_all(&folder).unwrap();
     std::fs::create_dir_all(&folder).unwrap();
     // each `filter` leaves its variables in the function
-    let filters = |count: usize| (0..count).map(|i| format!("\t\tprint(list.filter(x => x > {i}));\n")).collect::<String>();
+    let filters =
+        |count: usize| (0..count).map(|i| format!("\t\tprint(list.filter(x => x > {i}));\n")).collect::<String>();
     let class = |count| format!("export class Shop {{\n\topen(list: number[]) {{\n{}\t}}\n}}\n", filters(count));
     std::fs::write(folder.join("fits.ts"), format!("print(1);\n{}", class(60))).unwrap();
     std::fs::write(folder.join("large.ts"), format!("print(1);\n{}", class(120))).unwrap();

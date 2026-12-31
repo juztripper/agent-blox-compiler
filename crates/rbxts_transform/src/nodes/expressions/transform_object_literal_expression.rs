@@ -16,7 +16,8 @@ use crate::util::pointer::{
     MapPointer, assign_to_map_pointer, create_map_pointer, disable_map_inline, push_field_statements,
 };
 use crate::util::types::{
-    get_first_defined_symbol, has_type, is_definitely_type, is_object_type, is_roblox_userdata_type, is_shared_table_type,
+    get_first_defined_symbol, has_type, is_definitely_type, is_object_type, is_roblox_userdata_type,
+    is_shared_table_type,
 };
 use crate::util::validate_method_assignment::validate_method_assignment;
 

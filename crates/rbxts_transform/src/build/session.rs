@@ -2054,8 +2054,7 @@ impl<'p> BuildSession<'p> {
         let verdicts = crate::plugins::spill::decide_all(&jobs);
         let (transformed_verdicts, rerendered_verdicts) = verdicts.split_at(checked.len());
         for (&i, verdict) in checked.iter().zip(transformed_verdicts) {
-            let (Some(check), Some(lines), Some(luau)) =
-                (&load_checks[i], &statement_lines[i], &report.files[i].luau)
+            let (Some(check), Some(lines), Some(luau)) = (&load_checks[i], &statement_lines[i], &report.files[i].luau)
             else {
                 continue;
             };

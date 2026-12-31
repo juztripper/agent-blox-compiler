@@ -264,7 +264,9 @@ pub(crate) fn temp_name_for(state: &TransformState<'_>, node: P<Node>) -> String
 /// chain is for.
 fn receiver_name(state: &TransformState<'_>, chain: &[ChainItem], index: usize, base: &Expr) -> String {
     let member = match index.checked_sub(1).map(|i| chain[i].kind) {
-        Some(ChainItemKind::PropertyAccess { name }) if rbxts_luau::is_valid_identifier(name) => name[..1].to_lowercase() + &name[1..],
+        Some(ChainItemKind::PropertyAccess { name }) if rbxts_luau::is_valid_identifier(name) => {
+            name[..1].to_lowercase() + &name[1..]
+        }
         Some(_) => String::new(),
         None => value_to_id_str(base),
     };
@@ -371,19 +373,23 @@ fn transform_links_with(
             continue;
         }
 
-        let rest = transform_links(state, &mut branch, chain, value, index);
+        let mut rest = transform_links(state, &mut branch, chain, value, index);
         if is_used && !rest.is_none() {
             // the variable of the receiver becomes the value
             let result = temp_id(temp_name_for(state, chain[chain.len() - 1].node));
+            let replacements = FxHashMap::from_iter([(temp.id, result.clone().into())]);
             let mut statements = branch.statements;
-            substitute_stmts(&mut statements, &FxHashMap::from_iter([(temp.id, result.clone().into())]));
-            let mut rest = rest;
-            substitute_expr(&mut rest, &FxHashMap::from_iter([(temp.id, result.clone().into())]));
+            substitute_stmts(&mut statements, &replacements);
+            substitute_expr(&mut rest, &replacements);
             if !matches!(&rest, Expr::TemporaryIdentifier(id) if id.id == result.id) {
                 statements.push(create::assignment(result.clone().into(), AssignmentOperator::Assign, rest));
             }
             prereqs.push(create::local(result.clone(), Some(base)));
-            prereqs.push(create::if_stmt(nil_check(result.clone().into(), can_be_false), statements, ElseBody::default()));
+            prereqs.push(create::if_stmt(
+                nil_check(result.clone().into(), can_be_false),
+                statements,
+                ElseBody::default(),
+            ));
             return result.into();
         }
         if !can_discard(&get_effects(&rest)) {
@@ -489,26 +495,20 @@ fn transform_optional_call(
         prereqs.push(binding);
         receiver = bound;
     }
-    let mut callee_statements = Prereqs { statements: key_statements };
-    let mut callee = read_callee(receiver, key);
+    let callee = read_callee(receiver, key);
     let id = as_any_identifier(temp.clone());
-    if has_optional_receiver {
-        // `local _callback = props and props.callback`
-        let base_can_be_false = receiver_can_be_false(state, item);
-        if callee_statements.statements.is_empty() {
-            callee = guarded(base, base_can_be_false, callee);
-        } else {
-            prereqs.push(create::local(id.clone(), None));
-            callee_statements.push(create::assignment(temp.clone(), AssignmentOperator::Assign, callee));
-            let check = nil_check(base, base_can_be_false);
-            prereqs.push(create::if_stmt(check, callee_statements.statements, ElseBody::default()));
-            callee_statements = Prereqs::new();
-            callee = Expr::None;
-        }
-    }
-    prereqs.push_list(callee_statements.statements);
-    if !callee.is_none() {
+    if !has_optional_receiver {
         prereqs.push(create::local(id, Some(callee)));
+    } else {
+        let base_can_be_false = receiver_can_be_false(state, item);
+        if key_statements.is_empty() {
+            // `local _callback = props and props.callback`
+            prereqs.push(create::local(id, Some(guarded(base, base_can_be_false, callee))));
+        } else {
+            prereqs.push(create::local(id, None));
+            key_statements.push(create::assignment(temp.clone(), AssignmentOperator::Assign, callee));
+            prereqs.push(create::if_stmt(nil_check(base, base_can_be_false), key_statements, ElseBody::default()));
+        }
     }
 
     // rbxts-rs: `_callback and _callback(value)`

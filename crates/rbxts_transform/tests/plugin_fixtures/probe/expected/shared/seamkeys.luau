@@ -155,6 +155,7 @@ do
 		return self:constructor(...) or self
 	end
 	function CompKeys:constructor()
+		-- @probeattrs
 		self.attrs = {
 			count = 0,
 			label = "",

@@ -10,11 +10,13 @@ use crate::classes::prereqs::as_any_identifier;
 use crate::classes::transform_state::TransformState;
 use crate::nodes::statements::transform_export_declaration::count_import_exp_uses;
 use crate::nodes::transform_property_name::property_name_key;
-use crate::util::luau_directives::{check_directives, is_directive};
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::constants::COMPILER_VERSION;
 use crate::shared::diagnostics::{errors, warnings};
-use crate::util::symbols::{get_original_symbol_of_node, changes_after_load, is_symbol_mutable, is_symbol_of_value, local_identifier};
+use crate::util::luau_directives::{check_directives, is_directive};
+use crate::util::symbols::{
+    changes_after_load, get_original_symbol_of_node, is_symbol_mutable, is_symbol_of_value, local_identifier,
+};
 use crate::util::traversal::{get_ancestor, get_module_ancestor, has_declare_modifier};
 
 fn get_export_declarations(export_symbol: P<Symbol>) -> &'static [P<Node>] {

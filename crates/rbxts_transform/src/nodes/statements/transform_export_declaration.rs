@@ -60,16 +60,13 @@ fn warn_if_copied(state: &mut TransformState<'_>, node: P<Node>, name: P<Node>) 
 
 /// rbxts-rs: for `export * from`, the names that the file exports itself and has in its exports table by now. JavaScript
 /// keeps those, and roblox-ts overwrites them. (Other names of its own go into the table at the end of the file.)
-fn own_exports_of_star(
-    state: &mut TransformState<'_>,
-    node: P<Node>,
-    module_specifier: P<Node>,
-) -> Vec<&'static str> {
+fn own_exports_of_star(state: &mut TransformState<'_>, node: P<Node>, module_specifier: P<Node>) -> Vec<&'static str> {
     let Some(module_symbol) = get_original_symbol_of_node(state.checker, module_specifier) else { return Vec::new() };
     let file = source_file_of(node);
     let mut names = Vec::new();
     for &star_export in state.get_module_exports(module_symbol).iter() {
-        let own = file.as_node().symbol().and_then(|s| s.exports().and_then(|exports| exports.lookup(star_export.name())));
+        let own =
+            file.as_node().symbol().and_then(|s| s.exports().and_then(|exports| exports.lookup(star_export.name())));
         let Some(own) = own else {
             let original = state.checker.skip_alias(star_export);
             if star_export.name() != "default" && changes_after_load(state, original) {

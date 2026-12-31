@@ -8,9 +8,10 @@ use crate::shared::diagnostics::warnings;
 
 const DIRECTIVES: [&str; 6] = ["native", "optimize", "strict", "nonstrict", "nocheck", "nolint"];
 
-/// A comment that Luau can read as a directive.
+/// A comment that Luau can read as a directive: `!native`, also one that it learns later, but not the text `! note`.
 pub fn is_directive(statement: &Stmt) -> bool {
-    matches!(statement, Stmt::Comment(text) if text.starts_with('!'))
+    let is_name = |text: &str| text.chars().next().is_some_and(char::is_alphabetic);
+    matches!(statement, Stmt::Comment(text) if text.strip_prefix('!').is_some_and(is_name))
 }
 
 /// How many letters are missing, wrong or too many in `a` to be `b`.
@@ -45,7 +46,10 @@ pub fn check_directives(state: &mut TransformState<'_>, leading: &[Stmt]) {
         }
         let is_written_right = text.starts_with(&format!("!{meant}"));
         let (reason, advice) = if !is_written_right {
-            (format!("Luau has no directive `{}`, and ignores this comment.", text.trim_end()), format!("Write `//!{meant}`."))
+            (
+                format!("Luau has no directive `{}`, and ignores this comment.", text.trim_end()),
+                format!("Write `//!{meant}`."),
+            )
         } else if !leading.iter().any(|comment| matches!(comment, Stmt::Comment(other) if other == text)) {
             (
                 "Luau only reads directives above the first code of a file, and ignores this one.".to_owned(),

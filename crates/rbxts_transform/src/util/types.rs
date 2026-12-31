@@ -314,8 +314,7 @@ pub fn is_roblox_userdata_type(state: &mut TransformState<'_>, t: P<Type>) -> bo
     }
     let properties = state.checker.get_properties_of_type_exported(t);
     properties.iter().any(|property| {
-        property.name().starts_with("_nominal_")
-            && property.declarations().iter().any(|&d| is_in_rbxts_types(state, d))
+        property.name().starts_with("_nominal_") && property.declarations().iter().any(|&d| is_in_rbxts_types(state, d))
     })
 }
 

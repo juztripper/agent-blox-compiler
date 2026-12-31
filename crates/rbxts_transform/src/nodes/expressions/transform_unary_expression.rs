@@ -10,8 +10,8 @@ use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::transform_condition::transform_condition;
 use crate::nodes::transform_writable::transform_writable_expression;
 use crate::shared::diagnostics::errors;
-use crate::util::types::{is_definitely_type, is_number_type};
 use crate::util::fold::negate;
+use crate::util::types::{is_definitely_type, is_number_type};
 use crate::util::validate_not_any::validate_not_any_type;
 
 fn update_operator(kind: Kind) -> AssignmentOperator {

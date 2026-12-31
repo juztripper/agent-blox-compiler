@@ -7,8 +7,8 @@ use tsrs_core::P;
 use crate::classes::prereqs::Prereqs;
 use crate::classes::transform_state::TransformState;
 use crate::nodes::transform_condition::transform_condition;
-use crate::util::fold::negate;
 use crate::nodes::transform_statement_list::transform_body;
+use crate::util::fold::negate;
 
 /// `transformDoStatement`: `repeat do … end until not condition`. The body sits in a `do` block so its locals are out
 /// of scope in the condition, as in JavaScript.
@@ -33,7 +33,6 @@ pub fn transform_do_statement(state: &mut TransformState<'_>, node: P<Node>) -> 
     let mut repeat_statements = vec![create::do_stmt(statements)];
     repeat_statements.extend(condition_prereqs.statements);
 
-    let condition =
-        if condition_is_inverted_in_luau { negate(condition) } else { condition };
+    let condition = if condition_is_inverted_in_luau { negate(condition) } else { condition };
     vec![create::repeat_stmt(repeat_statements, condition)]
 }

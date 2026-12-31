@@ -16,12 +16,12 @@ use crate::nodes::statements::transform_variable_statement::{
 use crate::nodes::transform_condition::transform_condition;
 use crate::nodes::transform_statement_list::transform_body;
 use crate::plugins::live::LiveFrame;
+use crate::util::fold::negate;
 use crate::util::get_constant_integer::get_constant_integer;
 use crate::util::get_declared_variables::get_declared_variables;
 use crate::util::get_literal_number_value::get_literal_number_value;
 use crate::util::offset::offset;
 use crate::util::symbols::readable_name;
-use crate::util::fold::negate;
 use crate::util::traversal::{get_ancestor, is_ancestor_of, is_function_like, skip_downwards, symbol_references_in};
 
 /// `isIdWriteOrAsyncRead`: the variable is written outside the incrementor, or read from a function in the loop.

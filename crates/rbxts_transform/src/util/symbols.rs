@@ -96,11 +96,7 @@ pub fn local_identifier(state: &mut TransformState<'_>, symbol: P<Symbol>, name:
 /// global that the output uses (`type`, `table`, `script`). roblox-ts refuses those names (`validateIdentifier`). Here
 /// every variable with such a name is a temporary, whether the file uses the global or not, so that an edit elsewhere
 /// doesn't rename it. What others see keeps the name: exports, properties, a class's `tostring`.
-fn renamed_identifier(
-    state: &mut TransformState<'_>,
-    symbol: P<Symbol>,
-    name: &str,
-) -> Option<TemporaryIdentifier> {
+fn renamed_identifier(state: &mut TransformState<'_>, symbol: P<Symbol>, name: &str) -> Option<TemporaryIdentifier> {
     if let Some(id) = state.symbol_to_id_map.get(&symbol) {
         return Some(id.clone());
     }
