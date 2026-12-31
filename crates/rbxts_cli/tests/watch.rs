@@ -967,36 +967,6 @@ fn rojo_project_files_among_the_sources_are_seen() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// The runtime include files come from the project's `node_modules/roblox-ts/include`: the package installed, a
-/// file in it edited, a file added there, each copied into the project's include folder without a source edit.
-#[test]
-fn the_runtime_include_source_is_watched() {
-    let Some((base, root, links)) = linked_project("rbinc") else { return };
-    let watcher = start(&root);
-    assert_eq!(watcher.build_end(0)["ok"], true);
-    let package = root.join("node_modules/roblox-ts");
-    let staged = base.join("roblox-ts");
-    write(&staged.join("package.json"), "{ \"name\": \"roblox-ts\", \"version\": \"3.0.0\" }\n");
-    write(&staged.join("include/RuntimeLib.lua"), "-- runtime v1\nreturn {}\n");
-    write(&staged.join("include/Promise.lua"), "-- promise v1\nreturn {}\n");
-    std::fs::rename(&staged, &package).unwrap();
-    watcher.until_ok();
-    watcher.still_ok("installed");
-    let runtime = root.join("include/RuntimeLib.lua");
-    assert!(std::fs::read_to_string(&runtime).unwrap_or_default().starts_with("-- runtime v1"));
-    std::fs::write(package.join("include/RuntimeLib.lua"), "-- runtime v2\nreturn {}\n").unwrap();
-    watcher.until_ok();
-    assert!(std::fs::read_to_string(&runtime).unwrap().starts_with("-- runtime v2"), "edited in place");
-    std::fs::write(package.join("include/Extra.lua"), "-- extra\nreturn {}\n").unwrap();
-    watcher.until_ok();
-    assert!(root.join("include/Extra.lua").is_file(), "a new file in the include source");
-    for link in links {
-        unlink(&link);
-    }
-    drop(watcher);
-    let _ = std::fs::remove_dir_all(&base);
-}
-
 /// Project references (`rbxts_transform`'s `references` watch fixture): an edit in the deepest referenced project
 /// rebuilds it, its declarations and the root (a type change there turns the root's `+` into `..`), and the
 /// declarations the build writes into the referenced projects' output folders start no rebuild of their own.

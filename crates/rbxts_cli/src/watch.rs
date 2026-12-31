@@ -11,14 +11,12 @@
 //!     `@types`, `typeRoots` and `paths` locations; setup's own reads: the project's package.json lookup, the
 //!     type-root packages' package.json), the nearest existing directory at or above it. A missing `node_modules`
 //!     counts too (a fresh clone, then an install). Also watched recursively: the folders the Rojo resolvers search
-//!     for nested project files (`$path` folders, in the output roots too) and the runtime include files' source
-//!     (`node_modules/roblox-ts/include`).
+//!     for nested project files (`$path` folders, in the output roots too).
 //! - **What counts.** In the output roots, this watcher's own writes and deletions never do. A JSON file the load
 //!   read whose text is the same again under the same name never does (a package manager rewriting package.json as
 //!   it was; a case-only rename does count). Config files and build inputs always; under the output roots (never a
 //!   root holding the project, a source root or the tsconfig) or the include folder only an output that is no longer
-//!   as the build left it (a Rojo project file there is a copy, read at its source); then: anything in the include
-//!   source; a
+//!   as the build left it (a Rojo project file there is a copy, read at its source); then: a
 //!   path the load read, or a missing directory on the way to one; an entry added, removed or renamed in a module
 //!   directory (not dot entries: `.package-lock.json`, `.cache`); a Rojo project file in the project directory; in a folder a Rojo
 //!   resolver searches (type roots included), a project file, or a folder holding one or holding one it read;
@@ -276,8 +274,6 @@ struct Watched {
     /// Path keys of the JSON files the last load read, with their spelling and the hash of their text: an event
     /// leaving the same text under the same name does not count.
     texts: FxHashMap<String, (String, u64)>,
-    /// Path keys of the runtime include files' source folder (watched recursively; anything in it counts).
-    include_sources: Vec<String>,
     /// Path keys of `node_modules`, its scope directories and the type roots: the directory itself, and any entry
     /// added, removed or renamed in it (but dot entries) counts, whether it exists yet or not.
     module_dirs: FxHashSet<String>,
@@ -685,7 +681,6 @@ impl Watched {
             || listed(&self.open_dirs)
             || parent == self.project_dir
             || below(&self.root_keys)
-            || below(&self.include_sources)
             || below(&self.rojo_dirs)
             || below(&self.ignored_roots)
             || self.in_package(path_key)
@@ -877,19 +872,6 @@ fn watched_set(session: &BuildSession<'_>) -> Option<Watched> {
         watched.add_reads(log, reads, &mut dirs);
     }
     watched.add_rojo_dirs(session.rojo_partitions(), &mut dirs);
-    // the runtime include files: the package.json paths their source lookup looks at, and the source folder
-    if let Some((probed, source)) = session.include_inputs() {
-        for path in &probed {
-            watched.cover(path, &mut dirs);
-        }
-        if let Some(source) = source {
-            watched.include_sources.push(key(&source));
-            watched.cover(&source, &mut dirs);
-            if is_dir(&source) {
-                watched.recursive.insert(source);
-            }
-        }
-    }
     watched.add_loaded(session);
     watched.inputs = inputs::InputWatches::of(session);
     watched.recursive.extend(watched.inputs.recursive.iter().cloned());
@@ -1015,10 +997,6 @@ fn relevant(path: &str, folder_modify: bool, watched: &Watched, own: &Own) -> bo
     // this watcher's own artifacts and state files, as it wrote them
     if is_own(path, &k, own) {
         return false;
-    }
-    // the runtime include files' source: every file in it is copied
-    if watched.include_sources.iter().any(|source| is_under(&k, source)) {
-        return true;
     }
     // package names never start with a dot: `node_modules/.package-lock.json`, `.cache`, `.bin` are churn
     let in_module_dir = watched.module_dirs.contains(parent);

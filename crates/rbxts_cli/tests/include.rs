@@ -107,7 +107,6 @@ fn text_error(message: &str) -> String {
 fn copies_the_runtime_files_only_when_changed() {
     let Some(node_modules) = node_modules() else { return };
     let fixture = Fixture::new("default", &node_modules);
-    // no roblox-ts package anywhere above the project: the embedded files
     assert_eq!(fixture.build(&[]), (0, String::new()));
     assert_eq!(fixture.files("include"), ["Promise.luau", "RuntimeLib.luau"]);
     assert_eq!(std::fs::read(fixture.game.join("include/RuntimeLib.luau")).unwrap(), embedded("RuntimeLib.luau"));
@@ -133,23 +132,26 @@ fn copies_the_runtime_files_only_when_changed() {
     assert_eq!(std::fs::read(fixture.game.join("include/RuntimeLib.lua")).unwrap(), embedded("RuntimeLib.luau"));
 }
 
+/// Another package can bring an old roblox-ts, whose `TS.try` swallows errors: its runtime files are never taken, and
+/// the ones that a release wrote as `.lua` go.
 #[test]
-fn takes_the_files_of_the_roblox_ts_package_the_project_resolves() {
+fn a_roblox_ts_package_does_not_give_the_runtime_files() {
     let Some(node_modules) = node_modules() else { return };
     let fixture = Fixture::new("package", &node_modules);
-    // a roblox-ts package above the project (the project's own node_modules has none), as Node finds it
     let package = fixture.root.join("node_modules/roblox-ts");
-    std::fs::create_dir_all(package.join("include/nested")).unwrap();
-    std::fs::write(package.join("package.json"), r#"{ "name": "roblox-ts" }"#).unwrap();
-    std::fs::write(package.join("include/RuntimeLib.lua"), "-- runtime 3.0.0\r\n").unwrap();
-    std::fs::write(package.join("include/Promise.lua"), "-- promise\n").unwrap();
-    std::fs::write(package.join("include/nested/extra.luau"), "-- extra\n").unwrap();
+    std::fs::create_dir_all(package.join("include")).unwrap();
+    std::fs::write(package.join("package.json"), r#"{ "name": "roblox-ts", "version": "2.3.0" }"#).unwrap();
+    std::fs::create_dir_all(fixture.game.join("include")).unwrap();
+    for name in ["RuntimeLib.lua", "Promise.lua"] {
+        std::fs::write(package.join("include").join(name), "-- 2.3.0\n").unwrap();
+        std::fs::write(fixture.game.join("include").join(name), "-- 2.3.0\n").unwrap();
+    }
 
     // `-p <dir>` from elsewhere
     let game = fixture.game.to_string_lossy().into_owned();
     assert_eq!(fixture.run(&fixture.root, &["-p", &game]), (0, String::new()));
-    assert_eq!(fixture.files("include"), ["Promise.lua", "RuntimeLib.lua", "nested/extra.luau"]);
-    assert_eq!(std::fs::read(fixture.game.join("include/RuntimeLib.lua")).unwrap(), b"-- runtime 3.0.0\r\n");
+    assert_eq!(fixture.files("include"), ["Promise.luau", "RuntimeLib.luau"]);
+    assert_eq!(std::fs::read(fixture.game.join("include/RuntimeLib.luau")).unwrap(), embedded("RuntimeLib.luau"));
 }
 
 #[test]
