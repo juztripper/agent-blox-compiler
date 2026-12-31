@@ -1,7 +1,7 @@
 //! `nodes/transformMethodDeclaration.ts`: a method of an object literal or a class, added to the table `ptr` points
 //! at.
 
-use rbxts_luau::{Expr, Stmt, create};
+use rbxts_luau::{Expr, FunctionExpression, Stmt, create};
 use tsrs_ast::{Kind, ModifierFlags, Node};
 use tsrs_core::P;
 
@@ -36,7 +36,7 @@ pub fn transform_method_declaration(
         return Vec::new();
     }
 
-    let TransformedParameters { mut parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
+    let TransformedParameters { parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
     let is_async = has_syntactic_modifier(node, ModifierFlags::Async);
     let is_generator = node.body_data().is_some_and(|b| b.asterisk_token.is_some());
     let live = crate::plugins::live::push_function(state, parameters.len(), &statements);
@@ -60,6 +60,11 @@ pub fn transform_method_declaration(
         state.add_diagnostic(errors::no_async_generator_functions(node));
     }
 
+    // (a generator's code is in the function that it makes)
+    let native = !is_generator && state.native_functions.contains(&node);
+    let mut function =
+        FunctionExpression { native, parameters, has_dot_dot_dot, statements, facts: Default::default() };
+
     // can we use `function class:name() end`?
     if !is_async
         && !matches!(ptr.value, Expr::Map(_))
@@ -67,27 +72,16 @@ pub fn transform_method_declaration(
         && rbxts_luau::is_valid_identifier(&literal.value)
     {
         if is_method(state, node) {
-            parameters.remove(0); // remove `self`
-            result.push(create::method_declaration(
-                ptr.value.clone(),
-                literal.value.clone(),
-                parameters,
-                has_dot_dot_dot,
-                statements,
-            ));
+            function.parameters.remove(0); // remove `self`
+            result.push(create::method(ptr.value.clone(), literal.value.clone(), function));
         } else {
-            result.push(create::function_declaration(
-                false,
-                create::property(ptr.value.clone(), literal.value.clone()),
-                parameters,
-                has_dot_dot_dot,
-                statements,
-            ));
+            let target = create::property(ptr.value.clone(), literal.value.clone());
+            result.push(create::named_function(false, target, function));
         }
         return result;
     }
 
-    let mut expression = create::function(parameters, has_dot_dot_dot, statements);
+    let mut expression = Expr::Function(Box::new(function));
 
     if is_async {
         let callee = state.ts(node, "async");

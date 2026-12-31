@@ -13,6 +13,7 @@ use crate::nodes::transform_property_name::property_name_key;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::diagnostics::{errors, warnings};
 use crate::util::luau_directives::{check_directives, is_directive};
+use crate::util::native_functions::find_native_functions;
 use crate::util::symbols::{
     changes_after_load, get_original_symbol_of_node, is_symbol_mutable, is_symbol_of_value, local_identifier,
 };
@@ -222,6 +223,7 @@ pub fn transform_source_file(state: &mut TransformState<'_>, node: P<SourceFile>
 
     // the statements of the source file
     let file_node = node.as_node();
+    find_native_functions(state);
     crate::plugins::dispatch::begin_file(state);
     let live = crate::plugins::live::push(state, crate::plugins::live::LiveFrame::main);
     let mut statements = transform_statement_list(state, Some(file_node), node.get().statements.nodes());

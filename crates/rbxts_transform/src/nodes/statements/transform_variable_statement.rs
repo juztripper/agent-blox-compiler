@@ -1,6 +1,6 @@
 //! `nodes/statements/transformVariableStatement.ts`
 
-use rbxts_luau::{AnyIdentifier, AssignmentOperator, Expr, FunctionExpression, Stmt, create};
+use rbxts_luau::{AnyIdentifier, AssignmentOperator, Expr, Stmt, create};
 use tsrs_ast::{Kind, Node, NodeFlags};
 use tsrs_core::P;
 
@@ -72,9 +72,7 @@ pub fn transform_variable(
     let right = match right.map(without_parentheses) {
         // rbxts-rs: `local function f`, which has a name in stack traces and can call itself
         Some(Expr::Function(function)) if !is_symbol_mutable(state, symbol) => {
-            let FunctionExpression { parameters, has_dot_dot_dot, statements, .. } = *function;
-            let localize = !is_hoisted;
-            prereqs.push(create::function_declaration(localize, left.clone(), parameters, has_dot_dot_dot, statements));
+            prereqs.push(create::named_function(!is_hoisted, left.clone(), *function));
             return left;
         }
         Some(value) if !is_symbol_mutable(state, symbol) => {

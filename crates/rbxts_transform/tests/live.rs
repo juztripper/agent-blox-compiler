@@ -28,8 +28,9 @@ struct Mark {
 
 /// The marks of one Luau file, measured; `Err` when Luau refuses the file.
 fn measure(file: &str, luau: &str) -> Result<Vec<Mark>, String> {
-    // a `--!optimize` directive would override the level
+    // a `--!optimize` directive would override the level, and so would `@native`
     let source: String = luau.lines().filter(|line| !line.starts_with("--!")).flat_map(|line| [line, "\n"]).collect();
+    let source = source.replace("@native", "");
     let functions = rbxts_luau_check::debug_locals(&source, 0, 2).map_err(|e| format!("{}: {}", e.line, e.message))?;
     let mut marks = Vec::new();
     for locals in &functions {

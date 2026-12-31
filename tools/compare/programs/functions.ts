@@ -411,3 +411,11 @@ class Loader extends Base {
 	const read = async ({ count }: Loader) => count;
 	print(await read(loader));
 })();
+//@ native functions
+/** @native */
+const step = (values: number[], by: number) => { try { return values.map(/** @native */ value => value + by); } finally { print("done"); } };
+class Counter { constructor(private count = 0) {} /** @native */ next() { return ++this.count; } /** @native */ readonly last = () => this.count; }
+/** @native */
+function* upTo(count: number) { for (let i = 0; i < count; i++) yield i; }
+const counter = new Counter(5);
+print(step([1, 2], 3).join(), counter.next(), counter.last(), [...upTo(3)].join());

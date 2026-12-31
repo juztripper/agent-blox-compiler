@@ -42,6 +42,7 @@ pub mod is_valid_method_index_without_call;
 pub mod loop_bounds;
 pub mod luau_directives;
 pub mod narrow_locals;
+pub mod native_functions;
 pub mod offset;
 pub mod pointer;
 pub mod symbols;

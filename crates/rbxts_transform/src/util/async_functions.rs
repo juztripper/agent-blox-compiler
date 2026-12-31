@@ -23,8 +23,8 @@ fn split(value: Expr) -> Result<(Expr, FunctionExpression), Expr> {
 /// already. A second `local` keeps it a constant, which makes the functions that use it cheaper. The function can't use
 /// `name` itself then: such a variable is declared before its function.
 pub fn declare_async_function(name: Expr, value: Expr, localize: bool, calls_itself: bool) -> Result<[Stmt; 2], Expr> {
-    let (callee, FunctionExpression { parameters, has_dot_dot_dot, statements, .. }) = split(value)?;
-    let function = create::function_declaration(localize, name.clone(), parameters, has_dot_dot_dot, statements);
+    let (callee, function) = split(value)?;
+    let function = create::named_function(localize, name.clone(), function);
     let value = create::call(callee, vec![name.clone()]);
     let assignment = if localize && !calls_itself {
         create::local(as_any_identifier(name), Some(value))
@@ -43,17 +43,16 @@ pub fn assign_field(table: Expr, key: Expr, value: Expr) -> Vec<Stmt> {
         Expr::String(name) if rbxts_luau::is_valid_identifier(&name.value) => name.value.clone(),
         _ => return vec![assign(key, value)],
     };
-    let (callee, FunctionExpression { mut parameters, has_dot_dot_dot, statements, .. }) = match split(value) {
+    let (callee, mut function) = match split(value) {
         Ok(parts) => parts,
         Err(value) => return vec![assign(key, value)],
     };
-    let is_method = parameters.first().is_some_and(|first| *first == as_any_identifier(globals::self_()));
+    let is_method = function.parameters.first().is_some_and(|first| *first == as_any_identifier(globals::self_()));
     let function = if is_method {
-        parameters.remove(0);
-        create::method_declaration(table.clone(), name.clone(), parameters, has_dot_dot_dot, statements)
+        function.parameters.remove(0);
+        create::method(table.clone(), name.clone(), function)
     } else {
-        let target = create::property(table.clone(), name.clone());
-        create::function_declaration(false, target, parameters, has_dot_dot_dot, statements)
+        create::named_function(false, create::property(table.clone(), name.clone()), function)
     };
     let value = create::call(callee, vec![create::property(table.clone(), name)]);
     vec![function, assign(key, value)]
@@ -78,7 +77,9 @@ pub fn join_async_functions(statements: &mut Vec<Stmt>) -> Vec<usize> {
             let Some(Stmt::FunctionDeclaration(function)) = joined.pop() else { unreachable!("checked above") };
             let Stmt::VariableDeclaration(declaration) = &mut statement else { unreachable!("checked above") };
             let [Expr::Call(call)] = &mut declaration.right[..] else { unreachable!("checked above") };
-            call.args = vec![create::function(function.parameters, function.has_dot_dot_dot, function.statements)];
+            let mut expression = create::function(function.parameters, function.has_dot_dot_dot, function.statements);
+            create::set_native(&mut expression, function.native);
+            call.args = vec![expression];
         }
         joined.push(statement);
         places.push(joined.len() - 1);

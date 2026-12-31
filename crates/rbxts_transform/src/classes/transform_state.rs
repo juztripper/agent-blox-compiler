@@ -20,6 +20,7 @@ use crate::shared::diagnostics::{errors, internal_error, warnings};
 use crate::util::create_get_service::create_get_service;
 use crate::util::expression_chain::property_access_expression_chain;
 use crate::util::get_block_comment_text::get_block_comment_text;
+use crate::util::native_functions::{has_native_tag, without_native_tag};
 use crate::util::traversal::{get_module_ancestor, skip_upwards};
 
 /// `TryUses`
@@ -68,7 +69,7 @@ pub struct TransformState<'a> {
     /// The file's diagnostics.
     pub diagnostics: DiagnosticService,
 
-    source_file_text: &'static str,
+    pub(crate) source_file_text: &'static str,
     /// rbxts-rs: the `//` comments that were read for the output, to check those that look like Luau's directives.
     pub directive_comments: Vec<(TextRange, &'static str)>,
     /// `hasExportEquals`: the file has `export =`.
@@ -101,6 +102,8 @@ pub struct TransformState<'a> {
     pub if_chain_switches: FxHashSet<P<Node>>,
     /// rbxts-rs: the `break`s that end a clause of those, which have no Luau.
     pub dropped_breaks: FxHashSet<P<Node>>,
+    /// rbxts-rs: the functions with `/** @native */` (`util::native_functions`).
+    pub native_functions: FxHashSet<P<Node>>,
     /// rbxts-rs: the arrow functions `(item) => expression` whose value nobody takes: the callbacks of `forEach`.
     pub unused_results: FxHashSet<P<Node>>,
     get_type_cache: FxHashMap<P<Node>, P<Type>>,
@@ -175,6 +178,7 @@ impl<'a> TransformState<'a> {
             switch_continue_flags: FxHashMap::default(),
             if_chain_switches: FxHashSet::default(),
             dropped_breaks: FxHashSet::default(),
+            native_functions: FxHashSet::default(),
             unused_results: FxHashSet::default(),
             get_type_cache: FxHashMap::default(),
             uses_runtime_lib: false,
@@ -252,12 +256,20 @@ impl<'a> TransformState<'a> {
                 range.text_range.end().expect_source("comment") as usize,
             );
             let source = &self.source_file_text[start..end];
-            comments.push(create::comment(if range.kind == Kind::SingleLineCommentTrivia {
+            let mut text = if range.kind == Kind::SingleLineCommentTrivia {
                 self.directive_comments.push((range.text_range, &source[2..]));
                 source[2..].to_owned()
             } else {
                 get_block_comment_text(source)
-            }));
+            };
+            // rbxts-rs: `@native` stands in front of the function instead
+            if !self.native_functions.is_empty() && has_native_tag(source) {
+                match without_native_tag(&text) {
+                    Some(rest) => text = rest,
+                    None => continue,
+                }
+            }
+            comments.push(create::comment(text));
         }
         comments
     }

@@ -123,7 +123,7 @@ pub fn take_small(method: &str, callback: &mut Expr) -> Option<InlineCallback> {
     };
     // `(sum, item) => (sum += item.price)` may write to its result
     let written = usize::from(method == REDUCE);
-    if function.parameters.len() > most || !is_small(function, written) {
+    if function.native || function.parameters.len() > most || !is_small(function, written) {
         return None;
     }
     let id = temp_id("callback");

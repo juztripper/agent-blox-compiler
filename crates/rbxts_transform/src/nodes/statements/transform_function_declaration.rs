@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use rbxts_luau::{Expr, Stmt, create};
+use rbxts_luau::{Expr, FunctionExpression, Stmt, create};
 use tsrs_ast::{ModifierFlags, Node};
 use tsrs_core::P;
 
@@ -55,11 +55,14 @@ pub fn transform_function_declaration(state: &mut TransformState<'_>, node: P<No
         state.add_diagnostic(errors::no_async_generator_functions(node));
     }
 
+    // (a generator's code is in the function that it makes)
+    let native = !is_generator && state.native_functions.contains(&node);
+    let function = FunctionExpression { native, parameters, has_dot_dot_dot, statements, facts: Default::default() };
     if is_async {
         let callee = state.ts(node, "async");
-        let value = create::call(callee, vec![create::function(parameters, has_dot_dot_dot, statements)]);
+        let value = create::call(callee, vec![Expr::Function(Box::new(function))]);
         declare_async_function(name, value, localize, false).expect("it is an async function").into()
     } else {
-        vec![create::function_declaration(localize, name, parameters, has_dot_dot_dot, statements)]
+        vec![create::named_function(localize, name, function)]
     }
 }

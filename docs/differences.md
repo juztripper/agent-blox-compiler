@@ -102,6 +102,23 @@ built with roblox-ts. Packages built with roblox-ts work here.
 table.move(values, 1, #values, #list + 1, list)
 ```
 
+## Native code
+
+`/** @native */` above a function, a method or a constructor, or directly before an arrow function, is Luau's `@native`: Roblox
+compiles this one function to machine code. roblox-ts keeps it as a comment, so the same sources build with both.
+
+```ts
+/**
+ * Moves every projectile by one step.
+ * @native
+ */
+export function step(projectiles: Projectile[], dt: number) {
+```
+
+The tag has to start its line, and it is for this function alone: functions in it need a tag of their own, except for what
+the compiler makes of a `try` or a generator. Above anything else, such as a class, it is an error that says where it belongs.
+A callback with the tag stays a function and is not written into the loop of its `map` or `filter`.
+
 ## Clearer errors
 
 A build reports the errors of every file, type errors and roblox-ts's own together. roblox-ts stops at the first file

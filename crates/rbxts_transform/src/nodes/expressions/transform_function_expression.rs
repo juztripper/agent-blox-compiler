@@ -65,6 +65,8 @@ pub fn transform_function_expression(state: &mut TransformState<'_>, node: P<Nod
 
     let effects = (!is_async && !is_generator).then(|| get_function_effects(&parameters, &statements));
     let mut expression = create::function(parameters, has_dot_dot_dot, statements);
+    // (a generator's code is in the function that it makes)
+    create::set_native(&mut expression, !is_generator && state.native_functions.contains(&node));
 
     if is_async {
         let callee = state.ts(node, "async");

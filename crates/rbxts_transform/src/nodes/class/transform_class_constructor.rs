@@ -74,6 +74,7 @@ pub fn transform_implicit_class_constructor(
     statements.extend(transform_property_initializers(state, node));
 
     MethodDeclaration {
+        native: false,
         expression: name.clone().into(),
         name: CONSTRUCTOR.to_owned(),
         parameters: Vec::new(),
@@ -240,6 +241,7 @@ pub fn transform_class_constructor(
     state.after_super = after_outer_super;
 
     MethodDeclaration {
+        native: state.native_functions.contains(&node),
         expression: name.clone().into(),
         name: CONSTRUCTOR.to_owned(),
         parameters,
