@@ -85,7 +85,7 @@ fn transform_fragment_factory(state: &mut TransformState<'_>, node: P<Node>) -> 
     };
     if let Expr::PropertyAccess(access) = &mut fragment {
         let namespace = bind_jsx_identifier(state, node, &mut access.expression);
-        mark_component_member(namespace, &mut fragment);
+        mark_component_member(state, namespace, &mut fragment);
     } else {
         bind_jsx_identifier(state, node, &mut fragment);
     }
