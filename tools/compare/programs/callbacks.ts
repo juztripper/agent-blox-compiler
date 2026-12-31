@@ -1517,3 +1517,20 @@ const l = [1, 2, 1]; const m = new Map(l.map((x, i) => [x, i])); print(m.get(1),
 
 //@ void arrows
 const log = new Array<string>(); const buy = (x: number) => { log.push(`b${x}`); return x; }; const h: { a: (n: number) => void; b?: () => void } = { a: (n) => void buy(n), b: () => void buy(9) }; h.a(1); h.b?.(); const each = (f: () => void) => f(); each(() => void buy(3)); const g: () => undefined = () => void buy(4); print(g()); const u: () => unknown = () => void buy(5); print(u()); const lst = new Array<defined>(); lst.push((u() ?? 1) as defined); print(lst.size()); [1, 2].forEach((x) => void buy(x)); print(log.join()); const t = task.spawn(() => void buy(7));  const v = () => void buy(8); print(tostring(v()));
+
+//@ calls of every kind in a callback
+import { add, Kind, tools } from "./lib";
+namespace N { export function twice(x: number) { return x * 2; } export const thrice = (x: number) => x * 3; }
+const short = (x: number) => x + 1; const o = { short, method(x: number) { return x; }, inner: { deep: (x: number) => x } };
+interface Later { run?: (x: number) => number; go(x: number): number } const later: Later = { go(x) { return x; } };
+function each<T extends defined>(list: T[], f: (value: T) => number) { return list.map((value) => f(value)).join(); }
+class Base { protected list = [1]; make?(x: number): number; constructor(private f: (x: number) => number) {} run() { return this.list.map((x) => this.f(x) + (this.make?.(x) ?? 0)).join(); } }
+print([1, 2].map((x) => add(x) + N.twice(x) + N.thrice(x) + o.short(x) + o.method(x) + o.inner.deep(x) + (later.run?.(x) ?? 0) + later.go(x) + tools.sub(x) + Kind.A).join());
+print(each([1, 2], (x) => x), new Base((x) => x + 5).run(), [3].map((x) => ((y: number) => y)(x))[0], [[1, 2]].map(([a, b]) => add(a) + b)[0]);
+//@@ lib
+export const add = (x: number) => x + 1; export enum Kind { A = 10 } export const tools = { sub: (x: number) => x - 1 };
+
+//@ reduce: parameters named as the list
+const list = [1, 2, 3]; const fs = new Array<() => number>(); print(list.reduce((list, x) => { fs.push(() => list); return list + x; }, 0), fs.map((f) => f()).join());
+print(list.reduce((list, x) => list + x, 0), list.reduce((sum, list) => sum + list, 0), list.reduce((sum, x, list) => sum + x * list, 0), list.reduce((x, list, fs) => { const get = () => x; return get() + list * fs; }, 1));
+const r = list.reduce((sum, r) => { fs.push(() => sum + r); return sum + r; }, 0); print(r, fs.map((f) => f()).join()); list.forEach((list) => fs.push(() => list)); fs.forEach((fs) => print(fs()));
