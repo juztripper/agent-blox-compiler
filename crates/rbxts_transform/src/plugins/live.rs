@@ -23,7 +23,7 @@ use tsrs_core::P;
 use super::file_state::declared_locals;
 use crate::classes::transform_state::TransformState;
 use crate::util::check_variable_hoist::is_middle_default;
-use crate::util::traversal::{get_ancestor, is_ancestor_of};
+use crate::util::traversal::{continues_loop_around, get_ancestor, has_declare_modifier, is_ancestor_of};
 
 /// What a frame adds that is decided on demand (at the first query that sums it).
 #[derive(Clone, Copy, Debug)]
@@ -36,6 +36,8 @@ pub(crate) enum Extra {
     ForOf(P<Node>),
     /// Inside this `switch` statement: its `continue` flag (before its block) and its fallthrough flag (first in it).
     Switch(P<Node>),
+    /// Inside this `switch` statement, written as `if … elseif … else`: the variables that its clauses share.
+    SwitchChain(P<Node>),
     /// Inside this `case` clause's (or middle `default`'s) `if`: its shared variables (`local x` before the `if`).
     CaseHoists(P<Node>),
 }
@@ -197,6 +199,10 @@ fn extra(state: &mut TransformState<'_>, extra: Extra) -> (u32, u32) {
         Extra::Main => (main_chunk_top(state), 0),
         Extra::ForOf(node) => crate::nodes::statements::transform_for_of_statement::live_head(state, node),
         Extra::Switch(node) => (switch_flags(node), 0),
+        Extra::SwitchChain(node) => {
+            let clauses = node.as_switch_statement().case_block.as_case_block().clauses.nodes();
+            (clauses.iter().map(|&clause| case_clause_hoists(state, clause)).sum(), 0)
+        }
         Extra::CaseHoists(clause) => (case_clause_hoists(state, clause), 0),
     }
 }
@@ -235,7 +241,7 @@ fn hoisted_ahead(state: &mut TransformState<'_>, statement: P<Node>) -> u32 {
     if let Some(parent) = statement.parent()
         && crate::util::symbols::is_block_like(parent)
     {
-        let siblings = parent.statements();
+        let siblings = state.statements_in_order(parent).to_vec();
         if let Some(index) = siblings.iter().position(|&s| s == statement) {
             let file = state.source_file;
             for &later in &siblings[index + 1..] {
@@ -261,6 +267,9 @@ fn hoisted_ahead(state: &mut TransformState<'_>, statement: P<Node>) -> u32 {
 /// statement from its value declaration): a variable statement's names, a function's, class's, enum's or
 /// namespace's.
 fn declared_values(state: &mut TransformState<'_>, statement: P<Node>) -> Vec<P<Symbol>> {
+    if tsrs_ast::can_have_modifiers(statement) && has_declare_modifier(statement) {
+        return Vec::new();
+    }
     let mut names = Vec::new();
     match statement.kind() {
         Kind::VariableStatement => {
@@ -309,40 +318,7 @@ pub(crate) fn binding_identifiers(name: P<Node>, out: &mut Vec<P<Node>>) {
 /// (`transform_switch_statement`).
 fn switch_flags(switch: P<Node>) -> u32 {
     use crate::nodes::statements::transform_switch_statement::needs_fallthrough_flag;
-    u32::from(continues_through(switch)) + u32::from(needs_fallthrough_flag(switch))
-}
-
-/// A `continue` inside `switch` continues the loop around it through the switch (`create_continue`): its nearest
-/// loop, switch, try or function ancestor is `switch`, or a switch or try statement that passes it on.
-fn continues_through(switch: P<Node>) -> bool {
-    fn visit(node: P<Node>, switch: P<Node>) -> bool {
-        let mut found = false;
-        node.for_each_child(&mut |child| {
-            if child.kind() == Kind::ContinueStatement && child.as_continue_statement().label().is_none() {
-                found = continue_target_is(child, switch);
-            } else if !tsrs_ast::is_function_like(Some(child)) && !tsrs_ast::is_iteration_statement(child, false) {
-                found = visit(child, switch);
-            }
-            found
-        });
-        found
-    }
-    visit(switch, switch)
-}
-
-/// The switch a `continue` passes through on its way to its loop is `switch`.
-fn continue_target_is(node: P<Node>, switch: P<Node>) -> bool {
-    let mut current = node.parent();
-    while let Some(n) = current {
-        if n == switch {
-            return true;
-        }
-        if tsrs_ast::is_iteration_statement(n, false) || tsrs_ast::is_function_like(Some(n)) {
-            return false;
-        }
-        current = n.parent();
-    }
-    false
+    u32::from(continues_loop_around(switch)) + u32::from(needs_fallthrough_flag(switch))
 }
 
 /// A `case` clause's (or a middle `default`'s) shared variables (`checkVariableHoist`): recorded, and those its

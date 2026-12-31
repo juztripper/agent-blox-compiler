@@ -34,32 +34,30 @@ local function playerCount()
 	return #Players:GetPlayers()
 end
 -- A counter with a limit.
-local Counter
-do
-	Counter = setmetatable({}, {
-		__tostring = function()
-			return "Counter"
-		end,
-	})
-	Counter.__index = Counter
-	function Counter.new(...)
-		local self = setmetatable({}, Counter)
-		return self:constructor(...) or self
+local Counter = setmetatable({}, {
+	__tostring = function()
+		return "Counter"
+	end,
+})
+Counter.__index = Counter
+function Counter.new(limit)
+	local self = setmetatable({}, Counter)
+	self:constructor(limit)
+	return self
+end
+function Counter:constructor(limit)
+	self.limit = limit
+	self.value = 0
+end
+function Counter:increment(by)
+	if by == nil then
+		by = 1
 	end
-	function Counter:constructor(limit)
-		self.limit = limit
-		self.value = 0
-	end
-	function Counter:increment(by)
-		if by == nil then
-			by = 1
-		end
-		self.value = clamp(self.value + by, 0, self.limit)
-		return self.value
-	end
-	function Counter:current()
-		return self.value
-	end
+	self.value = clamp(self.value + by, 0, self.limit)
+	return self.value
+end
+function Counter:current()
+	return self.value
 end
 local default = Counter
 exports.configure = configure

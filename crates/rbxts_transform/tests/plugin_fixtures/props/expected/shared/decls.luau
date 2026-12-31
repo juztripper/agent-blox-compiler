@@ -5,22 +5,20 @@ local Key = {
 	A = "a",
 	B = "b",
 }
-local Base
-do
-	Base = setmetatable({}, {
-		__tostring = function()
-			return "Base"
-		end,
-	})
-	Base.__index = Base
-	function Base.new(...)
-		local self = setmetatable({}, Base)
-		return self:constructor(...) or self
-	end
-	function Base:constructor()
-		self.b2 = 1
-		self.b1 = 2
-	end
+local Base = setmetatable({}, {
+	__tostring = function()
+		return "Base"
+	end,
+})
+Base.__index = Base
+function Base.new()
+	local self = setmetatable({}, Base)
+	self:constructor()
+	return self
+end
+function Base:constructor()
+	self.b2 = 1
+	self.b1 = 2
 end
 local function mkOne()
 	return {

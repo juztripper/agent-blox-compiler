@@ -192,7 +192,7 @@ fn offer_call_inner(
                 if host.claims_all {
                     report_double_claims(state, host, context, plugin, &candidates[position + 1..]);
                 }
-                return Some(unused_value(prereqs, site.node, value, site.value_used));
+                return Some(unused_value(prereqs, value, site.value_used));
             }
             Ok(Claim::Decline) => {
                 if check_decline(state, host, prereqs, &mut *context, plugin, start, frame) {
@@ -208,12 +208,9 @@ fn offer_call_inner(
 
 /// A claimed value of `node` whose value is unused (statement position): evaluated as a statement now (a call
 /// statement, or `local _ = value`), and `Expr::None` returned, so that no lowering that drops unused values (the
-/// optional chain's) drops its effects. Used values, calls and temporaries are returned as they are, and so is a
-/// value inside parentheses roblox-ts lowers (a `for` head's `(x = 0)`): the parentheses wrap it, and the statement
-/// around them evaluates it (`local _ = (x)`), as without plugins.
-fn unused_value(prereqs: &mut Prereqs, node: P<Node>, value: Expr, value_used: bool) -> Expr {
+/// optional chain's) drops its effects. Used values, calls and temporaries are returned as they are.
+fn unused_value(prereqs: &mut Prereqs, value: Expr, value_used: bool) -> Expr {
     if value_used
-        || in_lowered_parentheses(node)
         || value.is_none()
         || matches!(value, Expr::Call(_) | Expr::MethodCall(_) | Expr::TemporaryIdentifier(_))
     {
@@ -221,26 +218,6 @@ fn unused_value(prereqs: &mut Prereqs, node: P<Node>, value: Expr, value_used: b
     }
     prereqs.push_list(wrap_expression_statement(value));
     Expr::None
-}
-
-/// `node` is inside parentheses that roblox-ts lowers as such before its value is dropped: a `for` statement's
-/// parenthesized initializer or incrementor. (An expression statement's parentheses are skipped.)
-fn in_lowered_parentheses(node: P<Node>) -> bool {
-    let mut parenthesized = false;
-    let mut current = node;
-    while let Some(parent) = current.parent() {
-        match parent.kind() {
-            Kind::ParenthesizedExpression => parenthesized = true,
-            Kind::AsExpression
-            | Kind::NonNullExpression
-            | Kind::SatisfiesExpression
-            | Kind::TypeAssertionExpression => {}
-            Kind::ForStatement => return parenthesized,
-            _ => return false,
-        }
-        current = parent;
-    }
-    false
 }
 
 /// A hook that lowered its own node as a statement (roblox-ts lowers it as one, its value unused) got `nil` for its
@@ -771,7 +748,7 @@ fn claim_expression_slow(state: &mut TransformState<'_>, prereqs: &mut Prereqs, 
     let value = claim_expression_offer(state, host, prereqs, node, list);
     state.plugin_file.in_fallback_offer.remove(&node);
     match value {
-        Some(value) => Some(unused_value(prereqs, node, value, !is_used_as_statement(node))),
+        Some(value) => Some(unused_value(prereqs, value, !is_used_as_statement(node))),
         None => {
             state.plugin_file.fallback_declined.insert(node);
             None
@@ -1291,7 +1268,7 @@ fn claim_assignment_offer(
         match result {
             Ok(Claim::Take(value)) => {
                 state.plugin_file.emitted = true;
-                return Some(unused_value(prereqs, site.node, statement_form_value(&frame, value), site.value_used));
+                return Some(unused_value(prereqs, statement_form_value(&frame, value), site.value_used));
             }
             Ok(Claim::Decline) => {
                 let now = state.plugin_file.effect_mark(prereqs.statements.len());
@@ -1485,18 +1462,20 @@ pub fn root_statement_start(state: &mut TransformState<'_>, parent: Option<P<Nod
 /// - the `insert_before_statement` statements for this statement;
 /// - the plugin comments (`comment`) leading the statement's own Luau, taken from the front of `transformed`.
 ///
-/// The statement's leading comments (what is left of `leading`) follow.
+/// The statement's leading comments (what is left of `leading`) follow. `moved_header`: how many of `leading` are the
+/// block's header comment, when a function was moved before its first statement (`util::function_order`).
 #[inline]
 pub fn before_statement(
     state: &mut TransformState<'_>,
     root: bool,
     statement: P<Node>,
+    moved_header: usize,
     result: &mut Vec<Stmt>,
     leading: &mut Vec<Stmt>,
     transformed: &mut Vec<Stmt>,
 ) {
     if state.plugins.is_some() {
-        before_statement_slow(state, root, statement, result, leading, transformed);
+        before_statement_slow(state, root, statement, moved_header, result, leading, transformed);
     }
 }
 
@@ -1505,6 +1484,7 @@ fn before_statement_slow(
     state: &mut TransformState<'_>,
     root: bool,
     statement: P<Node>,
+    moved_header: usize,
     result: &mut Vec<Stmt>,
     leading: &mut Vec<Stmt>,
     transformed: &mut Vec<Stmt>,
@@ -1512,7 +1492,10 @@ fn before_statement_slow(
     let first = root && state.plugin_file.root_ranges.is_empty();
     if root {
         if first && !leading.is_empty() {
-            let detached = detached_comment_count(state, statement).min(leading.len());
+            let detached = match moved_header {
+                0 => detached_comment_count(state, statement).min(leading.len()),
+                moved => moved,
+            };
             state.plugin_file.detached_comments = detached;
             result.extend(leading.drain(..detached));
         }
@@ -1574,7 +1557,7 @@ pub(crate) fn enclosing_statement(node: P<Node>) -> Option<P<Node>> {
 /// How many leading comments of the file's first statement TypeScript's printer treats as the file's header
 /// (`emitDetachedComments`): the first comments up to a blank line between two of them, when a blank line follows
 /// the last one before the statement.
-fn detached_comment_count(state: &TransformState<'_>, statement: P<Node>) -> usize {
+pub(crate) fn detached_comment_count(state: &TransformState<'_>, statement: P<Node>) -> usize {
     let file = state.source_file;
     let Some(pos) = statement.pos().source_offset() else { return 0 };
     let line_starts = tsrs_scanner::get_ecma_line_starts(&*file);

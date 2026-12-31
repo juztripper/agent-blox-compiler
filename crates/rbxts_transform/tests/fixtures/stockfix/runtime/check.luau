@@ -11,7 +11,7 @@ local modules = {}
 local environments = {}
 local ambients = {}
 
--- What the modules use of the runtime library: `TS.import` (below) and the try statement.
+-- What the modules use of the runtime library: `TS.import` (below), the try statement and generators.
 local TS = {
 	TRY_RETURN = 1,
 	TRY_BREAK = 2,
@@ -70,6 +70,27 @@ function TS.try(try, catch, finally)
 	end
 
 	return exitType, returns
+end
+
+-- `TS.generator` verbatim from the same file
+function TS.generator(callback)
+	local co = coroutine.create(callback)
+	return {
+		next = function(...)
+			if coroutine.status(co) == "dead" then
+				return { done = true }
+			else
+				local success, value = coroutine.resume(co, ...)
+				if success == false then
+					error(value, 2)
+				end
+				return {
+					value = value,
+					done = coroutine.status(co) == "dead",
+				}
+			end
+		end,
+	}
 end
 
 local function loadModule(name: string)

@@ -25,7 +25,8 @@ do
 	NamedCounter.__index = NamedCounter
 	function NamedCounter.new(...)
 		local self = setmetatable({}, NamedCounter)
-		return self:constructor(...) or self
+		self:constructor(...)
+		return self
 	end
 	function NamedCounter:constructor(...)
 		super.constructor(self, ...)

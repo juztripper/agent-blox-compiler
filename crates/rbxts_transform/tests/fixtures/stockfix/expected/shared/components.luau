@@ -3,7 +3,7 @@ local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):
 local exports = {}
 -- Components that change while an element's children are made (`jsxComponentOrder`).
 local React = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "react")
-local A = function()
+local function A()
 	return React.createElement("a")
 end
 local function B(props)
@@ -21,23 +21,21 @@ local function reset()
 	registry.Button = A
 	exports.Current = A
 end
-local Shapes
-do
-	Shapes = setmetatable({}, {
-		__tostring = function()
-			return "Shapes"
-		end,
-	})
-	Shapes.__index = Shapes
-	function Shapes.new(...)
-		local self = setmetatable({}, Shapes)
-		return self:constructor(...) or self
-	end
-	function Shapes:constructor()
-	end
-	Shapes.Fixed = A
-	Shapes.Changing = A
+local Shapes = setmetatable({}, {
+	__tostring = function()
+		return "Shapes"
+	end,
+})
+Shapes.__index = Shapes
+function Shapes.new()
+	local self = setmetatable({}, Shapes)
+	self:constructor()
+	return self
 end
+function Shapes:constructor()
+end
+Shapes.Fixed = A
+Shapes.Changing = A
 exports.B = B
 exports.swap = swap
 exports.reset = reset

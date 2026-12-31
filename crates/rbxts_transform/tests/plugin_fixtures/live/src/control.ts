@@ -86,3 +86,93 @@ export namespace Space {
 		probeLive();
 	}
 }
+
+// a do/while whose `continue` moves the test of its condition to the start of the next round
+export function doWithContinue(values: number[]) {
+	let i = 0;
+	const before = values.size();
+	do {
+		const own = i;
+		probeLive();
+		if (own === 1) {
+			probeLive();
+			continue;
+		}
+		probeLive();
+	} while (++i < before);
+	probeLive();
+}
+
+// loops whose variables are copied for each iteration, and one that keeps the flag
+export function forLoops(values: number[]) {
+	const functions: Array<() => number> = [];
+	for (let i = 0; i < values.size(); i++) {
+		probeLive();
+		if (i === 1) continue;
+		const own = i;
+		functions.push(() => i + own);
+		probeLive();
+	}
+	for (let i = 0; i < values.size(); i++) {
+		i += 1;
+		const i2 = i;
+		functions.push(() => i);
+		probeLive();
+		{
+			const i = i2;
+			probeLive();
+			if (i === 3) continue;
+		}
+	}
+	for (let i = 0, first = () => i; i < values.size(); i += values.size() - first()) {
+		probeLive();
+		const values = [i];
+		probeLive();
+		print(values);
+	}
+	probeLive();
+}
+
+// a switch written as an `if … elseif … else`: its clauses share a variable and a function
+export function switchChain(kind: number, values: number[]) {
+	for (const value of values) {
+		switch (value) {
+			case 1:
+				probeLive();
+				const first = 1;
+				probeLive();
+				break;
+			case values.size():
+				probeLive();
+				continue;
+			case kind++:
+			default:
+				const last = 2;
+				probeLive();
+				print(last, shared());
+				break;
+			case 4:
+				const own = 4;
+				probeLive();
+				function shared() {
+					probeLive();
+					return own;
+				}
+				break;
+		}
+		probeLive();
+	}
+	switch (kind) {
+		case kind + values.size():
+			probeLive();
+			return 1;
+		case kind++:
+			const local1 = kind;
+			probeLive();
+			return local1;
+		default:
+			probeLive();
+	}
+	probeLive();
+	return 0;
+}

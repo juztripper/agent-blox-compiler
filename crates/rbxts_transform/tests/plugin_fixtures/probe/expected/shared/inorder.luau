@@ -8,7 +8,6 @@ end
 local b = _b
 local c = wrap(getInOrder():io(3))
 local d = wrap(probeInOrderFn(4))
-local _ = probeVoidInOrder
 local e = wrap(nil)
 return {
 	a = a,

@@ -35,7 +35,7 @@ local function mathMaxRebinds()
 end
 local function bitOrRebinds()
 	local a = 1
-	local rebind = function()
+	local function rebind()
 		a = 8
 		return 2
 	end

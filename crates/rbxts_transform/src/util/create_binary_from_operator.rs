@@ -13,7 +13,6 @@ use crate::util::evaluation::effects::{effects_commute, get_effects, is_late_rea
 use crate::util::fold::{fold_comparison, fold_index_of_sum};
 use crate::util::traversal::skip_downwards;
 use crate::util::types::{is_definitely_type, is_string_type};
-use crate::util::wrap_expression_statement::wrap_expression_statement;
 
 fn simple_operator(kind: Kind) -> Option<BinaryOperator> {
     Some(match kind {
@@ -89,11 +88,6 @@ pub fn create_binary_from_operator(
     // bitwise assignment
     if is_bitwise_operator(operator_kind) {
         return create_bitwise_call(operator_kind, vec![left, right]);
-    }
-
-    if operator_kind == Kind::CommaToken {
-        prereqs.push_list(wrap_expression_statement(left));
-        return right;
     }
 
     panic!("createBinaryFromOperator unknown operator: {operator_kind:?}");

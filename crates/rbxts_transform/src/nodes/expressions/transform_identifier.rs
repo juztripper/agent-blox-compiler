@@ -1,7 +1,7 @@
 //! `nodes/expressions/transformIdentifier.ts`
 
 use rbxts_luau::{Expr, create};
-use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
+use tsrs_ast::{Kind, ModifierFlags, Node, NodeFlags, Symbol};
 use tsrs_core::P;
 
 use crate::classes::macro_manager::symbol_names;
@@ -11,7 +11,9 @@ use crate::util::evaluation::bindings::get_binding_key;
 use crate::util::evaluation::builtins::try_mark_builtin_library;
 use crate::util::evaluation::facts::{mark_binding, set_call_effects};
 use crate::util::symbols::{get_extends_node, is_block_like, is_namespace, is_symbol_mutable};
-use crate::util::traversal::{get_ancestor, has_syntactic_modifier, is_ancestor_of, skip_downwards, skip_upwards};
+use crate::util::traversal::{
+    get_ancestor, has_declare_modifier, has_syntactic_modifier, is_ancestor_of, skip_downwards, skip_upwards,
+};
 use crate::util::types::get_first_construct_symbol;
 
 /// The symbol an identifier refers to: for a shorthand property `{ a }`, the value `a`.
@@ -59,6 +61,19 @@ pub(crate) fn get_declaration_from_import(symbol: P<Symbol>) -> Option<P<Node>> 
     symbol.declarations().iter().copied().find(|&d| get_ancestor(d, tsrs_ast::is_any_import_syntax).is_some())
 }
 
+/// The node is inside of the function that `const name = () => …` declares. (An `async` one is a value: the function goes
+/// to `TS.async`.)
+fn is_in_own_function(declaration: P<Node>, node: P<Node>) -> bool {
+    declaration.kind() == Kind::VariableDeclaration
+        && declaration.as_variable_declaration().name.kind() == Kind::Identifier
+        && declaration.parent().is_some_and(|list| list.flags().intersects(NodeFlags::Const))
+        && declaration.as_variable_declaration().initializer().map(skip_downwards).is_some_and(|function| {
+            matches!(function.kind(), Kind::ArrowFunction | Kind::FunctionExpression)
+                && !has_syntactic_modifier(function, ModifierFlags::Async)
+                && is_ancestor_of(function, node)
+        })
+}
+
 fn check_identifier_hoist(state: &mut TransformState<'_>, node: P<Node>, symbol: P<Symbol>) {
     if state.is_hoisted.contains_key(&symbol) {
         return;
@@ -81,7 +96,23 @@ fn check_identifier_hoist(state: &mut TransformState<'_>, node: P<Node>, symbol:
     }
 
     let Some(declaration_statement) = get_ancestor(declaration, tsrs_ast::is_statement) else { return };
-    if matches!(declaration_statement.kind(), Kind::ForStatement | Kind::TryStatement) {
+    if declaration_statement.kind() == Kind::TryStatement {
+        return;
+    }
+    if declaration_statement.kind() == Kind::ForStatement {
+        // rbxts-rs: `for (let f = () => f(); …)`, whose function uses the variable before its declaration is complete
+        if let Some(initializer) = declaration_statement.as_for_statement().initializer
+            && is_ancestor_of(initializer, node)
+            && get_ancestor(declaration, |n| n.kind() == Kind::VariableDeclaration)
+                .is_some_and(|declaration| node.end() <= declaration.end())
+        {
+            state.hoists_by_statement.entry(initializer).or_default().push(node);
+            state.is_hoisted.insert(symbol, true);
+        }
+        return;
+    }
+    // rbxts-rs: `declare` says that the name is a global, which a local would hide
+    if tsrs_ast::can_have_modifiers(declaration_statement) && has_declare_modifier(declaration_statement) {
         return;
     }
     if declaration_statement.kind() == Kind::ForOfStatement {
@@ -92,17 +123,40 @@ fn check_identifier_hoist(state: &mut TransformState<'_>, node: P<Node>, symbol:
         return;
     }
 
-    let Some(parent) = declaration_statement.parent() else { return };
+    let Some(mut parent) = declaration_statement.parent() else { return };
     if !is_block_like(parent) {
         return;
     }
 
-    let Some(sibling) = get_ancestor_which_is_child_of(parent, node) else { return };
+    // rbxts-rs: the functions that are lowered before the first clause of a switch (`order_case_functions`) come before
+    // everything else that its clauses declare
+    let mut case_function = None;
+    if matches!(parent.kind(), Kind::CaseClause | Kind::DefaultClause)
+        && let Some(case_block) = parent.parent()
+        && let Some(functions) = state.statement_orders.get(&case_block)
+    {
+        let function = get_ancestor(node, |n| functions.contains(&n));
+        match (function, functions.contains(&declaration_statement)) {
+            (None, false) => {}
+            (None, true) => return,
+            (Some(function), false) => {
+                state.hoists_by_statement.entry(function).or_default().push(node);
+                state.is_hoisted.insert(symbol, true);
+                return;
+            }
+            (Some(function), true) => {
+                parent = case_block;
+                case_function = Some(function);
+            }
+        }
+    }
+
+    let Some(sibling) = case_function.or_else(|| get_ancestor_which_is_child_of(parent, node)) else { return };
     if !tsrs_ast::is_statement(sibling) {
         return;
     }
 
-    let statements = parent.statements();
+    let statements = state.statements_in_order(parent);
     let declaration_idx = statements.iter().position(|&s| s == declaration_statement);
     let sibling_idx = statements.iter().position(|&s| s == sibling);
 
@@ -114,6 +168,18 @@ fn check_identifier_hoist(state: &mut TransformState<'_>, node: P<Node>, symbol:
     }
 
     if sibling_idx == declaration_idx {
+        // rbxts-rs: `const f = () => f()` is a `local function`
+        if is_in_own_function(declaration, node) {
+            state.self_references.insert(symbol);
+            return;
+        }
+        // rbxts-rs: a name that an earlier part of the statement declares: `const a = 1, b = () => a`
+        if get_ancestor(declaration, |n| n.kind() == Kind::VariableDeclaration)
+            .is_some_and(|declaration| declaration.end() <= node.pos())
+        {
+            return;
+        }
+
         // non-async function declarations, class declarations, and variable statements can self refer
         let self_reference = match declaration_statement.kind() {
             Kind::FunctionDeclaration => !has_syntactic_modifier(declaration_statement, ModifierFlags::Async),

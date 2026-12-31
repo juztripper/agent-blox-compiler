@@ -8,31 +8,29 @@ local NestedSuper, SuperNotFirst, FromExpression, SuperMiddle
 local function useMore()
 	print(NestedSuper, SuperNotFirst, FromExpression, SuperMiddle)
 end
-local Base
-do
-	Base = setmetatable({}, {
-		__tostring = function()
-			return "Base"
-		end,
-	})
-	Base.__index = Base
-	function Base.new(...)
-		local self = setmetatable({}, Base)
-		return self:constructor(...) or self
-	end
-	function Base:constructor(id)
-		self.id = id
-		self.name = "base"
-	end
-	function Base:greet(greeting)
-		return `{greeting} {self.name}`
-	end
-	function Base.create(id)
-		return id
-	end
-	function Base:count()
-		return 1
-	end
+local Base = setmetatable({}, {
+	__tostring = function()
+		return "Base"
+	end,
+})
+Base.__index = Base
+function Base.new(id)
+	local self = setmetatable({}, Base)
+	self:constructor(id)
+	return self
+end
+function Base:constructor(id)
+	self.id = id
+	self.name = "base"
+end
+function Base:greet(greeting)
+	return `{greeting} {self.name}`
+end
+function Base.create(id)
+	return id
+end
+function Base:count()
+	return 1
 end
 do
 	local super = Base
@@ -43,9 +41,15 @@ do
 		__index = super,
 	})
 	Derived.__index = Derived
-	function Derived.new(...)
-		local self = setmetatable({}, Derived)
-		return self:constructor(...) or self
+	function Derived.new(id, tag)
+		local self = setmetatable({
+			id = nil,
+			name = nil,
+			tag = nil,
+			extra = nil,
+		}, Derived)
+		self:constructor(id, tag)
+		return self
 	end
 	function Derived:constructor(id, tag)
 		print("before super")
@@ -71,8 +75,15 @@ do
 	})
 	ImplicitDerived.__index = ImplicitDerived
 	function ImplicitDerived.new(...)
-		local self = setmetatable({}, ImplicitDerived)
-		return self:constructor(...) or self
+		local self = setmetatable({
+			id = nil,
+			name = nil,
+			tag = nil,
+			extra = nil,
+			more = nil,
+		}, ImplicitDerived)
+		self:constructor(...)
+		return self
 	end
 	function ImplicitDerived:constructor(...)
 		super.constructor(self, ...)
@@ -90,7 +101,8 @@ do
 	EmptyDerived.__index = EmptyDerived
 	function EmptyDerived.new(...)
 		local self = setmetatable({}, EmptyDerived)
-		return self:constructor(...) or self
+		self:constructor(...)
+		return self
 	end
 	function EmptyDerived:constructor(...)
 		super.constructor(self, ...)
@@ -121,9 +133,10 @@ do
 		__index = super,
 	})
 	FromCall.__index = FromCall
-	function FromCall.new(...)
+	function FromCall.new()
 		local self = setmetatable({}, FromCall)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function FromCall:constructor()
 		super.constructor(self, 2)
@@ -136,9 +149,10 @@ do
 		end,
 	})
 	Implementer.__index = Implementer
-	function Implementer.new(...)
+	function Implementer.new()
 		local self = setmetatable({}, Implementer)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function Implementer:constructor()
 	end
@@ -157,7 +171,8 @@ do
 	SuperIndexed.__index = SuperIndexed
 	function SuperIndexed.new(...)
 		local self = setmetatable({}, SuperIndexed)
-		return self:constructor(...) or self
+		self:constructor(...)
+		return self
 	end
 	function SuperIndexed:constructor(...)
 		super.constructor(self, ...)
@@ -176,9 +191,14 @@ do
 		__index = super,
 	})
 	NestedSuper.__index = NestedSuper
-	function NestedSuper.new(...)
-		local self = setmetatable({}, NestedSuper)
-		return self:constructor(...) or self
+	function NestedSuper.new(flag)
+		local self = setmetatable({
+			id = nil,
+			name = nil,
+			field = nil,
+		}, NestedSuper)
+		self:constructor(flag)
+		return self
 	end
 	function NestedSuper:constructor(flag)
 		self.field = "field"
@@ -202,9 +222,14 @@ do
 		__index = super,
 	})
 	SuperNotFirst.__index = SuperNotFirst
-	function SuperNotFirst.new(...)
-		local self = setmetatable({}, SuperNotFirst)
-		return self:constructor(...) or self
+	function SuperNotFirst.new(label)
+		local self = setmetatable({
+			id = nil,
+			name = nil,
+			label = nil,
+		}, SuperNotFirst)
+		self:constructor(label)
+		return self
 	end
 	function SuperNotFirst:constructor(label)
 		local id = 3
@@ -224,7 +249,8 @@ do
 	_class.__index = _class
 	function _class.new(...)
 		local self = setmetatable({}, _class)
-		return self:constructor(...) or self
+		self:constructor(...)
+		return self
 	end
 	function _class:constructor(...)
 		super.constructor(self, ...)
@@ -242,7 +268,8 @@ do
 	FromExpression.__index = FromExpression
 	function FromExpression.new(...)
 		local self = setmetatable({}, FromExpression)
-		return self:constructor(...) or self
+		self:constructor(...)
+		return self
 	end
 	function FromExpression:constructor(...)
 		super.constructor(self, ...)
@@ -258,9 +285,10 @@ do
 		__index = super,
 	})
 	NamedDefaultClass.__index = NamedDefaultClass
-	function NamedDefaultClass.new(...)
+	function NamedDefaultClass.new()
 		local self = setmetatable({}, NamedDefaultClass)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function NamedDefaultClass:constructor()
 		super.constructor(self, 4)
@@ -275,9 +303,14 @@ do
 		__index = super,
 	})
 	SuperMiddle.__index = SuperMiddle
-	function SuperMiddle.new(...)
-		local self = setmetatable({}, SuperMiddle)
-		return self:constructor(...) or self
+	function SuperMiddle.new()
+		local self = setmetatable({
+			id = nil,
+			name = nil,
+			q = nil,
+		}, SuperMiddle)
+		self:constructor()
+		return self
 	end
 	function SuperMiddle:constructor()
 		-- before super

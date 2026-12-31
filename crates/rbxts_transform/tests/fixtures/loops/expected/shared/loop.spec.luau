@@ -20,17 +20,8 @@ return function()
 		local limit = 3
 		do
 			local _i = 0
-			local _shouldIncrement = false
-			while true do
+			while _i < limit do
 				local i = _i
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < limit) then
-					break
-				end
 				if i == 1 then
 				end
 				do
@@ -38,7 +29,7 @@ return function()
 				table.insert(callbacks, function()
 					return i
 				end)
-				_i = i
+				_i += 1
 			end
 		end
 		-- ▼ ReadonlyArray.map ▼
@@ -81,22 +72,14 @@ return function()
 		local visits = 0
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < limit) then
-					break
-				end
+			while i < limit do
 				if i == 0 then
 				else
 					visits += 1
 				end
 				do
 				end
+				i += 1
 			end
 		end
 		expect(visits).to.equal(2)
@@ -107,39 +90,30 @@ return function()
 		local limit = 4
 		do
 			local _i = 0
-			local _shouldIncrement = false
-			while true do
+			while _i < limit do
 				local i = _i
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < limit) then
-					break
-				end
 				table.insert(values, function()
 					return i
 				end)
 				if i == 0 then
 					table.insert(visited, i)
-					_i = i
+					_i += 1
 					continue
 				elseif i == 1 then
-					_i = i
+					_i += 1
 					continue
 				else
 					do
 						if i == 2 then
-							_i = i
+							_i += 1
 							continue
 						end
 						table.insert(visited, i)
-						_i = i
+						_i += 1
 						continue
 					end
 				end
-				_i = i
+				_i += 1
 			end
 		end
 		-- ▼ ReadonlyArray.map ▼
@@ -160,22 +134,13 @@ return function()
 				return _iCopy
 			end
 			local _i = _iCopy
-			local _shouldIncrement = false
-			while true do
+			while _i < 3 do
 				local i = _i
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < 3) then
-					break
-				end
 				table.insert(initial, read)
 				table.insert(iterations, function()
 					return i
 				end)
-				_i = i
+				_i += 1
 			end
 		end
 		-- ▼ ReadonlyArray.map ▼
@@ -201,17 +166,9 @@ return function()
 			}, 100, { 2 }
 			local value = _binding.value
 			local other = _binding_1[1]
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					value += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (value < 2) then
-					break
-				end
+			while value < 2 do
 				table.insert(values, value + other)
+				value += 1
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("2,3")
@@ -219,64 +176,36 @@ return function()
 	it("should retain loops with missing initializers or incrementors", function()
 		local values = {}
 		do
-			local _i
-			local _shouldIncrement = false
+			local i
 			while true do
-				local i = _i
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
 				i = #values
 				if not (i < 2) then
 					break
 				end
 				table.insert(values, i)
-				_i = i
+				i += 1
 			end
 		end
 		do
-			local _i = 2
-			while true do
-				local i = _i
-				if not (i < 4) then
-					break
-				end
+			local i = 2
+			while i < 4 do
 				local _original = i
 				i += 1
 				table.insert(values, _original)
-				_i = i
 			end
 		end
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i > 10) then
-					break
-				end
+			while i > 10 do
 				table.insert(values, 100)
+				i += 1
 			end
 		end
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if i == 2 then
-					break
-				end
+			while i ~= 2 do
 				table.insert(values, i)
+				i += 1
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,1,2,3,0,1")
@@ -337,21 +266,11 @@ return function()
 		local limit = 10
 		local values = {}
 		do
-			local _i = 0
-			local _shouldIncrement = false
-			while true do
-				local i = _i
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < limit) then
-					break
-				end
+			local i = 0
+			while i < limit do
 				table.insert(values, i)
 				i += 2
-				_i = i
+				i += 1
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,3,6,9")
@@ -361,18 +280,10 @@ return function()
 		local values = {}
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < limit) then
-					break
-				end
+			while i < limit do
 				table.insert(values, i)
 				limit -= 1
+				i += 1
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,1")
@@ -416,17 +327,9 @@ return function()
 		local values = {}
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += step
-				else
-					_shouldIncrement = true
-				end
-				if not (i < limit) then
-					break
-				end
+			while i < limit do
 				table.insert(values, i)
+				i += step
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,1,2")
@@ -447,47 +350,23 @@ return function()
 		local values = {}
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < computed) then
-					break
-				end
+			while i < computed do
 				table.insert(values, i)
+				i += 1
 			end
 		end
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < destructured) then
-					break
-				end
+			while i < destructured do
 				table.insert(values, i)
+				i += 1
 			end
 		end
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < element) then
-					break
-				end
+			while i < element do
 				table.insert(values, i)
+				i += 1
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,1,2,0,1,2,0,1,2")
@@ -502,17 +381,9 @@ return function()
 		local values = {}
 		do
 			local i = start
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < 3) then
-					break
-				end
+			while i < 3 do
 				table.insert(values, i)
+				i += 1
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0.5,1.5,2.5")
@@ -527,20 +398,12 @@ return function()
 		local values = {}
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += step
-				else
-					_shouldIncrement = true
-				end
-				if not (i < 3) then
-					break
-				end
+			while i < 3 do
 				table.insert(values, i)
 				if #values == 3 then
 					break
 				end
+				i += step
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,-1,-2")
@@ -558,17 +421,9 @@ return function()
 		local values = {}
 		do
 			local i = start
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += step
-				else
-					_shouldIncrement = true
-				end
-				if not (i < limit) then
-					break
-				end
+			while i < limit do
 				table.insert(values, i)
+				i += step
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,1,2")
@@ -610,17 +465,9 @@ return function()
 		local values = {}
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += step()
-				else
-					_shouldIncrement = true
-				end
-				if not (i < bound() + 1) then
-					break
-				end
+			while i < bound() + 1 do
 				table.insert(values, i)
+				i += step()
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,1,2")
@@ -644,36 +491,20 @@ return function()
 		local assigned = {}
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i = 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < 2) then
-					break
-				end
+			while i < 2 do
 				table.insert(assigned, i)
 				if #assigned == 3 then
 					break
 				end
+				i = 1
 			end
 		end
 		local multiplied = {}
 		do
 			local i = 1
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i = i * 2
-				else
-					_shouldIncrement = true
-				end
-				if not (i < 8) then
-					break
-				end
+			while i < 8 do
 				table.insert(multiplied, i)
+				i = i * 2
 			end
 		end
 		expect(table.concat(assigned, ",")).to.equal("0,1,1")
@@ -688,17 +519,9 @@ return function()
 		local values = {}
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not keepGoing() then
-					break
-				end
+			while keepGoing() do
 				table.insert(values, i)
+				i += 1
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,1,2")
@@ -717,47 +540,23 @@ return function()
 		local values = {}
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < dynamic) then
-					break
-				end
+			while i < dynamic do
 				table.insert(values, i)
+				i += 1
 			end
 		end
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < missing) then
-					break
-				end
+			while i < missing do
 				table.insert(values, i)
+				i += 1
 			end
 		end
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < spread) then
-					break
-				end
+			while i < spread do
 				table.insert(values, i)
+				i += 1
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,1,2,0,1,0,1,2")
@@ -767,18 +566,10 @@ return function()
 		local values = {}
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i -= 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i > -limit) then
-					break
-				end
+			while i > -limit do
 				limit -= 1
 				table.insert(values, i)
+				i -= 1
 			end
 		end
 		expect(table.concat(values, ",")).to.equal("0,-1")
@@ -789,31 +580,14 @@ return function()
 		local function run()
 			do
 				local i = 1
-				local _shouldIncrement = false
-				while true do
-					if _shouldIncrement then
-						i += step
-					else
-						_shouldIncrement = true
-					end
-					if not (i < 0) then
-						break
-					end
+				while i < 0 do
 					visited += 1
+					i += step
 				end
 			end
 			do
 				local i = 0
-				local _shouldIncrement = false
-				while true do
-					if _shouldIncrement then
-						i += step
-					else
-						_shouldIncrement = true
-					end
-					if not (i < 1) then
-						break
-					end
+				while i < 1 do
 					visited += 1
 					break
 				end
@@ -844,16 +618,7 @@ return function()
 		local iterations = 0
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 0
-				else
-					_shouldIncrement = true
-				end
-				if not (i < 1) then
-					break
-				end
+			while i < 1 do
 				iterations += 1
 				break
 			end
@@ -865,18 +630,10 @@ return function()
 		local iterations = 0
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < #values) then
-					break
-				end
+			while i < #values do
 				values[#values] = nil
 				iterations += 1
+				i += 1
 			end
 		end
 		expect(iterations).to.equal(2)
@@ -889,16 +646,8 @@ return function()
 		end
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < limit()) then
-					break
-				end
+			while i < limit() do
+				i += 1
 			end
 		end
 		expect(calls).to.equal(3)
@@ -908,18 +657,10 @@ return function()
 		local iterations = 0
 		do
 			local i = 0
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (condition < 3) then
-					break
-				end
+			while condition < 3 do
 				condition += 1
 				iterations += 1
+				i += 1
 			end
 		end
 		expect(iterations).to.equal(1)
@@ -928,19 +669,11 @@ return function()
 		local remaining = 3
 		do
 			local i = 3
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					remaining -= 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i > 0) then
-					break
-				end
+			while i > 0 do
 				if remaining == 1 then
 					break
 				end
+				remaining -= 1
 			end
 		end
 		expect(remaining).to.equal(1)
@@ -948,21 +681,11 @@ return function()
 	it("should preserve destructuring writes to the loop variable", function()
 		local iterations = 0
 		do
-			local _i = 0
-			local _shouldIncrement = false
-			while true do
-				local i = _i
-				if _shouldIncrement then
-					i += 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i < 3) then
-					break
-				end
+			local i = 0
+			while i < 3 do
 				i = 5
 				iterations += 1
-				_i = i
+				i += 1
 			end
 		end
 		expect(iterations).to.equal(1)
@@ -1052,18 +775,10 @@ return function()
 		local n = 0
 		do
 			local i = 3
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i -= 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i <= limit) then
-					break
-				end
+			while i <= limit do
 				hit[i] = true
 				n += 1
+				i -= 1
 			end
 		end
 		expect(n).to.equal(0)
@@ -1084,18 +799,10 @@ return function()
 		local n = 0
 		do
 			local i = 3
-			local _shouldIncrement = false
-			while true do
-				if _shouldIncrement then
-					i -= 1
-				else
-					_shouldIncrement = true
-				end
-				if not (i <= 1) then
-					break
-				end
+			while i <= 1 do
 				hit[i] = true
 				n += 1
+				i -= 1
 			end
 		end
 		expect(n).to.equal(0)
@@ -1394,9 +1101,9 @@ return function()
 		end
 	end)
 	it("should support iterator function with single return when indexing tuple as array", function()
-		local shortIterator = (function()
+		local function shortIterator()
 			return true
-		end)
+		end
 		for _value in shortIterator do
 			local tuple = { _value }
 			expect(#tuple).to.equal(1)
@@ -1404,9 +1111,9 @@ return function()
 		end
 	end)
 	it("should support iterator function with multiple returns when indexing tuple as array", function()
-		local longIterator = (function()
+		local function longIterator()
 			return true, true, true, true, true, true
-		end)
+		end
 		for _element, _element_1, _element_2, _element_3, _element_4, _element_5 in longIterator do
 			local tuple = { _element, _element_1, _element_2, _element_3, _element_4, _element_5 }
 			expect(#tuple).to.equal(6)
@@ -1415,13 +1122,13 @@ return function()
 	end)
 	it("should support iterator function with rest tuple elements when indexing as array", function()
 		local callCount = 0
-		local restIterator = (function()
+		local function restIterator()
 			callCount += 1
 			if callCount == 1 then
 				return 10, 20, 30
 			end
 			return nil
-		end)
+		end
 		local _restIterator = restIterator
 		while true do
 			local tuple = { _restIterator() }
@@ -1448,13 +1155,13 @@ return function()
 			return nil
 		end
 		local callCount = 0
-		local iter = (function()
+		local function iter()
 			callCount += 1
 			if callCount == 1 then
 				return 10, 20, 30
 			end
 			return nil
-		end)
+		end
 		local result = collectFirst(iter)
 		expect(result).to.be.ok()
 		expect(#result).to.equal(3)

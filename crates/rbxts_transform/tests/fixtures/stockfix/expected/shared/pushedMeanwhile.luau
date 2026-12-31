@@ -22,7 +22,7 @@ local function forEach()
 end
 local function values()
 	local list = { 1, 2 }
-	local more = function()
+	local function more()
 		table.insert(list, 7)
 		return #list
 	end
@@ -59,7 +59,7 @@ local function values()
 	end
 	-- ▲ ReadonlyArray.filter ▲
 	local _arg0_2 = function(x)
-		local add = function()
+		local function add()
 			table.insert(list, 1, 0)
 			return #list
 		end
@@ -93,7 +93,7 @@ local function values()
 end
 local function searches()
 	local list = { 1, 2 }
-	local add = function(value)
+	local function add(value)
 		local _index = #list + 1
 		list[_index] = value
 		return list[_index]
@@ -164,40 +164,38 @@ local function searches()
 	local every = _result_3
 	return { found == nil, index, some, every }
 end
-local Queue
-do
-	Queue = setmetatable({}, {
-		__tostring = function()
-			return "Queue"
-		end,
-	})
-	Queue.__index = Queue
-	function Queue.new(...)
-		local self = setmetatable({}, Queue)
-		return self:constructor(...) or self
-	end
-	function Queue:constructor()
-		self.jobs = { 1, 2, 3 }
-	end
-	function Queue:run()
-		local seen = {}
-		local _exp = self.jobs
-		local _arg0 = function(job)
-			table.insert(seen, job)
-			table.remove(self.jobs, 1)
-			table.insert(self.jobs, job * 10)
-		end
-		for _k = 1, #_exp do
-			local _v = _exp[_k]
-			if _v == nil then
-				continue
-			end
-			_arg0(_v, _k - 1, _exp)
-		end
-		return { seen, self.jobs }
-	end
+local Queue = setmetatable({}, {
+	__tostring = function()
+		return "Queue"
+	end,
+})
+Queue.__index = Queue
+function Queue.new()
+	local self = setmetatable({}, Queue)
+	self:constructor()
+	return self
 end
-local runQueue = function()
+function Queue:constructor()
+	self.jobs = { 1, 2, 3 }
+end
+function Queue:run()
+	local seen = {}
+	local _exp = self.jobs
+	local _arg0 = function(job)
+		table.insert(seen, job)
+		table.remove(self.jobs, 1)
+		table.insert(self.jobs, job * 10)
+	end
+	for _k = 1, #_exp do
+		local _v = _exp[_k]
+		if _v == nil then
+			continue
+		end
+		_arg0(_v, _k - 1, _exp)
+	end
+	return { seen, self.jobs }
+end
+local function runQueue()
 	return Queue.new():run()
 end
 return {

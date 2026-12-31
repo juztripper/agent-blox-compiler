@@ -24,30 +24,30 @@ local function loopBody()
 	return total
 end
 local function caseBody(n)
-	repeat
-		if n == 1 then
-			print("probe: a block of 2 statements")
+	if n == 1 then
+		print("probe: a block of 2 statements")
+		do
+			return "other"
 		end
+	else
 		return "other"
-	until true
-end
-local WithStatic
-do
-	WithStatic = setmetatable({}, {
-		__tostring = function()
-			return "WithStatic"
-		end,
-	})
-	WithStatic.__index = WithStatic
-	function WithStatic.new(...)
-		local self = setmetatable({}, WithStatic)
-		return self:constructor(...) or self
 	end
-	function WithStatic:constructor()
-	end
-	WithStatic.value = 1
-	print("probe: a block of 2 statements")
 end
+local WithStatic = setmetatable({}, {
+	__tostring = function()
+		return "WithStatic"
+	end,
+})
+WithStatic.__index = WithStatic
+function WithStatic.new()
+	local self = setmetatable({}, WithStatic)
+	self:constructor()
+	return self
+end
+function WithStatic:constructor()
+end
+WithStatic.value = 1
+print("probe: a block of 2 statements")
 return {
 	blockBody = blockBody,
 	elseIf = elseIf,

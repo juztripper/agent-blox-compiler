@@ -10,7 +10,7 @@ local Components = {
 		})
 	end,
 }
-local _Inner = function(innerProps)
+local function _Inner(innerProps)
 	return React.createElement("frame")
 end
 local counter = 0

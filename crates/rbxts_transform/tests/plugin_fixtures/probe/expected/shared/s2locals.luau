@@ -12,11 +12,8 @@ local function inFunction()
 	return "f3 m3" .. tostring(a) .. tostring(b) .. tostring(c) .. tostring(top1) .. tostring(top2)
 end
 -- a call claimed inside parentheses of a `for` head
-do
-	local _ = "f4 m4"
-	while true do
-		break
-	end
+while true do
+	break
 end
 -- a claimed literal indexed or called: parenthesized
 local lit = ("f4 m4").p

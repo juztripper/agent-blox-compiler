@@ -19,11 +19,11 @@ local function onlyValues()
 end
 local function evaluationOrder()
 	local log = {}
-	local one = function(text)
+	local function one(text)
 		table.insert(log, text)
 		return text
 	end
-	local many = function(...)
+	local function many(...)
 		local texts = { ... }
 		table.insert(log, `({table.concat(texts, "")})`)
 		return texts
@@ -56,7 +56,7 @@ local function evaluationOrder()
 end
 local function listThatChanges()
 	local list = { 1 }
-	local add = function(value)
+	local function add(value)
 		table.insert(list, value)
 		return list
 	end

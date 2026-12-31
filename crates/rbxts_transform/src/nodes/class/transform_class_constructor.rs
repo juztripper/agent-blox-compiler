@@ -1,11 +1,12 @@
 //! `nodes/class/transformClassConstructor.ts`: `function Class:constructor(…)`, with parameter properties and
 //! instance property initializers.
 
-use rbxts_luau::{AnyIdentifier, AssignmentOperator, Expr, Stmt, create, globals};
-use tsrs_ast::{Kind, Node};
+use rbxts_luau::{AnyIdentifier, AssignmentOperator, Expr, MethodDeclaration, Stmt, create, globals};
+use rustc_hash::FxHashSet;
+use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
 use tsrs_core::P;
 
-use crate::classes::prereqs::Prereqs;
+use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
@@ -14,7 +15,10 @@ use crate::nodes::transform_property_name::transform_property_name;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
-use crate::util::symbols::{get_extends_node, get_statements};
+use crate::util::function_order::{declared_names, order_functions};
+use crate::util::get_declared_variables::get_declared_variables_from_binding_name;
+use crate::util::symbols::get_extends_node;
+use crate::util::traversal::is_ancestor_of;
 
 const CONSTRUCTOR: &str = "constructor";
 
@@ -57,7 +61,7 @@ pub fn transform_implicit_class_constructor(
     state: &mut TransformState<'_>,
     node: P<Node>,
     name: &AnyIdentifier,
-) -> Vec<Stmt> {
+) -> MethodDeclaration {
     let mut statements = Vec::new();
     let mut has_dot_dot_dot = false;
 
@@ -71,15 +75,99 @@ pub fn transform_implicit_class_constructor(
 
     statements.extend(transform_property_initializers(state, node));
 
-    vec![create::method_declaration(name.clone().into(), CONSTRUCTOR, Vec::new(), has_dot_dot_dot, statements)]
+    MethodDeclaration {
+        expression: name.clone().into(),
+        name: CONSTRUCTOR.to_owned(),
+        parameters: Vec::new(),
+        has_dot_dot_dot,
+        statements,
+    }
+}
+
+/// The names of variables from outside of the class that its property initializers (and computed property names) use.
+fn names_used_by_properties(state: &mut TransformState<'_>, class: P<Node>) -> FxHashSet<&'static str> {
+    fn collect(state: &mut TransformState<'_>, class: P<Node>, node: P<Node>, names: &mut FxHashSet<&'static str>) {
+        if tsrs_ast::is_type_node(node) {
+            return;
+        }
+        if node.kind() == Kind::Identifier {
+            let is_value = tsrs_ast::is_expression_node(node)
+                || node.parent().is_some_and(|p| p.kind() == Kind::ShorthandPropertyAssignment);
+            // (the class's own name is around its members)
+            let is_from_outside =
+                |symbol: P<Symbol>| !symbol.declarations().iter().any(|&d| d != class && is_ancestor_of(class, d));
+            if is_value
+                && !names.contains(node.text())
+                && state
+                    .checker
+                    .resolve_name_exported(node.text(), node, SymbolFlags::Value, false)
+                    .is_some_and(is_from_outside)
+            {
+                names.insert(node.text());
+            }
+        }
+        node.for_each_child(&mut |child| {
+            collect(state, class, child, names);
+            false
+        });
+    }
+    let mut names = FxHashSet::default();
+    for &member in class.members() {
+        if member.kind() == Kind::PropertyDeclaration
+            && !tsrs_ast::has_static_modifier(member)
+            && member.initializer().is_some()
+        {
+            collect(state, class, member, &mut names);
+        }
+    }
+    names
+}
+
+/// rbxts-rs: fixes property initializers that read a parameter or a local of the constructor instead of a variable
+/// around the class with the same name: they are written into the constructor. That parameter or local gets another
+/// name. `before`: the statements of the constructor that go before the initializers.
+fn rename_constructor_variables(state: &mut TransformState<'_>, constructor: P<Node>, before: &[P<Node>]) {
+    let mut declared = Vec::new();
+    for &parameter in constructor.parameters() {
+        if let Some(name) = parameter.name() {
+            get_declared_variables_from_binding_name(name, &mut declared);
+        }
+    }
+    let body = constructor.body().expect("a constructor implementation has a body");
+    if before.iter().any(|statement| statement.kind() == Kind::FunctionDeclaration) {
+        // a function before `super()` can use, and so declare early, whatever the constructor declares
+        declared.extend(body.statements().iter().copied().flat_map(declared_names));
+    } else {
+        declared.extend(before.iter().copied().flat_map(declared_names));
+    }
+    if declared.is_empty() {
+        return;
+    }
+
+    let names = names_used_by_properties(state, constructor.parent().expect("a constructor has a class"));
+    for name in declared {
+        if names.contains(name.text()) {
+            let id = temp_id(name.text());
+            // a parameter property is two symbols: the property, found at its name, and the parameter that is used
+            let at_name = state.checker.get_symbol_at_location_exported(name);
+            let in_body = state.checker.resolve_name_exported(name.text(), body, SymbolFlags::Value, false);
+            for symbol in at_name.into_iter().chain(in_body) {
+                state.symbol_to_id_map.insert(symbol, id.clone());
+            }
+        }
+    }
 }
 
 /// `transformClassConstructor`: parameter properties and property initializers go after the first `super(…)`
 /// statement.
-pub fn transform_class_constructor(state: &mut TransformState<'_>, node: P<Node>, name: &AnyIdentifier) -> Vec<Stmt> {
-    let TransformedParameters { parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
+pub fn transform_class_constructor(
+    state: &mut TransformState<'_>,
+    node: P<Node>,
+    name: &AnyIdentifier,
+) -> MethodDeclaration {
     let body = node.body().expect("a constructor implementation has a body");
-    let body_statements = get_statements(body);
+    order_functions(state, body);
+    let body_statements = state.statements_in_order(body).to_vec();
 
     // property parameters must come after the first super() call
     let super_index = body_statements.iter().position(|&statement| {
@@ -90,6 +178,9 @@ pub fn transform_class_constructor(state: &mut TransformState<'_>, node: P<Node>
     });
     // `findIndex` gives -1 when absent, so the first part is empty
     let split = super_index.map_or(0, |i| i + 1);
+
+    rename_constructor_variables(state, node, &body_statements[..split]);
+    let TransformedParameters { parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
 
     // rbxts-rs: `function Class:constructor(…)` (with `self`), for plugins (`live_before_statement`)
     let live = crate::plugins::live::push(state, || LiveFrame::function(parameters.len() + 1, &statements));
@@ -116,5 +207,11 @@ pub fn transform_class_constructor(state: &mut TransformState<'_>, node: P<Node>
     statements.extend(transform_statement_list(state, Some(body), &body_statements[split..]));
     crate::plugins::live::pop(state, live);
 
-    vec![create::method_declaration(name.clone().into(), CONSTRUCTOR, parameters, has_dot_dot_dot, statements)]
+    MethodDeclaration {
+        expression: name.clone().into(),
+        name: CONSTRUCTOR.to_owned(),
+        parameters,
+        has_dot_dot_dot,
+        statements,
+    }
 }

@@ -7,7 +7,7 @@ local u_1 = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "i
 local function f(u)
 	return { u, u_1 }
 end
-local g = function(u)
+local function g(u)
 	return { u, u_1 }
 end
 local function h(_param)

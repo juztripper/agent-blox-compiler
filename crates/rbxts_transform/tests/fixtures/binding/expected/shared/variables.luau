@@ -112,8 +112,7 @@ for _key_2, _value in config do
 end
 local afterComputed = _rest_3
 -- empty patterns
-local _ = config
-local _1 = { 1, 2 }
+local _ = { 1, 2 }
 -- array patterns over arrays and tuples
 local arr = { 1, 2, 3, 4 }
 local a0 = arr[1]
@@ -133,7 +132,7 @@ local p1 = _binding_6[2]
 local q0 = _binding_7[1]
 -- LuaTuple calls and array literals declare all names at once
 local u0, u1, u2 = luaTuple()
-local v0, _2, v2 = luaTuple()
+local v0, _1, v2 = luaTuple()
 if v2 == nil then
 	v2 = false
 end

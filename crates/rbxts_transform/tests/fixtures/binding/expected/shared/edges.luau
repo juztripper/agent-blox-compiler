@@ -111,7 +111,7 @@ local function defaults(obj)
 end
 local function sideEffects()
 	local order = {}
-	local log = function(n)
+	local function log(n)
 		table.insert(order, n)
 		return n
 	end
@@ -129,50 +129,48 @@ local function sideEffects()
 	end
 	return { order, p, q }
 end
-local Holder
-do
-	Holder = setmetatable({}, {
-		__tostring = function()
-			return "Holder"
-		end,
+local Holder = setmetatable({}, {
+	__tostring = function()
+		return "Holder"
+	end,
+})
+Holder.__index = Holder
+function Holder.new(items, _param)
+	local self = setmetatable({}, Holder)
+	self:constructor(items, _param)
+	return self
+end
+function Holder:constructor(items, _param)
+	local a = _param.a
+	local b = _param.b
+	self.items = items
+	self.value = 1
+	print(a, b)
+end
+function Holder:method(_param, _param_1)
+	local first = _param[1]
+	local rest = table.move(_param, 2, #_param, 1, {})
+	if _param_1 == nil then
+		_param_1 = {}
+	end
+	local x = _param_1.x
+	if x == nil then
+		x = 2
+	end
+	local value = self.value
+	local _binding = self.items
+	self.value = _binding[1]
+	local _binding_1 = {
+		value = first,
+	}
+	self.value = _binding_1.value
+	return { first, rest, x, value }
+end
+function Holder:make(a, b)
+	return Holder.new({ a, b }, {
+		a = a,
+		b = b,
 	})
-	Holder.__index = Holder
-	function Holder.new(...)
-		local self = setmetatable({}, Holder)
-		return self:constructor(...) or self
-	end
-	function Holder:constructor(items, _param)
-		local a = _param.a
-		local b = _param.b
-		self.items = items
-		self.value = 1
-		print(a, b)
-	end
-	function Holder:method(_param, _param_1)
-		local first = _param[1]
-		local rest = table.move(_param, 2, #_param, 1, {})
-		if _param_1 == nil then
-			_param_1 = {}
-		end
-		local x = _param_1.x
-		if x == nil then
-			x = 2
-		end
-		local value = self.value
-		local _binding = self.items
-		self.value = _binding[1]
-		local _binding_1 = {
-			value = first,
-		}
-		self.value = _binding_1.value
-		return { first, rest, x, value }
-	end
-	function Holder:make(a, b)
-		return Holder.new({ a, b }, {
-			a = a,
-			b = b,
-		})
-	end
 end
 return {
 	strings = strings,

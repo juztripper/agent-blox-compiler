@@ -100,7 +100,7 @@ local function shadowedEnum()
 			Y = 1,
 		},
 	}
-	local grow = function()
+	local function grow()
 		Enum.AutomaticSize.Y = 2
 		return 0
 	end

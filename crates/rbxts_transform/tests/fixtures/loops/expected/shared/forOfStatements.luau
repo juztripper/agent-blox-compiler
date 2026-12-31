@@ -206,17 +206,8 @@ local function tryInLoops(values)
 	end
 	do
 		local _i = 0
-		local _shouldIncrement = false
-		while true do
+		while _i < #values do
 			local i = _i
-			if _shouldIncrement then
-				i += 1
-			else
-				_shouldIncrement = true
-			end
-			if not (i < #values) then
-				break
-			end
 			local _exitType, _returns = TS.try(function()
 				if i == 2 then
 					return TS.TRY_CONTINUE
@@ -228,10 +219,10 @@ local function tryInLoops(values)
 				print("done")
 			end)
 			if _exitType then
-				_i = i
+				_i += 1
 				continue
 			end
-			_i = i
+			_i += 1
 		end
 	end
 end

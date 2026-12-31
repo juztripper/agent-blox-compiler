@@ -68,11 +68,11 @@ local function order()
 	local log = {}
 	local list = { 1 }
 	local old = list
-	local receiver = function()
+	local function receiver()
 		table.insert(log, "list")
 		return list
 	end
-	local values = function(n)
+	local function values(n)
 		table.insert(log, `{n}`)
 		table.insert(list, n)
 		list = {}
@@ -104,33 +104,31 @@ local function withoutList(list)
 	end
 	return { _result, _result_1 }
 end
-local Bag
-do
-	Bag = setmetatable({}, {
-		__tostring = function()
-			return "Bag"
-		end,
-	})
-	Bag.__index = Bag
-	function Bag.new(...)
-		local self = setmetatable({}, Bag)
-		return self:constructor(...) or self
-	end
-	function Bag:constructor()
-		self.items = { 1 }
-	end
-	function Bag:add(...)
-		local items = { ... }
-		local _exp = self.items
-		table.move(items, 1, #items, #_exp + 1, _exp)
-		return #_exp
-	end
-	function Bag:addTwice()
-		local _exp = self.items
-		local _arg0 = self.items
-		table.move(_arg0, 1, #_arg0, #_exp + 1, _exp)
-		return #_exp
-	end
+local Bag = setmetatable({}, {
+	__tostring = function()
+		return "Bag"
+	end,
+})
+Bag.__index = Bag
+function Bag.new()
+	local self = setmetatable({}, Bag)
+	self:constructor()
+	return self
+end
+function Bag:constructor()
+	self.items = { 1 }
+end
+function Bag:add(...)
+	local items = { ... }
+	local _exp = self.items
+	table.move(items, 1, #items, #_exp + 1, _exp)
+	return #_exp
+end
+function Bag:addTwice()
+	local _exp = self.items
+	local _arg0 = self.items
+	table.move(_arg0, 1, #_arg0, #_exp + 1, _exp)
+	return #_exp
 end
 local function flattened(lists)
 	local all = {}

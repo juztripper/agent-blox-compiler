@@ -22,7 +22,6 @@ local r3 = _r3
 local i4 = "inlined"
 local r4 = Rewrite.impl(1)
 local function statements()
-	local _ = "inlined"
 	local _result = Rewrite.impl
 	if _result ~= nil then
 		_result(sideEffect())

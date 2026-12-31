@@ -2,7 +2,7 @@
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `undefined` (or a value that may be it) returned by a function that returns a LuaTuple, which TypeScript only accepts
 -- with an assertion such as `as never`. roblox-ts unpacked it as a table, so that the call failed.
-local pair = function()
+local function pair()
 	return 1, "a"
 end
 local function count(f)
@@ -19,7 +19,7 @@ local function count(f)
 end
 local function asserted()
 	local nothing = nil
-	local helper = function()
+	local function helper()
 		return nil
 	end
 	return { count(function()
@@ -44,10 +44,10 @@ local function asserted()
 	end) }
 end
 local function voidCall(log)
-	local run = function()
+	local function run()
 		table.insert(log, "ran")
 	end
-	local f = function()
+	local function f()
 		local _value = run()
 		if _value == nil then
 			return nil
@@ -115,7 +115,7 @@ local function conditional(some)
 end
 -- a branch that never returns needs no check
 local function never(some)
-	local f = function()
+	local function f()
 		return unpack(if some then { pair() } else error("no pair"))
 	end
 	local ok = pcall(f)
@@ -163,13 +163,13 @@ end
 -- how an iterator of several values ends
 local function iterator()
 	local i = 0
-	local read = (function()
+	local function read()
 		i += 1
 		if i > 3 then
 			return nil
 		end
 		return i, `v{i}`
-	end)
+	end
 	local log = {}
 	for index, value in read do
 		table.insert(log, `{index} {value}`)
@@ -179,7 +179,7 @@ end
 -- types that show `undefined`, `void` or `never` where a tuple is: narrowing misses what a closure assigns, and a
 -- function that returns a table is a `() => void` too. These are unpacked, as roblox-ts does.
 local function hiddenTuple(stored)
-	local assigned = function()
+	local function assigned()
 		local found = nil
 		for _, value in { stored } do
 			found = value
@@ -189,10 +189,10 @@ local function hiddenTuple(stored)
 		end
 		return unpack(found)
 	end
-	local callback = function()
+	local function callback()
 		return stored
 	end
-	local get = function()
+	local function get()
 		return stored
 	end
 	return { count(assigned), count(function()

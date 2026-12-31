@@ -8,11 +8,14 @@ use tsrs_core::P;
 
 use crate::classes::prereqs::Prereqs;
 use crate::classes::transform_state::TransformState;
+use crate::nodes::expressions::transform_binary_expression::transform_comma;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::expressions::transform_object_literal_expression::{
     BuildValue, EditValue, FieldEdit, transform_object_literal_ordered, transform_object_literal_with,
 };
-use crate::nodes::transform_logical::{flatten_logical_operands, transform_logical_operands};
+use crate::nodes::transform_logical::{
+    flatten_logical_operands, transform_logical_operands, transform_logical_statement,
+};
 use crate::nodes::transform_property_name::transform_property_name;
 use crate::shared::diagnostics::errors;
 use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
@@ -21,6 +24,7 @@ use crate::util::create_binary_from_operator::{
 };
 use crate::util::ensure_transform_order::ensure_transform_order;
 use crate::util::evaluation::effects::{effects_commute, get_effects, get_effects_of_statements, join_effects};
+use crate::util::symbols::is_used_as_statement;
 use crate::util::types::{
     is_boolean_literal_type, is_definitely_type, is_number_type, is_possibly_type, is_roblox_type, is_string_type,
 };
@@ -104,7 +108,14 @@ pub(crate) fn lower_binary(
     validate_not_any_type(state, left);
     validate_not_any_type(state, right);
 
+    if op == Kind::CommaToken {
+        return Ok(transform_comma(state, prereqs, left, right));
+    }
+
     if matches!(op, Kind::AmpersandAmpersandToken | Kind::BarBarToken | Kind::QuestionQuestionToken) {
+        if is_used_as_statement(right) {
+            return Ok(transform_logical_statement(state, prereqs, op, left, right));
+        }
         let mut operands = flatten_logical_operands(left, op);
         operands.push(right);
         let coalesce_possibly_false = op == Kind::QuestionQuestionToken && {

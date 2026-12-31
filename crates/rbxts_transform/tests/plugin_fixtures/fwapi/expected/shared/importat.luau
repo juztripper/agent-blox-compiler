@@ -5,28 +5,26 @@ local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):
 local _decos = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "decos")
 local dB_1 = _decos.dB
 local dA_1 = _decos.dA
-local C
-do
-	C = setmetatable({}, {
-		__tostring = function()
-			return "C"
-		end,
-	})
-	C.__index = C
-	function C.new(...)
-		local self = setmetatable({}, C)
-		return self:constructor(...) or self
-	end
-	function C:constructor()
-	end
-	function C:m()
-		return dB_1
-	end
-	do
-		C.__probed = "probe"
-	end
-	C = dA_1(C) or C
+local C = setmetatable({}, {
+	__tostring = function()
+		return "C"
+	end,
+})
+C.__index = C
+function C.new()
+	local self = setmetatable({}, C)
+	self:constructor()
+	return self
 end
+function C:constructor()
+end
+function C:m()
+	return dB_1
+end
+do
+	C.__probed = "probe"
+end
+C = dA_1(C) or C
 return {
 	C = C,
 }

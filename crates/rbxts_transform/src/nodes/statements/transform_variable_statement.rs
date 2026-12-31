@@ -1,6 +1,6 @@
 //! `nodes/statements/transformVariableStatement.ts`
 
-use rbxts_luau::{AnyIdentifier, AssignmentOperator, Expr, Stmt, create};
+use rbxts_luau::{AnyIdentifier, AssignmentOperator, Expr, FunctionExpression, Stmt, create};
 use tsrs_ast::{Kind, Node, NodeFlags};
 use tsrs_core::P;
 
@@ -25,6 +25,13 @@ use crate::util::evaluation::facts::{copy_value_facts, get_call_effects, is_cons
 use crate::util::symbols::{is_symbol_mutable, validate_identifier};
 use crate::util::validate_not_any::validate_not_any_type;
 use crate::util::wrap_expression_statement::wrap_expression_statement;
+
+fn without_parentheses(value: Expr) -> Expr {
+    match value {
+        Expr::Parenthesized(value) if matches!(value.expression, Expr::Function(_)) => value.expression,
+        value => value,
+    }
+}
 
 /// `transformVariable`: declares (or, for `export let`, assigns) one variable. Returns the expression it is now
 /// reachable as.
@@ -59,7 +66,23 @@ pub fn transform_variable(
     }
 
     check_variable_hoist(state, identifier, symbol);
-    if state.is_hoisted.get(&symbol) == Some(&true) {
+    let is_hoisted = state.is_hoisted.get(&symbol) == Some(&true);
+    let calls_itself = state.self_references.contains(&symbol);
+    let right = match right.map(without_parentheses) {
+        // rbxts-rs: `local function f`, which has a name in stack traces and can call itself
+        Some(Expr::Function(function)) if !is_symbol_mutable(state, symbol) => {
+            let FunctionExpression { parameters, has_dot_dot_dot, statements, .. } = *function;
+            let localize = !is_hoisted;
+            prereqs.push(create::function_declaration(localize, left.clone(), parameters, has_dot_dot_dot, statements));
+            return left;
+        }
+        right => right,
+    };
+    if calls_itself && !is_hoisted {
+        // a plugin made something else of the function
+        prereqs.push(create::local(as_any_identifier(left.clone()), None));
+    }
+    if is_hoisted || calls_itself {
         // no need to do `x = nil` if the variable is already created
         if let Some(right) = right {
             prereqs.push(create::assignment(left.clone(), AssignmentOperator::Assign, right));

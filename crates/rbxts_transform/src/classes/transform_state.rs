@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use rbxts_luau::{AnyIdentifier, Expr, Stmt, TemporaryIdentifier, create, globals};
 use rbxts_project::{ProjectServices, ProjectType, RelativeRbxPathPart, RojoResolver};
@@ -80,8 +80,17 @@ pub struct TransformState<'a> {
     pub hoists_by_statement: FxHashMap<P<Node>, Vec<P<Node>>>,
     /// `isHoisted`: the symbols already hoisted.
     pub is_hoisted: FxHashMap<P<Symbol>, bool>,
+    /// rbxts-rs: the constants whose function uses the constant itself, which `local function` allows.
+    pub self_references: FxHashSet<P<Symbol>>,
+    /// rbxts-rs: per block whose functions were moved, its statements in the order they are lowered in
+    /// (`util::function_order`).
+    pub statement_orders: FxHashMap<P<Node>, Vec<P<Node>>>,
     /// rbxts-rs: per switch statement, the flag its `continue`s set (see `create_continue`).
     pub switch_continue_flags: FxHashMap<P<Node>, TemporaryIdentifier>,
+    /// rbxts-rs: the switch statements written as `if … elseif … else`: a `continue` in one is a plain `continue`.
+    pub if_chain_switches: FxHashSet<P<Node>>,
+    /// rbxts-rs: the `break`s that end a clause of those, which have no Luau.
+    pub dropped_breaks: FxHashSet<P<Node>>,
     get_type_cache: FxHashMap<P<Node>, P<Type>>,
     /// `usesRuntimeLib`: the file needs the `TS` import.
     pub uses_runtime_lib: bool,
@@ -134,7 +143,11 @@ impl<'a> TransformState<'a> {
             try_uses_stack: Vec::new(),
             hoists_by_statement: FxHashMap::default(),
             is_hoisted: FxHashMap::default(),
+            self_references: FxHashSet::default(),
+            statement_orders: FxHashMap::default(),
             switch_continue_flags: FxHashMap::default(),
+            if_chain_switches: FxHashSet::default(),
+            dropped_breaks: FxHashSet::default(),
             get_type_cache: FxHashMap::default(),
             uses_runtime_lib: false,
             runtime_lib_uses: 0,
@@ -190,6 +203,12 @@ impl<'a> TransformState<'a> {
     /// `popTryUsesStack`
     pub fn pop_try_uses_stack(&mut self) -> Option<TryUses> {
         self.try_uses_stack.pop()
+    }
+
+    /// rbxts-rs: the statements of a block in the order they are lowered in: as written, except for functions that are
+    /// needed earlier (`util::function_order`).
+    pub fn statements_in_order(&self, block: P<Node>) -> &[P<Node>] {
+        self.statement_orders.get(&block).map_or_else(|| block.statements(), |order| &**order)
     }
 
     // --- comments, types ---

@@ -305,13 +305,12 @@ impl InlineCallback {
         let first = &mut the_loop.statements[0];
         if matches!(first, Stmt::Call(_)) {
             the_loop.statements.remove(0);
-            // `map.set(k, v)` ends in the map and `list.push(v)` in the length, which nothing takes
-            let does_nothing = |value: &Expr| match value {
-                Expr::Nil | Expr::Identifier(_) | Expr::TemporaryIdentifier(_) => true,
-                Expr::Unary(unary) => unary.operator == UnaryOperator::Len && unary.expression.is_any_identifier(),
-                _ => false,
+            // `list.push(v)` ends in the length, which nothing takes
+            let is_length = |value: &Expr| {
+                matches!(value, Expr::Unary(unary)
+                    if unary.operator == UnaryOperator::Len && unary.expression.is_any_identifier())
             };
-            body.extend(result.filter(|result| !does_nothing(result)).into_iter().flat_map(wrap_expression_statement));
+            body.extend(result.filter(|result| !is_length(result)).into_iter().flat_map(wrap_expression_statement));
         } else {
             *call_in(first, id).expect("the call found above") = result.unwrap_or(Expr::Nil);
             if let Stmt::If(branch) = first {

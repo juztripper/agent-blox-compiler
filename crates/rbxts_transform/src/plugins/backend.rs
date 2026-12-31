@@ -42,7 +42,8 @@ use crate::util::convert_to_indexable_expression::convert_to_indexable_expressio
 use crate::util::ensure_transform_order::ensure_transform_order_with;
 use crate::util::evaluation::effects::{effects_commute, get_effects, get_effects_of_statements, join_effects};
 use crate::util::is_method::{is_method, is_method_from_type};
-use crate::util::traversal::{skip_downwards, skip_upwards};
+use crate::util::symbols::is_used_as_statement;
+use crate::util::traversal::skip_upwards;
 use crate::util::types::{get_first_construct_symbol, get_first_defined_symbol};
 use crate::util::validate_not_any::validate_not_any_type;
 use crate::util::value_to_id_str::value_to_id_str;
@@ -1267,22 +1268,10 @@ fn lower_own_node(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P
     transform_expression(state, prereqs, node)
 }
 
-/// roblox-ts lowers `node` as a statement of its own, not as a value: it is an expression statement's expression,
-/// or a `for` statement's initializer or incrementor, and an assignment (not a destructuring one), a logical
-/// assignment, `++` or `--` (`transformExpressionStatementInner`).
+/// roblox-ts lowers `node` as a statement of its own, not as a value: an assignment (not a destructuring one), a logical
+/// assignment, `++` or `--` whose value is unused (`transformExpressionStatementInner`).
 pub(crate) fn is_statement_form(node: P<Node>) -> bool {
-    if !is_statement_lowered(node) {
-        return false;
-    }
-    let Some(parent) = skip_upwards(node).parent() else { return false };
-    match parent.kind() {
-        Kind::ExpressionStatement => parent.expression().map(skip_downwards) == Some(node),
-        Kind::ForStatement => {
-            let header = parent.as_for_statement();
-            header.initializer == Some(node) || header.incrementor == Some(node)
-        }
-        _ => false,
-    }
+    is_statement_lowered(node) && is_used_as_statement(node)
 }
 
 /// `ancestor` is a proper ancestor of `node`.

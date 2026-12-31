@@ -1,20 +1,18 @@
 -- Compiled with roblox-ts v3.0.0
 -- class expressions, hoisting, self-references
-local _class
-do
-	_class = setmetatable({}, {
-		__tostring = function()
-			return "Anonymous"
-		end,
-	})
-	_class.__index = _class
-	function _class.new(...)
-		local self = setmetatable({}, _class)
-		return self:constructor(...) or self
-	end
-	function _class:constructor()
-		self.value = 1
-	end
+local _class = setmetatable({}, {
+	__tostring = function()
+		return "Anonymous"
+	end,
+})
+_class.__index = _class
+function _class.new()
+	local self = setmetatable({}, _class)
+	self:constructor()
+	return self
+end
+function _class:constructor()
+	self.value = 1
 end
 local Anonymous = _class
 local _class_1
@@ -25,9 +23,10 @@ do
 		end,
 	})
 	Inner.__index = Inner
-	function Inner.new(...)
+	function Inner.new()
 		local self = setmetatable({}, Inner)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function Inner:constructor()
 	end
@@ -42,22 +41,20 @@ local Named = _class_1
 local function takesClass(value)
 	return value
 end
-local _class_2
-do
-	_class_2 = setmetatable({}, {
-		__tostring = function()
-			return "Anonymous"
-		end,
-	})
-	_class_2.__index = _class_2
-	function _class_2.new(...)
-		local self = setmetatable({}, _class_2)
-		return self:constructor(...) or self
-	end
-	function _class_2:constructor()
-	end
-	_class_2.x = 1
+local _class_2 = setmetatable({}, {
+	__tostring = function()
+		return "Anonymous"
+	end,
+})
+_class_2.__index = _class_2
+function _class_2.new()
+	local self = setmetatable({}, _class_2)
+	self:constructor()
+	return self
 end
+function _class_2:constructor()
+end
+_class_2.x = 1
 takesClass(_class_2)
 local _class_3
 do
@@ -71,7 +68,8 @@ do
 	Local.__index = Local
 	function Local.new(...)
 		local self = setmetatable({}, Local)
-		return self:constructor(...) or self
+		self:constructor(...)
+		return self
 	end
 	function Local:constructor(...)
 		super.constructor(self, ...)
@@ -91,9 +89,10 @@ do
 		end,
 	})
 	Later.__index = Later
-	function Later.new(...)
+	function Later.new()
 		local self = setmetatable({}, Later)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function Later:constructor()
 	end

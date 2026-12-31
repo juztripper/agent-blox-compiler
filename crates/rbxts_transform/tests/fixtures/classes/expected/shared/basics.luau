@@ -5,70 +5,74 @@ local NoConstructor, Empty, Shape, WithCallbacks
 local function useClasses()
 	print(NoConstructor, Empty, Shape, WithCallbacks)
 end
-local Point
-do
-	Point = setmetatable({}, {
-		__tostring = function()
-			return "Point"
-		end,
-	})
-	Point.__index = Point
-	function Point.new(...)
-		local self = setmetatable({}, Point)
-		return self:constructor(...) or self
-	end
-	function Point:constructor(y, z, w)
-		if w == nil then
-			w = 3
-		end
-		self.z = z
-		self.w = w
-		self.x = 0
-		self.label = "point"
-		-- a comment on the first statement of a constructor without super()
-		self.y = y
-		print("made", self.x, self.y)
-	end
-	function Point:length()
-		return math.sqrt(self.x * self.x + self.y * self.y)
-	end
-	function Point:scaled(by)
-		self.x *= by
-		return self
-	end
-	function Point.describe()
+local Point = setmetatable({}, {
+	__tostring = function()
 		return "Point"
+	end,
+})
+Point.__index = Point
+function Point.new(y, z, w)
+	local self = setmetatable({
+		z = nil,
+		w = nil,
+		x = nil,
+		label = nil,
+		y = nil,
+	}, Point)
+	self:constructor(y, z, w)
+	return self
+end
+function Point:constructor(y, z, w)
+	if w == nil then
+		w = 3
 	end
-	function Point:helper()
-		return self.dimensions + Point.origin
-	end
-	Point["computed key"] = function(self)
-		return 1
-	end
-	function Point:quoted()
-		return 2
-	end
-	Point[10] = function(self)
-		return 10
-	end
-	Point.later = TS.async(function(self)
-		print("later")
-	end)
-	function Point:overloaded(a)
-		return a
-	end
-	function Point:toString()
-		return `Point({self.x}, {self.y})`
-	end
-	function Point:__tostring()
-		return self:toString()
-	end
-	Point.origin = 0
-	Point.dimensions = 2
-	do
-		print("static block", Point.dimensions)
-		Point.origin = 1
-	end
+	self.z = z
+	self.w = w
+	self.x = 0
+	self.label = "point"
+	-- a comment on the first statement of a constructor without super()
+	self.y = y
+	print("made", self.x, self.y)
+end
+function Point:length()
+	return math.sqrt(self.x * self.x + self.y * self.y)
+end
+function Point:scaled(by)
+	self.x *= by
+	return self
+end
+function Point.describe()
+	return "Point"
+end
+function Point:helper()
+	return self.dimensions + Point.origin
+end
+Point["computed key"] = function(self)
+	return 1
+end
+function Point:quoted()
+	return 2
+end
+Point[10] = function(self)
+	return 10
+end
+Point.later = TS.async(function(self)
+	print("later")
+end)
+function Point:overloaded(a)
+	return a
+end
+function Point:toString()
+	return `Point({self.x}, {self.y})`
+end
+function Point:__tostring()
+	return self:toString()
+end
+Point.origin = 0
+Point.dimensions = 2
+do
+	print("static block", Point.dimensions)
+	Point.origin = 1
 end
 do
 	NoConstructor = setmetatable({}, {
@@ -77,9 +81,10 @@ do
 		end,
 	})
 	NoConstructor.__index = NoConstructor
-	function NoConstructor.new(...)
+	function NoConstructor.new()
 		local self = setmetatable({}, NoConstructor)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function NoConstructor:constructor()
 		self.value = 5
@@ -96,9 +101,10 @@ do
 		end,
 	})
 	Empty.__index = Empty
-	function Empty.new(...)
+	function Empty.new()
 		local self = setmetatable({}, Empty)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function Empty:constructor()
 	end
@@ -118,9 +124,10 @@ do
 		end,
 	})
 	WithCallbacks.__index = WithCallbacks
-	function WithCallbacks.new(...)
+	function WithCallbacks.new()
 		local self = setmetatable({}, WithCallbacks)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function WithCallbacks:constructor()
 		self.callback = function()

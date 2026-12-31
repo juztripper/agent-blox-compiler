@@ -9,6 +9,13 @@ same, letter for letter.
 | --- | --- | --- |
 | `continue` inside a `switch` | leaves the switch, and the rest of the loop still runs | continues the loop |
 | `default` before other cases | the cases after it are lost | every case is there |
+| A function called above its declaration, or declared after a `return` | is nil, or is never written | is written before the first statement that may call it |
+| `declare function f` below its use | a local hides the global | the global is used |
+| `continue` in a `do … while` whose condition needs statements of its own (`++i < 5`) | skips them, so the loop may never end, or the script doesn't load | the condition is tested in full |
+| A variable named like the loop's, in a block that continues a `for` loop | its value becomes the counter, so rounds are skipped | the counter keeps its value |
+| `for (let f = () => f(); …)` | `f` is nil in the function | the function can call itself |
+| `for` loop with a class in its body whose property starts with the counter (`value = i`) | instances made later get the last value | every round has its own value |
+| A property initializer that uses a name which the constructor declares too | reads the constructor's parameter or local | reads the variable around the class |
 | `[, b] = pair()` with a `LuaTuple` | writes a global named `_` | the unused value is a local |
 | Conditional expression left of <code>\|\|</code> in a loop's bounds | <code>\|\|</code> only counts for its `else` side | the whole expression is in parentheses |
 | `list?.join()` on a list of other values than strings | an error, because the values aren't converted | converted, as without `?.` |
@@ -124,6 +131,73 @@ a name say which name it is.
   when a later argument could have a side effect, although nothing replaces them.
 - Roblox's constructors and constants (`UDim2.fromScale`, `Vector2.zero`, `Enum` items) don't put JSX attributes in
   temporary variables, because they have no side effects.
+- `new` gives an instance room for the fields that its constructors set, from three on. Otherwise its table grows with
+  each of them. In the Luau program itself, not in a live game, making an instance takes about 40 % less time.
+
+  ```lua
+  -- class Animal { hp = 100; constructor(readonly name: string, private speed = 5) {} }
+  function Animal.new(name, speed)
+  	local self = setmetatable({
+  		name = nil,
+  		speed = nil,
+  		hp = nil,
+  	}, Animal)
+  	self:constructor(name, speed)
+  	return self
+  end
+  ```
+- A `for` loop that Luau has no form of its own for is a plain `while` loop. A counter is only copied for each round if a
+  closure uses it. In the Luau program itself, not in a live game, a round costs a fifth less, and 40 % less with a
+  closure.
+
+  ```lua
+  -- roblox-ts
+  local i = 0
+  local _shouldIncrement = false
+  while true do
+  	if _shouldIncrement then
+  		i += 1
+  	else
+  		_shouldIncrement = true
+  	end
+  	if not (i < #list) then
+  		break
+  	end
+  	print(list[i + 1])
+  end
+
+  -- rbxts-rs
+  local i = 0
+  while i < #list do
+  	print(list[i + 1])
+  	i += 1
+  end
+  ```
+
+## Plainer Luau
+
+This runs as fast as roblox-ts's output, and is easier to read in a stack trace or a debugger.
+
+- A `switch` whose clauses don't run into each other is an `if … elseif … else`. The others are still a
+  `repeat … until true`. Neither copies the operand when the labels are the members of an enum.
+
+  ```lua
+  -- switch (kind) { case "a": one(); break; case "b": case "c": two(); break; default: three(); }
+  if kind == "a" then
+  	one()
+  elseif kind == "b" or kind == "c" then
+  	two()
+  else
+  	three()
+  end
+  ```
+- `ready && start()` as a statement is `if ready then start() end`, and so are `||`, `??`, `?:` and `,`. roblox-ts
+  stores each value in a local (`local _ = ready and start()`), of which a function can only have 200.
+- `const f = () => …` is `local function f() … end`. The function has its name in stack traces and in the profiler, and
+  one that calls itself needs no declaration before it.
+- The `new` of a class has the parameters of its constructor instead of `...`, and `or self` only if the constructor
+  returns a value. A class is one `local Class = setmetatable(…)`, without a block around it, unless something in it
+  needs a local: `super`, or a static property.
 
 ## TypeScript 7
 

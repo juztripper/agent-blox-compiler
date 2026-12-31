@@ -34,28 +34,26 @@ local function makeAdder(base)
 		end,
 	}
 end
-local Holder
-do
-	Holder = setmetatable({}, {
-		__tostring = function()
-			return "Holder"
+local Holder = setmetatable({}, {
+	__tostring = function()
+		return "Holder"
+	end,
+})
+Holder.__index = Holder
+function Holder.new()
+	local self = setmetatable({}, Holder)
+	self:constructor()
+	return self
+end
+function Holder:constructor()
+	self.adder = {
+		base = 2,
+		add = function(self, n)
+			return self.base + n
 		end,
-	})
-	Holder.__index = Holder
-	function Holder.new(...)
-		local self = setmetatable({}, Holder)
-		return self:constructor(...) or self
-	end
-	function Holder:constructor()
-		self.adder = {
-			base = 2,
-			add = function(self, n)
-				return self.base + n
-			end,
-		}
-		self.plain = function(n)
-			return n
-		end
+	}
+	self.plain = function(n)
+		return n
 	end
 end
 -- the ways that the type of such an object is written into a declaration

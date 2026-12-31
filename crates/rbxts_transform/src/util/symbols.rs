@@ -98,6 +98,21 @@ pub fn is_used_as_statement(expression: P<Node>) -> bool {
         // part of a for statement's header, except its condition
         Kind::ForStatement => parent.as_for_statement().condition != Some(child),
         Kind::DeleteExpression => is_used_as_statement(parent),
+        // rbxts-rs: the parts that are written as statements when the whole is one
+        Kind::VoidExpression => true,
+        Kind::ConditionalExpression => {
+            parent.as_conditional_expression().condition != child && is_used_as_statement(parent)
+        }
+        Kind::BinaryExpression => {
+            let binary = parent.as_binary_expression();
+            match binary.operator_token.kind() {
+                Kind::CommaToken => binary.left == child || is_used_as_statement(parent),
+                Kind::AmpersandAmpersandToken | Kind::BarBarToken | Kind::QuestionQuestionToken => {
+                    binary.right() == child && is_used_as_statement(parent)
+                }
+                _ => false,
+            }
+        }
         _ => false,
     }
 }

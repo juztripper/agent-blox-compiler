@@ -1,40 +1,36 @@
 -- Compiled with roblox-ts v3.0.0
-local Decorated
-do
-	Decorated = setmetatable({}, {
-		__tostring = function()
-			return "Decorated"
-		end,
-	})
-	Decorated.__index = Decorated
-	function Decorated.new(...)
-		local self = setmetatable({}, Decorated)
-		return self:constructor(...) or self
-	end
-	function Decorated:constructor()
-	end
-	Decorated.count = 1
-	do
-		Decorated.__probed = "probe"
-	end
-	Decorated = probeDecorator("probed")(Decorated) or Decorated
+local Decorated = setmetatable({}, {
+	__tostring = function()
+		return "Decorated"
+	end,
+})
+Decorated.__index = Decorated
+function Decorated.new()
+	local self = setmetatable({}, Decorated)
+	self:constructor()
+	return self
 end
-local Plain
-do
-	Plain = setmetatable({}, {
-		__tostring = function()
-			return "Plain"
-		end,
-	})
-	Plain.__index = Plain
-	function Plain.new(...)
-		local self = setmetatable({}, Plain)
-		return self:constructor(...) or self
-	end
-	function Plain:constructor()
-	end
-	Plain.count = 2
+function Decorated:constructor()
 end
+Decorated.count = 1
+do
+	Decorated.__probed = "probe"
+end
+Decorated = probeDecorator("probed")(Decorated) or Decorated
+local Plain = setmetatable({}, {
+	__tostring = function()
+		return "Plain"
+	end,
+})
+Plain.__index = Plain
+function Plain.new()
+	local self = setmetatable({}, Plain)
+	self:constructor()
+	return self
+end
+function Plain:constructor()
+end
+Plain.count = 2
 local widget = ProbeWidget.new("probed", 5)
 return {
 	Decorated = Decorated,

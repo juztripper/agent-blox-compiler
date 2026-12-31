@@ -9,17 +9,9 @@ local function reads(list, i)
 	local sum = 0
 	do
 		local k = 0
-		local _shouldIncrement = false
-		while true do
-			if _shouldIncrement then
-				k += 1
-			else
-				_shouldIncrement = true
-			end
-			if not (k < #list) then
-				break
-			end
+		while k < #list do
 			sum += list[k + 1]
+			k += 1
 		end
 	end
 	local _exp = list[1]

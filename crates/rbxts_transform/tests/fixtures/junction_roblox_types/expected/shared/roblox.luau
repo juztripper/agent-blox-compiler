@@ -17,7 +17,7 @@ end
 -- Roblox builtins (a library, a Roblox method) stay stable lookups for the evaluation order
 local function builtinLibrary(codes)
 	local i = 0
-	local same = function(a, b)
+	local function same(a, b)
 		return a == b
 	end
 	local _original = i

@@ -14,7 +14,8 @@ use crate::util::traversal::get_ancestor;
 /// Fixes roblox-ts emitting `continue` there even inside a switch: a switch is a `repeat … until true` block, so the
 /// `continue` continued that block and left the switch like `break`, and the rest of the loop body still ran. Inside a
 /// switch, this sets the switch's flag and breaks out of its block; the switch then continues the loop after its
-/// block (`transform_switch_statement`, which uses this again, so nested switches pass it on). Inside a try statement
+/// block (`transform_switch_statement`, which uses this again, so nested switches pass it on). A switch that is written
+/// as an `if … else` has no such block, so it doesn't matter here. Inside a try statement
 /// (its blocks are functions), this returns `TS.TRY_CONTINUE` from them, as roblox-ts does for a `continue` there,
 /// and the try statement continues from its own place (`transform_try_statement`, which uses this again). Labels are
 /// errors, so the loop is always the innermost one.
@@ -22,7 +23,8 @@ pub fn create_continue(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stm
     let target = node.parent().and_then(|parent| {
         get_ancestor(parent, |a| {
             tsrs_ast::is_iteration_statement(a, false)
-                || matches!(a.kind(), Kind::SwitchStatement | Kind::TryStatement)
+                || a.kind() == Kind::TryStatement
+                || a.kind() == Kind::SwitchStatement && !state.if_chain_switches.contains(&a)
                 || tsrs_ast::is_function_like(a)
         })
     });

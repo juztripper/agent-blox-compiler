@@ -43,8 +43,6 @@ local function statementCondition(bag)
 	local _value = n()
 	if _value ~= 0 and _value == _value and _value then
 		print("c")
-	else
-		local _ = nil
 	end
 end
 -- delete as a value

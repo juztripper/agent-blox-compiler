@@ -53,3 +53,38 @@ export function arrowBody() {
 	const f = () => probeLive();
 	return f;
 }
+
+// functions that are lowered before the statements that need them, with the variables that they use
+export function movedFunctions(kind: number) {
+	const before = kind + 1;
+	probeLive();
+	early(before);
+	const between = 2;
+	probeLive();
+	switch (kind) {
+		case 1: {
+			probeLive();
+			break;
+		}
+		case 2:
+			shared();
+			break;
+		case 3:
+			const own = 3;
+			probeLive();
+			function shared() {
+				probeLive();
+				return own;
+			}
+	}
+	return early(between);
+	function early(n: number) {
+		const local1 = n;
+		probeLive();
+		return nested(local1);
+	}
+	function nested(n: number) {
+		probeLive();
+		return n + between;
+	}
+}

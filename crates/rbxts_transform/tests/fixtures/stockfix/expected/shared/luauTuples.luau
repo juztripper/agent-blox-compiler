@@ -22,7 +22,7 @@ local function optionalReceiver()
 	local pair = _pair
 	return #pair
 end
-local named = function(value, key)
+local function named(value, key)
 	return value * 2, key
 end
 local function severalResultsOfACallback()

@@ -42,12 +42,12 @@ local function drain(map)
 	return steps
 end
 local function predicates(list)
-	local isLarge = function(value)
+	local function isLarge(value)
 		if value > 1 then
 			return true
 		end
 	end
-	local unsure = function(value)
+	local function unsure(value)
 		return if value > 1 then 1 else nil
 	end
 	-- ▼ ReadonlyArray.filter ▼

@@ -72,7 +72,8 @@ do
 	Sub.__index = Sub
 	function Sub.new(...)
 		local self = setmetatable({}, Sub)
-		return self:constructor(...) or self
+		self:constructor(...)
+		return self
 	end
 	function Sub:constructor(...)
 		super.constructor(self, ...)

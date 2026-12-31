@@ -11,9 +11,10 @@ do
 		__index = super,
 	})
 	Sub.__index = Sub
-	function Sub.new(...)
+	function Sub.new(value)
 		local self = setmetatable({}, Sub)
-		return self:constructor(...) or self
+		self:constructor(value)
+		return self
 	end
 	function Sub:constructor(value)
 		super.constructor(self, value)

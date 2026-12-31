@@ -34,7 +34,6 @@ local captured = (function()
 	return _condition_1
 end)()
 -- probe: before the root statement
-local _ = nil
 local late = { "probe#1", "probe#2" }
 local stamped = "src/shared/calls.ts:19:24"
 local built = "fixture #1/1"

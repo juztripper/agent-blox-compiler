@@ -16,7 +16,6 @@ local c3 = o[key()](o, 5, 6)
 local _fn_1 = o[k]
 local _exp = f(7)
 k = "n"
-local _ = k
 local c4 = _fn_1(o, _exp, 8)
 return {
 	c1 = c1,

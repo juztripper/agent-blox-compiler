@@ -10,8 +10,9 @@ use crate::nodes::binding::transform_array_assignment_pattern::transform_array_a
 use crate::nodes::binding::transform_object_assignment_pattern::transform_object_assignment_pattern;
 use crate::nodes::binding::transform_optimized_array_assignment_pattern::transform_optimized_array_assignment_pattern;
 use crate::nodes::expressions::transform_expression::transform_expression;
+use crate::nodes::statements::transform_expression_statement::transform_expression_statement_inner;
 use crate::nodes::transform_initializer::transform_initializer;
-use crate::nodes::transform_logical::transform_logical;
+use crate::nodes::transform_logical::{transform_logical, transform_logical_statement};
 use crate::nodes::transform_logical_or_coalescing_assignment_expression::transform_logical_or_coalescing_assignment_expression;
 use crate::nodes::transform_writable::{transform_writable_assignment, transform_writable_expression};
 use crate::shared::diagnostics::errors;
@@ -85,6 +86,17 @@ fn try_transform_optimized_object_assignment_pattern(
     true
 }
 
+/// rbxts-rs: `left, right`, with the left side as a statement. roblox-ts takes its value: `local _original = i` for the
+/// `i++` of `i++, j++`.
+pub fn transform_comma(state: &mut TransformState<'_>, prereqs: &mut Prereqs, left: P<Node>, right: P<Node>) -> Expr {
+    prereqs.push_list(transform_expression_statement_inner(state, left));
+    if is_used_as_statement(right) {
+        prereqs.push_list(transform_expression_statement_inner(state, right));
+        return Expr::None;
+    }
+    transform_expression(state, prereqs, right)
+}
+
 /// `transformBinaryExpression`
 pub fn transform_binary_expression(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>) -> Expr {
     let binary = node.as_binary_expression();
@@ -105,7 +117,15 @@ pub fn transform_binary_expression(state: &mut TransformState<'_>, prereqs: &mut
 
     // logical
     if matches!(operator_kind, Kind::AmpersandAmpersandToken | Kind::BarBarToken | Kind::QuestionQuestionToken) {
-        return transform_logical(state, prereqs, node);
+        return if is_used_as_statement(node) {
+            transform_logical_statement(state, prereqs, operator_kind, left_node, right_node)
+        } else {
+            transform_logical(state, prereqs, node)
+        };
+    }
+
+    if operator_kind == Kind::CommaToken {
+        return transform_comma(state, prereqs, left_node, right_node);
     }
 
     // rbxts-rs: an assignment to `receiver.key` a plugin claims (docs/design.md, "Plugins")
