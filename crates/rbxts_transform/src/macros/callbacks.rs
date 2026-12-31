@@ -5,7 +5,7 @@
 
 use rbxts_luau::evaluation::node::{LuauNode, for_each_child};
 use rbxts_luau::{
-    AnyIdentifier, AssignmentOperator, BinaryOperator, CallExpression, Expr, FunctionExpression, Stmt,
+    AnyIdentifier, AssignmentOperator, BinaryOperator, CallExpression, Expr, ForStatement, FunctionExpression, Stmt,
     TemporaryIdentifier, UnaryOperator, create,
 };
 use rustc_hash::FxHashMap;
@@ -325,18 +325,23 @@ impl InlineCallback {
         body.append(&mut the_loop.statements);
         the_loop.statements = body;
 
-        if let [AnyIdentifier::Temporary(key), _] = &the_loop.ids[..] {
-            let mut uses_key = false;
-            for statement in &the_loop.statements {
-                find_id(LuauNode::Stmt(statement), key.id, &mut uses_key);
-            }
-            if !uses_key {
-                the_loop.ids[0] = temp_id("").into();
-            }
-        }
+        drop_unused_key(the_loop);
         if grows {
             let Stmt::For(the_loop) = all.remove(position) else { unreachable!() };
             all.splice(position..position, end_at_first_length(*the_loop));
+        }
+    }
+}
+
+/// `for _, value in list` where nothing uses the key.
+pub fn drop_unused_key(the_loop: &mut ForStatement) {
+    if let [AnyIdentifier::Temporary(key), _] = &the_loop.ids[..] {
+        let mut uses_key = false;
+        for statement in &the_loop.statements {
+            find_id(LuauNode::Stmt(statement), key.id, &mut uses_key);
+        }
+        if !uses_key {
+            the_loop.ids[0] = temp_id("").into();
         }
     }
 }

@@ -7,5 +7,6 @@ return {
 		{ call = "errorLevel", expect = true },
 		{ call = "reduced", args = { { 2, 5, 2 } }, expect = { 9, 5, 9, 2, 0, 2, 7, 81 } },
 		{ call = "firstTwo", args = { { 5, 6, 7 } }, expect = { 5, 6 } },
+		{ call = "filled", args = { { 3, 4 } }, expect = { 9, 1, true, 2, 8 } },
 	},
 }

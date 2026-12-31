@@ -83,3 +83,13 @@ export function reduced(list: ReadonlyArray<number>) {
 export function firstTwo(list: ReadonlyArray<number>) {
 	return list.filter((_, i) => i < 2);
 }
+
+// the loop of `map` fills the map or set itself
+export function filled(list: ReadonlyArray<number>) {
+	const squares = new Map(list.map((x) => [x, x * x]));
+	const places = new Map(list.map((x, i) => [`n${x}`, i] as const));
+	const halves = new Set(list.map((x) => x / 2));
+	const doubled = (x: number): [number, number] => [x, x * 2];
+	const byFunction = new Map(list.map(doubled));
+	return [squares.get(3), places.get("n4"), halves.has(1.5), halves.size(), byFunction.get(4)];
+}

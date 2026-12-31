@@ -35,7 +35,7 @@ just ci       # run every check
 ```
 
 Further reading: [internals](docs/internals.md), [design](docs/design.md),
-[comparing with roblox-ts](docs/comparing.md) and [updating tsrs](docs/tsrs.md).
+[comparing with roblox-ts](docs/comparing.md), [ideas for faster Luau](docs/luau-ideas.md) and [updating tsrs](docs/tsrs.md).
 
 A push to `main` tests the compiler on every system and builds, installs and tries its programs. To publish a version, set it in
 `Cargo.toml`, run `cargo check` so that `Cargo.lock` follows, push, and when all is green draft a release on GitHub with the tag

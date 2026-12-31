@@ -244,6 +244,45 @@ local function firstTwo(list)
 	-- ▲ ReadonlyArray.filter ▲
 	return _newValue
 end
+-- the loop of `map` fills the map or set itself
+local function filled(list)
+	local squares = {}
+	for _, x in list do
+		squares[x] = x * x
+	end
+	local places = {}
+	for _k, x in list do
+		local i = _k - 1
+		places[`n{x}`] = i
+	end
+	local halves = {}
+	for _, x in list do
+		halves[x / 2] = true
+	end
+	local function doubled(x)
+		return { x, x * 2 }
+	end
+	-- ▼ ReadonlyArray.map ▼
+	local _newValue = table.create(#list)
+	for _k, _v in list do
+		_newValue[_k] = doubled(_v, _k - 1, list)
+	end
+	-- ▲ ReadonlyArray.map ▲
+	local byFunction = {}
+	for _, _v in _newValue do
+		byFunction[_v[1]] = _v[2]
+	end
+	local _exp = squares[3]
+	local _exp_1 = places.n4
+	local _exp_2 = halves[1.5] ~= nil
+	-- ▼ ReadonlySet.size ▼
+	local _size = 0
+	for _ in halves do
+		_size += 1
+	end
+	-- ▲ ReadonlySet.size ▲
+	return { _exp, _exp_1, _exp_2, _size, byFunction[4] }
+end
 return {
 	outerUnderscore = outerUnderscore,
 	writtenUnderscore = writtenUnderscore,
@@ -252,4 +291,5 @@ return {
 	errorLevel = errorLevel,
 	reduced = reduced,
 	firstTwo = firstTwo,
+	filled = filled,
 }

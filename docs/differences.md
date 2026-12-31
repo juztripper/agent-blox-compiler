@@ -156,6 +156,7 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
 - **Values that nobody takes.** `ready && start()` as a statement is `if ready then start() end`, and so are `||`, `??`,
   `?:` and `,`, also in `list.forEach((item) => ready && start(item))`, whose callback returns to nobody. roblox-ts
   stores each value in a local (`local _ = ready and start()`), of which a function can only have 200.
+  `onClick={() => void buy()}` has no `return nil`, because its type says that nobody takes a value.
 - **Variables.** `const ids = list.map(…)` builds `ids`, instead of `_newValue` with `local ids = _newValue` after it,
   unless something in between has that name. `{ name, ids: list.map(…) }` stays one table: the loop goes before it. Only
   where that could change the fields before it, the table is filled field by field.
@@ -267,6 +268,8 @@ Times are from a live game, or from Luau's own command line program where it say
   	lefts[_k] = item.left
   end
   ```
+- `new Map(list.map((item) => [item.id, item]))` and `new Set(list.map(…))` are filled in that loop. Without a list of
+  pairs between them this takes a third to half of the time (Luau alone).
 - `[...list]` is `table.move(list, 1, #list, 1, {})`, and `[...list, item]` starts with a table of its full size:
 
   ```lua

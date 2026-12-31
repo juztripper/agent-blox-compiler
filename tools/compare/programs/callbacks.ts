@@ -1496,3 +1496,24 @@ const l = [1]; try { l.reduce((s, x) => { error("lvl", 2); return s + x; }, 0); 
 
 //@ reduce: unused names
 print([5, 6, 7].filter((_, i) => i < 2).join(), [5, 6].find((_x, i) => i === 1), [5, 6].map((_, i) => i).join(), [1, 2].findIndex((_, i) => i === 1), [3, 4].filter((_) => true).join(), [3, 4].filter((_v) => _v > 3).join()); const _ = 4; print([1, 5].filter((x) => x > _).join(), [1, 5].filter((_, i) => i > 0).join(), _);
+
+//@ from map: map
+//= kept: a ReadonlyMap constructor exists in Roblox only
+interface P { id: string; n: number } const ps: P[] = [{ id: "a", n: 1 }, { id: "b", n: 2 }]; const byId = new Map(ps.map((p) => [p.id, p] as const)); print(byId.size(), byId.get("b")!.n); const m2 = new Map(ps.map((p, i) => [p.id, i])); print(m2.get("b")); const s = new Set(ps.map((p) => p.n)); print(s.has(2), s.size()); print(new Set(ps.map((p) => p.id)).has("z"), new ReadonlyMap(ps.map((p) => [p.n, p.id])).get(1));
+
+//@ from map: other shapes
+const l = [1, 2]; const pair = (x: number): [number, string] => [x, `v${x}`]; const a = new Map(l.map(pair)); print(a.get(2)); const b = new Map(l.map((x) => pair(x))); print(b.get(1)); const c = new Map(l.filter((x) => x > 1).map((x) => [x, x * 2])); print(c.get(2), c.size()); const d = new Set(l.map((x) => { const y = x * 3; return y; })); print(d.has(6)); const e = new Map([...l.map((x) => [x, 1] as [number, number]), [9, 9]]); print(e.get(9)); const long = new Map(l.map((x) => { print(x, x + 1, x + 2, x + 3, x + 4, x + 5, x + 6, x + 7, x + 8, x + 9, x + 10, x + 11, x + 12, x + 13, x + 14, x + 15); return [x, 1] as [number, number]; })); print(long.size());
+
+//@ from map: uses
+const l = [1, 2]; let m = new Map([[5, 5]]); m = new Map(l.map((x) => [x, (m.get(5) ?? 0) + x])); print(m.get(1), m.size()); let s = new Set([1]); s = new Set(l.map((x) => (s.has(x) ? 10 : 20))); print(s.has(10), s.has(20)); const f = (k: Map<number, number>) => k.size(); print(f(new Map(l.map((x) => [x, x]))), [...new Set(l.map((x) => x % 1))].size()); const w = new WeakMap(l.map((x) => [{ x }, x])); print(typeIs(w, "table"));
+
+//@ from map: inner
+//= fixed: values that the callback adds are not visited
+const l = [1, 2]; const g = new Map(l.map((x) => [x, new Map(l.map((y) => [y, x * y]))])); print(g.get(2)!.get(2)); const h = new Map(l.map((x) => [x, l.map((y) => y + x)])); print(h.get(2)!.join()); const q = new Set(l.map((x) => new Set(l.map((y) => y + x)).size())); print(q.has(2)); const grow = [1, 2]; print(new Map(grow.map((x) => { if (grow.size() < 9) grow.push(x); return [x, 1] as const; })).size(), grow.size()); const cbs = [() => 1, () => 2]; print(new Set(cbs.map((c) => c())).has(2));
+
+//@ from map: keys twice
+//= kept: a map holds no `undefined`
+const l = [1, 2, 1]; const m = new Map(l.map((x, i) => [x, i])); print(m.get(1), m.size()); const o = [{ k: "a", v: 1 }, { k: "a", v: 2 }]; print(new Map(o.map(({ k, v }) => [k, v])).get("a")); const optional = [{ k: "a" as string, v: undefined as number | undefined }]; print(new Map(optional.map(({ k, v }) => [k, v])).size());
+
+//@ void arrows
+const log = new Array<string>(); const buy = (x: number) => { log.push(`b${x}`); return x; }; const h: { a: (n: number) => void; b?: () => void } = { a: (n) => void buy(n), b: () => void buy(9) }; h.a(1); h.b?.(); const each = (f: () => void) => f(); each(() => void buy(3)); const g: () => undefined = () => void buy(4); print(g()); const u: () => unknown = () => void buy(5); print(u()); const lst = new Array<defined>(); lst.push((u() ?? 1) as defined); print(lst.size()); [1, 2].forEach((x) => void buy(x)); print(log.join()); const t = task.spawn(() => void buy(7));  const v = () => void buy(8); print(tostring(v()));
