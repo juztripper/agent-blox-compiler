@@ -11,6 +11,7 @@ use crate::nodes::transform_parameters::{TransformedParameters, transform_parame
 use crate::nodes::transform_property_name::transform_property_name;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::diagnostics::errors;
+use crate::util::async_functions::assign_field;
 use crate::util::is_method::is_method;
 use crate::util::pointer::{Pointer, assign_to_map_pointer};
 use crate::util::traversal::has_syntactic_modifier;
@@ -91,6 +92,10 @@ pub fn transform_method_declaration(
     if is_async {
         let callee = state.ts(node, "async");
         expression = create::call(callee, vec![expression]);
+        if !matches!(ptr.value, Expr::Map(_)) && matches!(name, Expr::String(_)) {
+            result.extend(assign_field(ptr.value.clone(), name, expression));
+            return result;
+        }
     }
 
     // we have to use `class[name] = function()`

@@ -3,6 +3,7 @@
 pub mod add_index_diagnostics;
 pub mod add_one_if_array_type;
 pub mod array_binding_pattern_contains_hoists;
+pub mod async_functions;
 pub mod binding;
 pub mod break_if;
 pub mod check_variable_hoist;

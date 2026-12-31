@@ -8,12 +8,13 @@ local function deletes(bag)
 	local removed = true
 	return removed
 end
-local awaits = TS.async(function(p)
+local function awaits(p)
 	local a = TS.await(p)
 	local b = TS.await(p)
 	TS.await(p)
 	return a + b
-end)
+end
+local awaits = TS.async(awaits)
 local function tagged(a, b)
 	local plain = tag({ "plain text" })
 	local withValues = tag({ "a ", " b ", " end" }, a, b)
@@ -28,7 +29,7 @@ next A `tick`]] })
 	local ordered = tag({ "", " ", " ", "" }, _exp, _original, i)
 	return plain .. withValues .. escapes .. member .. called .. ordered
 end
-local dynamicImport = TS.async(function()
+local function dynamicImport()
 	local promise = TS.Promise.new(function(resolve)
 		resolve(TS.import(script, game:GetService("ReplicatedStorage"), "shared", "conditional"))
 	end)
@@ -36,7 +37,8 @@ local dynamicImport = TS.async(function()
 		resolve(TS.import(script, game:GetService("ReplicatedStorage"), "shared", "generators"))
 	end))
 	print(promise, mod)
-end)
+end
+local dynamicImport = TS.async(dynamicImport)
 return {
 	deletes = deletes,
 	awaits = awaits,

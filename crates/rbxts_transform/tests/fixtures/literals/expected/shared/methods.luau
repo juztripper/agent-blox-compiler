@@ -48,9 +48,10 @@ end
 _object["bad name"] = function(self)
 	return 3
 end
-_object.later = TS.async(function(self)
+function _object:later()
 	return 4
-end)
+end
+_object.later = TS.async(_object.later)
 _object["end"] = true
 local afterSpread = _object
 return {

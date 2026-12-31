@@ -71,7 +71,7 @@ local function unknownValue()
 		return e
 	end
 end
-local awaited = TS.async(function()
+local function awaited()
 	local caught = {}
 	for _, reason in { "not found", 5 } do
 		local _success, e = pcall(function()
@@ -96,7 +96,8 @@ local awaited = TS.async(function()
 		end
 	end
 	return caught
-end)
+end
+local awaited = TS.async(awaited)
 local function generator()
 	local function failing(value)
 		return TS.makeGenerator(function(_yield)

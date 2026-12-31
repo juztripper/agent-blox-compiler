@@ -17,6 +17,7 @@ use crate::shared::diagnostics::errors;
 use crate::util::array_binding_pattern_contains_hoists::{
     array_binding_pattern_contains_hoists, array_like_expression_contains_spread,
 };
+use crate::util::async_functions::declare_async_function;
 use crate::util::binding::name_from_type::name_from_type;
 use crate::util::binding::object_accessor::object_accessor;
 use crate::util::binding::transform_binding_pattern::transform_binding_pattern;
@@ -75,6 +76,15 @@ pub fn transform_variable(
             let localize = !is_hoisted;
             prereqs.push(create::function_declaration(localize, left.clone(), parameters, has_dot_dot_dot, statements));
             return left;
+        }
+        Some(value) if !is_symbol_mutable(state, symbol) => {
+            match declare_async_function(left.clone(), value, !is_hoisted, calls_itself) {
+                Ok(statements) => {
+                    prereqs.push_list(statements.into());
+                    return left;
+                }
+                Err(value) => Some(value),
+            }
         }
         right => right,
     };

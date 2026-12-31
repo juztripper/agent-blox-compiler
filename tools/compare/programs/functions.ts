@@ -391,3 +391,23 @@ use(item, [1, 2]);
 const { stats: { hp, armor }, id, ...rest } = item;
 print(hp, armor, id, next(rest)[0]);
 for (const { id, stats: { hp: _item } } of [item]) print(id, _item);
+//@ async functions of every kind
+const mark = (value: string) => <T extends object>(target: T, key: string) => print(value, key);
+const early = () => later(1);
+async function later(value: number): Promise<number> { return value > 3 ? value : later(value + 1); }
+const list = [1, 2].map(value => { const each = async () => value; return each; });
+class Base { async load(value: number) { return `base ${value}`; } }
+class Loader extends Base {
+	count = 1;
+	readonly field = async (value: number) => value + this.count;
+	static fixed = async () => "fixed";
+	@mark("load") async load(value: number) { return `${await super.load(value)} loader`; }
+	static async make() { return new this(); }
+}
+(async () => {
+	print(await early(), await list[1](), await Loader.fixed());
+	const loader = await Loader.make();
+	print(await loader.load(1), await loader.field(5));
+	const read = async ({ count }: Loader) => count;
+	print(await read(loader));
+})();

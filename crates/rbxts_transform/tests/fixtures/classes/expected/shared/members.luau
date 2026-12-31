@@ -34,9 +34,10 @@ function Members:generator()
 		return 1
 	end)
 end
-Members.staticAsync = TS.async(function(self)
+function Members:staticAsync()
 	return 1
-end)
+end
+Members.staticAsync = TS.async(Members.staticAsync)
 function Members:staticGenerator()
 	return TS.makeGenerator(function(_yield)
 		return 2

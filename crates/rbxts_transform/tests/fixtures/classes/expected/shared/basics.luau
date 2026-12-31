@@ -56,9 +56,10 @@ end
 Point[10] = function(self)
 	return 10
 end
-Point.later = TS.async(function(self)
+function Point:later()
 	print("later")
-end)
+end
+Point.later = TS.async(Point.later)
 function Point:overloaded(a)
 	return a
 end

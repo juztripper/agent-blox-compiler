@@ -174,6 +174,9 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   profiler, and one that calls itself needs no declaration before it. One that is assigned has a name too:
   `function self.onHit(part)` is `self.onHit = function(part)` in Luau. `return;` in a function that returns nothing is
   `return`.
+  An `async` function is declared first, `local function load(id) … end`, and then `local load = TS.async(load)`, so that
+  it has its name too. Those in an object literal (`{ async load() {} }`) or an argument have none, and in a function or
+  file with more than about 90 of them they stay in the call, because each takes one more of Luau's 200 locals.
 - **Classes.** `new` has the parameters of the constructor instead of `...`, and `or self` only if the constructor
   returns a value. A class is one `local Class = setmetatable(…)`, without a block around it, unless something in it
   needs a local, such as `super`. The comments of its members are in the output, as those of statements are.

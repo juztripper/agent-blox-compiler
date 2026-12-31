@@ -94,13 +94,14 @@ local makers = {
 		return 1, add
 	end,
 }
-local later = TS.async(function()
+local function later()
 	return {
 		add = function(self, n)
 			return n
 		end,
 	}
-end)
+end
+local later = TS.async(later)
 local Tools = {}
 do
 	local _container = Tools

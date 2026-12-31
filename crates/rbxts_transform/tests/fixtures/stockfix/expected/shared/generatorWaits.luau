@@ -85,7 +85,7 @@ local function delegated()
 	end
 	return _array
 end
-local inAsync = TS.async(function()
+local function inAsync()
 	local values = {}
 	local _next = slow().next
 	while true do
@@ -98,7 +98,8 @@ local inAsync = TS.async(function()
 		TS.await(TS.Promise.delay(0))
 	end
 	return values
-end)
+end
+local inAsync = TS.async(inAsync)
 local function throwsAfterWait()
 	local function failing()
 		return TS.makeGenerator(function(_yield)

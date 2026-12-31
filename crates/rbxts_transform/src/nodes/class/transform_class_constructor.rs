@@ -15,6 +15,7 @@ use crate::nodes::transform_property_name::transform_property_name;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
+use crate::util::async_functions::assign_field;
 use crate::util::function_order::{declared_names, order_functions};
 use crate::util::get_declared_variables::get_declared_variables_from_binding_name;
 use crate::util::symbols::{get_extends_node, readable_name};
@@ -47,11 +48,7 @@ fn transform_property_initializers(state: &mut TransformState<'_>, node: P<Node>
         let right = transform_expression(state, &mut right_prereqs, initializer);
         statements.extend(right_prereqs.statements);
 
-        statements.push(create::assignment(
-            create::computed_index(globals::self_(), index),
-            AssignmentOperator::Assign,
-            right,
-        ));
+        statements.extend(assign_field(globals::self_(), index, right));
     }
     statements
 }

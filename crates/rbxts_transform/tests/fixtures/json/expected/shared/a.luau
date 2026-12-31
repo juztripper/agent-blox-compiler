@@ -7,12 +7,13 @@ local speed = _data_json.speed
 local nested = _data_json.nested
 local settings = TS.import(script, game:GetService("ReplicatedStorage"), "config", "settings")
 -- exported functions first: TypeScript 5 lists them first in the export table, TypeScript 7 in source order
-local load = TS.async(function()
+local function load()
 	local lazy = TS.await(TS.Promise.new(function(resolve)
 		resolve(TS.import(script, game:GetService("ReplicatedStorage"), "shared", "data"))
 	end))
 	return lazy.default.name
-end)
+end
+local load = TS.async(load)
 local first = list[1] + data.speed
 local named = speed + (if nested.on then 1 else 0)
 local gravity = settings.gravity

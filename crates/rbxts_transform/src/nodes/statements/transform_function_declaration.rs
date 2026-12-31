@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use rbxts_luau::{AssignmentOperator, Expr, Stmt, create};
+use rbxts_luau::{Expr, Stmt, create};
 use tsrs_ast::{ModifierFlags, Node};
 use tsrs_core::P;
 
-use crate::classes::prereqs::as_any_identifier;
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::transform_parameters::{TransformedParameters, transform_parameters};
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::diagnostics::errors;
+use crate::util::async_functions::declare_async_function;
 use crate::util::evaluation::effects::get_function_effects;
 use crate::util::traversal::has_syntactic_modifier;
 use crate::util::wrap_statements_as_generator::transform_generator_body;
@@ -57,12 +57,8 @@ pub fn transform_function_declaration(state: &mut TransformState<'_>, node: P<No
 
     if is_async {
         let callee = state.ts(node, "async");
-        let right = create::call(callee, vec![create::function(parameters, has_dot_dot_dot, statements)]);
-        if localize {
-            vec![create::local(as_any_identifier(name), Some(right))]
-        } else {
-            vec![create::assignment(name, AssignmentOperator::Assign, right)]
-        }
+        let value = create::call(callee, vec![create::function(parameters, has_dot_dot_dot, statements)]);
+        declare_async_function(name, value, localize, false).expect("it is an async function").into()
     } else {
         vec![create::function_declaration(localize, name, parameters, has_dot_dot_dot, statements)]
     }

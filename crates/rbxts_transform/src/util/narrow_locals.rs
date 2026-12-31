@@ -1,6 +1,6 @@
 //! rbxts-rs: a function may have 200 locals, and an expression that needs statements (`get()?.a?.b`, `list.map(…)`) leaves
 //! some behind that nobody reads again. Where a function comes close to the limit, these get a `do … end` with the
-//! statement that they are for. Other functions stay as they are, which is easier to read.
+//! statement that they are for, and async functions lose their names. Other functions stay as they are, which is easier to read.
 
 use rbxts_luau::evaluation::node::{LuauNode, for_each_child};
 use rbxts_luau::{AnyIdentifier, Assignment, AssignmentOperator, ElseBody, Expr, IfStatement, Stmt, create};
@@ -8,6 +8,7 @@ use rustc_hash::FxHashMap;
 
 use crate::plugins::luau_walk::{Visit, walk_statements};
 use crate::plugins::spill::is_crowded;
+use crate::util::async_functions::join_async_functions;
 
 /// The index of the last statement of a list that uses each temporary. `usize::MAX`: something after the list does.
 type LastUses = FxHashMap<u32, usize>;
@@ -88,6 +89,7 @@ fn group_at(statements: &[Stmt], first: usize, uses: &LastUses) -> Option<Group>
 
 /// Puts the groups of a list into blocks, and notes where each of its statements is then.
 fn narrow_list(statements: &mut Vec<Stmt>, after: Option<&Expr>) -> Vec<usize> {
+    let joined = join_async_functions(statements);
     let mut uses = LastUses::default();
     for (index, statement) in statements.iter().enumerate() {
         note_uses(LuauNode::Stmt(statement), index, &mut uses);
@@ -133,7 +135,7 @@ fn narrow_list(statements: &mut Vec<Stmt>, after: Option<&Expr>) -> Vec<usize> {
         places.extend(std::iter::repeat_n(statements.len(), last + 1 - first));
         statements.push(create::do_stmt(group));
     }
-    places
+    joined.into_iter().map(|at| places[at]).collect()
 }
 
 /// [`narrow_list`] for a block and the blocks in it, but not the functions.

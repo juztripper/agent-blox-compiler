@@ -336,7 +336,7 @@ local function tuple(x)
 	local first, second, third = pair()
 	return { first, second == nil, third == nil, select("#", pair()) }
 end
-local inAsync = TS.async(function(x)
+local function inAsync(x)
 	local _success, _result = pcall(function()
 		TS.await(TS.Promise.delay(0))
 		if x == 1 then
@@ -350,7 +350,8 @@ local inAsync = TS.async(function(x)
 		return e
 	end
 	return _result
-end)
+end
+local inAsync = TS.async(inAsync)
 local function inGenerator()
 	local function numbers()
 		return TS.makeGenerator(function(_yield)
