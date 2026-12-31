@@ -21,6 +21,9 @@ pub struct DiagnosticService {
     pub diagnostics: Vec<P<Diagnostic>>,
     /// rbxts-rs: the diagnostics reported once per compilation, with their keys ([`drop_reported_earlier`]).
     pub once: Vec<(ReportOnce, P<Diagnostic>)>,
+    /// rbxts-rs: the ones among `diagnostics` that can follow from an error of the checker (about a value whose type it
+    /// could not find out, or a crash): a build that failed the check leaves them out.
+    pub follow_ups: Vec<P<Diagnostic>>,
 }
 
 impl DiagnosticService {

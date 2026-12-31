@@ -34,10 +34,10 @@ A build with an error writes nothing.
 
 ### Errors
 
-As in roblox-ts, plugins run on every file before anything is checked, and an error of theirs is reported alone. After
-that, files are checked and transformed in the order of their imports, and the first file with an error is the last one
-that roblox-ts's own errors are reported for (`compile::first_error_cut`). If the compiler types are missing, only that
-is reported.
+Every error of a build is reported at once: TypeScript's, and roblox-ts's and the plugins' of each file that TypeScript
+found nothing wrong with. What only follows from another error is left out: a file with a type error is not
+transformed, an error about a value whose type TypeScript could not find out is not reported beside that one
+(`DiagnosticService::follow_ups`), and errors in the tsconfig or missing compiler types are reported alone.
 
 ### Packages behind a link
 

@@ -204,12 +204,11 @@ fn a_context_sensitive_yield_differs_from_stock_as_documented() {
     assert_eq!(ours, headers(&stock));
 }
 
-/// roblox-ts's `compileFiles` adds every file's checker diagnostics but transforms file by file, in transform order,
-/// and transforms nothing after the first error: `b.ts`'s roblox-ts error and `d.ts`'s checker error are reported,
-/// `c.ts`'s roblox-ts error is not (it comes after `b.ts`'s).
+/// The errors of every file at once: roblox-ts's in `b.ts` and `c.ts`, the checker's in `d.ts`. roblox-ts stops at the
+/// first file with one of its own.
 #[test]
-fn diagnostics_stop_at_the_first_file_with_an_error_as_stock() {
-    same_diagnostics_as_stock("diagnostics_first_error");
+fn the_errors_of_every_file_are_reported() {
+    diagnostics_as_expected("diagnostics_every_file");
 }
 
 /// A type-root package without declarations, with `"types": ["*"]` (every type root package, stock's rule without

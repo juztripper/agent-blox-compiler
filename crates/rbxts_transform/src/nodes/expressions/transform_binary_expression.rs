@@ -233,7 +233,7 @@ pub fn transform_binary_expression(state: &mut TransformState<'_>, prereqs: &mut
         let right_ok = is_definitely_type(state, right_type, &[&is_string_type])
             || is_definitely_type(state, left_type, &[&is_number_type]);
         if !left_ok || !right_ok {
-            state.add_diagnostic(errors::no_non_number_string_relation_operator(node));
+            state.add_type_diagnostic(errors::no_non_number_string_relation_operator(node), &[left_type, right_type]);
         }
     }
 

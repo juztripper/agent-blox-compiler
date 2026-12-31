@@ -29,6 +29,9 @@ same, letter for letter.
 
 ## Clearer errors
 
+A build reports the errors of every file, type errors and roblox-ts's own together. roblox-ts stops at the first file
+with an error of its own.
+
 Errors about the project say which file and folder they are about, and what to change. This is what a missing runtime
 folder looks like in roblox-ts and here:
 

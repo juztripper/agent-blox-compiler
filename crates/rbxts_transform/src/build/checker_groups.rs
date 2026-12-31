@@ -42,15 +42,11 @@ pub(crate) struct GroupPlugins<'a, 'p> {
     pub active: &'a [ActivePlugin<'p>],
     pub shared: &'a [ErasedShared],
     pub env: &'a Arc<EnvSnapshot>,
-    /// The checker's diagnostics of each file (warnings and suggestions only: an error stops the build first, but
-    /// for a build with a MacroManager error, `partial_macros`).
+    /// The checker's diagnostics of each file (warnings and suggestions only: a file with an error is not transformed).
     pub file_diagnostics: &'a FxHashMap<P<SourceFile>, Vec<P<Diagnostic>>>,
     /// Each program file's [`rbxts_plugin::FileIndex`] (its place in the transform order).
     pub file_indices: &'a FxHashMap<P<SourceFile>, FileIndex>,
     pub claims_all: bool,
-    /// The MacroManager is missing symbols (`"types": []`, outdated compiler types): transform with the ones it has,
-    /// for the plugins' diagnostics (`BuildSession::run` reports that error instead of the rest).
-    pub partial_macros: bool,
 }
 
 /// What the transform of a build's files gave.
@@ -169,7 +165,6 @@ fn run_group(
     let mut output = GroupOutput { files: Vec::with_capacity(files.len()), hook_times: None, setup_fatal: None };
     let macro_manager = match MacroManager::new(checker) {
         Ok(manager) => manager,
-        Err(_) if plugins.is_some_and(|p| p.partial_macros) => MacroManager::partial(checker),
         Err(error) => {
             output.setup_fatal = Some(error.messages);
             return output;

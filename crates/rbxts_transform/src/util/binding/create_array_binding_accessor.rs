@@ -380,6 +380,6 @@ pub fn create_array_binding_accessor(
         return BindingAccessor::Unsupported;
     }
 
-    state.add_diagnostic(errors::no_unsupported_iteration(node));
+    state.add_type_diagnostic(errors::no_unsupported_iteration(node), &[t]);
     BindingAccessor::Unsupported
 }

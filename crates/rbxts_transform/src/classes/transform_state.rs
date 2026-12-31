@@ -155,17 +155,18 @@ impl<'a> TransformState<'a> {
         self.diagnostics.add_diagnostic(diagnostic);
     }
 
+    /// rbxts-rs: an error about values of the types `types`. One of them is TypeScript's error type when the checker
+    /// failed where the value comes from: then this error only follows from that one.
+    pub fn add_type_diagnostic(&mut self, diagnostic: P<Diagnostic>, types: &[P<Type>]) {
+        if types.contains(&crate::util::types::get_error_type(self.checker)) {
+            self.diagnostics.follow_ups.push(diagnostic);
+        }
+        self.diagnostics.add_diagnostic(diagnostic);
+    }
+
     /// rbxts-rs: a compiler bug at `node`; the file is not written.
     pub fn internal_error(&mut self, node: P<Node>, message: &str) {
         self.diagnostics.add_diagnostic(internal_error(node, message));
-    }
-
-    /// rbxts-rs: a plugin's misuse of the seam (or a hook that failed) at `node`, an internal error the build
-    /// counts as the plugin's (`compile::first_error_cut`); the file is not written.
-    pub fn plugin_internal_error(&mut self, node: P<Node>, message: &str) {
-        let diagnostic = internal_error(node, message);
-        self.diagnostics.add_diagnostic(diagnostic);
-        self.plugin_file.plugin_failures.push(diagnostic);
     }
 
     // --- try statements ---
