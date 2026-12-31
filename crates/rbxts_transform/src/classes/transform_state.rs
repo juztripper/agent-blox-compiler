@@ -104,6 +104,9 @@ pub struct TransformState<'a> {
     /// rbxts-rs: the arrow functions `(item) => expression` whose value nobody takes: the callbacks of `forEach`.
     pub unused_results: FxHashSet<P<Node>>,
     get_type_cache: FxHashMap<P<Node>, P<Type>>,
+    /// rbxts-rs: the function that sets the properties of the class, for each `super(…)` of the constructor to call after
+    /// it. None where they follow the only `super(…)`.
+    pub after_super: Option<TemporaryIdentifier>,
     /// rbxts-rs: which lists each function adds to, for those that were asked about.
     pub growth_by_function: FxHashMap<P<Node>, Rc<Growth>>,
     /// `usesRuntimeLib`: the file needs the `TS` import.
@@ -167,6 +170,7 @@ impl<'a> TransformState<'a> {
             is_hoisted: FxHashMap::default(),
             self_references: FxHashSet::default(),
             statement_orders: FxHashMap::default(),
+            after_super: None,
             growth_by_function: FxHashMap::default(),
             switch_continue_flags: FxHashMap::default(),
             if_chain_switches: FxHashSet::default(),

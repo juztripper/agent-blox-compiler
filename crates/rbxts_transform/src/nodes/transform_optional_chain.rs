@@ -175,6 +175,18 @@ pub fn flatten_optional_chain(mut expression: P<Node>) -> (Vec<ChainItem>, P<Nod
     (chain, expression)
 }
 
+/// rbxts-rs: after a `super(…)` that isn't a statement of the constructor itself, the properties of the class are set
+/// (`TransformState::after_super`). `call` is that of the base class's constructor, a plugin's as well.
+fn finish_super_call(state: &TransformState<'_>, prereqs: &mut Prereqs, item: &ChainItem, call: Expr) -> Expr {
+    let is_super_call = item.node.kind() == Kind::CallExpression
+        && item.node.expression().is_some_and(|callee| callee.kind() == Kind::SuperKeyword);
+    // (one that is no call any more has been through here)
+    let Some(initialize) = state.after_super.clone().filter(|_| is_super_call && call.is_call()) else { return call };
+    prereqs.push_list(wrap_expression_statement(call));
+    prereqs.push(create::call_statement(create::call(initialize.into(), Vec::new())));
+    if is_used_as_statement(state, item.node) { Expr::None } else { globals::self_() }
+}
+
 /// One chain link on its compiled base. The link is offered to plugins first (rbxts-rs: docs/design.md, "Plugins"): the
 /// expression hooks of its kind, then, for a call, the call plugins.
 pub(crate) fn transform_chain_item(
@@ -184,7 +196,7 @@ pub(crate) fn transform_chain_item(
     item: &ChainItem,
 ) -> Expr {
     let base_expression = match crate::plugins::dispatch::claim_chain_item(state, prereqs, item, base_expression) {
-        Ok(claimed) => return claimed,
+        Ok(claimed) => return finish_super_call(state, prereqs, item, claimed),
         Err(base_expression) => base_expression,
     };
     match item.kind {
@@ -194,7 +206,10 @@ pub(crate) fn transform_chain_item(
         ChainItemKind::ElementAccess { expression } => {
             transform_element_access_expression_inner(state, prereqs, item.node, base_expression, expression)
         }
-        ChainItemKind::Call => transform_call_expression_inner(state, prereqs, item.node, base_expression, item.args()),
+        ChainItemKind::Call => {
+            let call = transform_call_expression_inner(state, prereqs, item.node, base_expression, item.args());
+            finish_super_call(state, prereqs, item, call)
+        }
         ChainItemKind::PropertyCall { expression, name, .. } => transform_property_call_expression_inner(
             state,
             prereqs,
@@ -548,6 +563,7 @@ pub fn transform_optional_chain(state: &mut TransformState<'_>, prereqs: &mut Pr
     // rbxts-rs: plugins may claim a link before anything of the chain is compiled (docs/design.md, "Plugins"): the
     // expression hooks any link before the first `?.`, the call plugins the chain's first call
     if let Some((index, value)) = crate::plugins::dispatch::claim_chain_lazy(state, prereqs, &chain) {
+        let value = finish_super_call(state, prereqs, &chain[index - 1], value);
         return transform_links(state, prereqs, &chain, value, index);
     }
     let base = transform_expression(state, prereqs, expression);

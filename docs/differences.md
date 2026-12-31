@@ -18,6 +18,7 @@ is the same, letter for letter.
 | `for (let f = () => f(); …)` | `f` is nil in the function | the function can call itself |
 | `for` loop with a class in its body whose property starts with the counter (`value = i`) | instances made later get the last value | every round has its own value |
 | A property initializer that uses a name which the constructor declares too | reads the constructor's parameter or local | reads the variable around the class |
+| `if (big) super(10); else super(5);` in a class with properties of its own | the properties are set first, without those of the base class | they are set after `super(…)`, wherever it stands |
 | `door.open = function () { return this.width; }`, where the type of `door` declares `open()` as a method | the function gets no `self`: `this` is that of the code around it, or `nil`; with parameters it is an error | the function gets the object as its `self` |
 | `add: function (n: number) {}` in an object that another project or a package exports | declared as `add: (n: number) => void`, so it is called without its `self` | declared as the method `add(n: number): void` |
 | A function returned inside `try`, `catch` or `finally` | is lost, or reading it fails | is returned |

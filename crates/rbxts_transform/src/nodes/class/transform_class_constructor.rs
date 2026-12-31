@@ -159,35 +159,9 @@ fn rename_constructor_variables(state: &mut TransformState<'_>, constructor: P<N
     }
 }
 
-/// `transformClassConstructor`: parameter properties and property initializers go after the first `super(…)`
-/// statement.
-pub fn transform_class_constructor(
-    state: &mut TransformState<'_>,
-    node: P<Node>,
-    name: &AnyIdentifier,
-) -> MethodDeclaration {
-    let body = node.body().expect("a constructor implementation has a body");
-    order_functions(state, body);
-    let body_statements = state.statements_in_order(body).to_vec();
-
-    // property parameters must come after the first super() call
-    let super_index = body_statements.iter().position(|&statement| {
-        statement.kind() == Kind::ExpressionStatement
-            && statement.expression().is_some_and(|e| {
-                e.kind() == Kind::CallExpression && e.expression().is_some_and(|c| c.kind() == Kind::SuperKeyword)
-            })
-    });
-    // `findIndex` gives -1 when absent, so the first part is empty
-    let split = super_index.map_or(0, |i| i + 1);
-
-    rename_constructor_variables(state, node, &body_statements[..split]);
-    let TransformedParameters { parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
-
-    // rbxts-rs: `function Class:constructor(…)` (with `self`), for plugins (`live_before_statement`)
-    let live = crate::plugins::live::push(state, || LiveFrame::function(parameters.len() + 1, &statements));
-    let prologue = statements.len();
-    statements.extend(transform_statement_list(state, Some(body), &body_statements[..split]));
-
+/// `self.name = name` for each parameter property.
+fn assign_parameter_properties(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
+    let mut statements = Vec::new();
     for &parameter in node.parameters() {
         if tsrs_ast::is_parameter_property_declaration(parameter, node) {
             let name_node = parameter.name().expect("a parameter has a name");
@@ -200,13 +174,73 @@ pub fn transform_class_constructor(
             statements.push(create::assignment(property, AssignmentOperator::Assign, param_id));
         }
     }
+    statements
+}
 
-    statements.extend(transform_property_initializers(state, node.parent().expect("a constructor has a class")));
+/// `super(…)`
+fn is_super_call(node: P<Node>) -> bool {
+    node.kind() == Kind::CallExpression && node.expression().is_some_and(|c| c.kind() == Kind::SuperKeyword)
+}
+
+/// `node` holds a `super(…)` of its own class.
+fn calls_super(node: P<Node>) -> bool {
+    let is_class = matches!(node.kind(), Kind::ClassDeclaration | Kind::ClassExpression);
+    is_super_call(node) || !is_class && node.for_each_child(&mut calls_super)
+}
+
+/// `transformClassConstructor`: parameter properties and property initializers go after the first `super(…)`
+/// statement.
+///
+/// rbxts-rs: fixes roblox-ts, which writes them at the start of a constructor without such a statement, so before the
+/// fields of the base class are set: `if (big) super(10); else super(5);`. Here they are a function that each `super(…)`
+/// calls after it.
+pub fn transform_class_constructor(
+    state: &mut TransformState<'_>,
+    node: P<Node>,
+    name: &AnyIdentifier,
+) -> MethodDeclaration {
+    let body = node.body().expect("a constructor implementation has a body");
+    order_functions(state, body);
+    let body_statements = state.statements_in_order(body).to_vec();
+
+    // property parameters must come after the first super() call
+    let super_index = body_statements.iter().position(|&statement| {
+        statement.kind() == Kind::ExpressionStatement && statement.expression().is_some_and(is_super_call)
+    });
+    // `findIndex` gives -1 when absent, so the first part is empty
+    let split = super_index.map_or(0, |i| i + 1);
+
+    rename_constructor_variables(state, node, &body_statements[..split]);
+    let TransformedParameters { parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
+
+    let class = node.parent().expect("a constructor has a class");
+    let mut after_super = None;
+    if super_index.is_none() && get_extends_node(class).is_some() && calls_super(body) {
+        let mut initialize = assign_parameter_properties(state, node);
+        initialize.extend(transform_property_initializers(state, class));
+        if !initialize.is_empty() {
+            let id = temp_id("initialize");
+            statements.push(create::function_declaration(true, id.clone().into(), Vec::new(), false, initialize));
+            after_super = Some(id);
+        }
+    }
+    let after_outer_super = std::mem::replace(&mut state.after_super, after_super.clone());
+
+    // rbxts-rs: `function Class:constructor(…)` (with `self`), for plugins (`live_before_statement`)
+    let live = crate::plugins::live::push(state, || LiveFrame::function(parameters.len() + 1, &statements));
+    let prologue = statements.len();
+    statements.extend(transform_statement_list(state, Some(body), &body_statements[..split]));
+
+    if after_super.is_none() {
+        statements.extend(assign_parameter_properties(state, node));
+        statements.extend(transform_property_initializers(state, class));
+    }
 
     // the statements after `super(…)` see those before it and the initializers
     crate::plugins::live::grow(state, live, &statements[prologue..]);
     statements.extend(transform_statement_list(state, Some(body), &body_statements[split..]));
     crate::plugins::live::pop(state, live);
+    state.after_super = after_outer_super;
 
     MethodDeclaration {
         expression: name.clone().into(),

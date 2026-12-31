@@ -769,3 +769,40 @@ class Signal { h: ((n: number) => void)[] = []; connect(f: (n: number) => void) 
 //@ generics overloaded method in class + early
 //= fixed: a function is written before the first statement that may call it
 class A { run(cb: () => void) { cb(); return this } } new A().run(first).run(() => second("x")); function first() { print("first") } function second(s: string) { print("second", s) }
+
+//@ super in branches
+//= fixed: properties are set after `super(…)`, wherever it stands
+const base = 3; const kind = "outer";
+class W { constructor(public base: number) {} }
+class S extends W { a = kind; b = base; constructor(kind: string) { const base = kind.size(); print("before", kind, base); if (base > 2) super(base); else super(0); print(kind, base, this.a, this.b, this.base); } }
+new S("abc"); new S("a");
+
+//@ super in try
+//= fixed: properties are set after `super(…)`, wherever it stands
+class W { constructor(public n: number) { if (n > 5) throw "big"; } }
+class S extends W { d = this.n + 1; constructor(n: number) { try { super(n); } catch (e) { super(1); } print(this.d); } }
+new S(2); new S(9);
+
+//@ super in switch
+//= fixed: properties are set after `super(…)`, wherever it stands
+class W { constructor(public n: number) {} }
+class S extends W { d = this.n + 1; f = () => this.d; constructor(n: "a" | "b") { switch (n) { case "a": super(1); break; default: super(2); } print(this.d, this.f()); } }
+new S("a"); new S("b");
+
+//@ super of a class in a constructor
+//= fixed: properties are set after `super(…)`, wherever it stands
+class W { constructor(public n: number) {} }
+class S extends W { d = this.n + 1; constructor(n: number) { class I extends W { q = this.n * 2; constructor() { super(n); print(this.q); } } const i = new I(); if (n > 1) super(i.q); else super(0); print(this.d); } }
+new S(2); new S(-9);
+class A extends W { x = 1; constructor() { const C = class extends W { z = this.n; constructor() { { super(8); } } }; super(new C().z); print(this.n, this.x); } } new A();
+
+//@ super as a value
+//= fixed: properties are set after `super(…)`, wherever it stands
+class W { constructor(public n: number) {} }
+class S extends W { d = this.n + 1; constructor(n: number) { const me = n > 1 ? super(n) : super(-n); print(this.d, (me as unknown) === this); } }
+new S(2); new S(-9);
+
+//@ super with a rest
+//= fixed: properties are set after `super(…)`, wherever it stands
+class W { l: number[]; constructor(...n: number[]) { this.l = n; } }
+class S extends W { c = this.l.size(); constructor(...n: number[]) { if (n.size() > 1) super(...n); else super(0, 7); print(this.c); } } new S(2); new S(1, 2, 3, 4);

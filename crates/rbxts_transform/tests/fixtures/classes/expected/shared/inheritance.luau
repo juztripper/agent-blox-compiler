@@ -201,11 +201,15 @@ do
 		return self
 	end
 	function NestedSuper:constructor(flag)
-		self.field = "field"
+		local function _initialize()
+			self.field = "field"
+		end
 		if flag then
 			super.constructor(self, 1)
+			_initialize()
 		else
 			super.constructor(self, 2)
+			_initialize()
 		end
 		print(self.field)
 	end
