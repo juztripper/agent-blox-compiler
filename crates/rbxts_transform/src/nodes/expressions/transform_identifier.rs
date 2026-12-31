@@ -203,7 +203,12 @@ pub fn transform_identifier(state: &mut TransformState<'_>, node: P<Node>) -> Ex
         return create::id(node.text());
     }
 
-    let symbol = identifier_symbol(state, node).expect("an identifier has a symbol");
+    let Some(symbol) = identifier_symbol(state, node) else {
+        // TypeScript reports an unknown name, except in JavaScript
+        assert!(tsrs_ast::is_in_js_file(Some(node)), "an identifier has a symbol");
+        state.add_diagnostic(errors::no_unknown_name_in_java_script(node));
+        return Expr::None;
+    };
     // rbxts-rs: a reference the compiler compiles keeps its import through plugin elision requests
     crate::plugins::dispatch::note_alias_reference(state, node, symbol);
 

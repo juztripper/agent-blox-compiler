@@ -208,3 +208,16 @@ fn an_older_rbxts_types_builds() {
     let luau = std::fs::read_to_string(project.at("out/math.luau")).unwrap();
     assert!(luau.contains("return a + b"), "{luau}");
 }
+
+/// TypeScript doesn't check the names in JavaScript, so the transform meets those that nothing declares.
+#[test]
+fn an_unknown_name_in_a_javascript_file() {
+    let Some(project) = Project::new("javascript") else { return };
+    project.replace("tsconfig.json", "\"strict\": true", "\"allowJs\": true, \"strict\": true");
+    project.write("src/plain.js", "print(1);\nconsole.log(1);\n");
+    project.fails(
+        &[],
+        "src/plain.js(2,1): error TS roblox-ts: Cannot find this name! TypeScript does not check JavaScript files.\n\
+         Suggestion: Rename the file to `.ts`.",
+    );
+}

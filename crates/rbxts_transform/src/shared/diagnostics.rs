@@ -135,6 +135,10 @@ pub mod errors {
             "Metamethods cannot be used in class definitions!",
             suggestion("Write a method with another name, and call it."),
         ];
+        no_unknown_name_in_java_script = [
+            "Cannot find this name! TypeScript does not check JavaScript files.",
+            suggestion("Rename the file to `.ts`."),
+        ];
         no_length_index_in_tuples = ["Cannot index member `length` in a tuple!", suggestion("Use .size() instead.")];
 
         // banned statements

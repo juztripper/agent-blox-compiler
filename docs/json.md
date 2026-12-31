@@ -22,7 +22,8 @@
 | `related` | other places that explain the error: `file`, `line`, `column`, `endLine`, `endColumn`, `message` |
 
 All errors of a build come at once, sorted by file and place. A file with a type error is not looked at further, so
-roblox-ts's own errors in it come after the type errors are gone.
+roblox-ts's own errors in it come after the type errors are gone. Files that Luau refuses, such as one with 201 local
+variables in a function, are reported when there are no other errors.
 
 ## `build-end`
 
