@@ -172,9 +172,15 @@ fn unlink(link: &Path) {
 
 /// Starts `rbxtsc -w --events json` on `root` and waits for its initial build.
 fn start(root: &Path) -> Watcher {
+    start_with(root, &[])
+}
+
+/// [`start`] with more arguments.
+fn start_with(root: &Path, args: &[&str]) -> Watcher {
     let mut child = Command::new(env!("CARGO_BIN_EXE_rbxtsc"))
         .args(["-w", "--events", "json", "-p"])
         .arg(root)
+        .args(args)
         .env("RBXTS_WATCH_MEMORY_LIMIT_MB", "0")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -1295,6 +1301,28 @@ fn a_replaced_directory_is_watched_again() {
     std::fs::remove_file(root.join("out/shared/new0.luau")).unwrap();
     watcher.until_ok();
     assert!(root.join("out/shared/new0.luau").is_file(), "an output deleted after the folder was made again");
+    for link in links {
+        unlink(&link);
+    }
+    drop(watcher);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Polling reports a link to nowhere (the lock file that Emacs makes for an unsaved file), in the sources or above the
+/// project, at every poll: that is no change.
+#[cfg(unix)]
+#[test]
+fn polling_builds_once_beside_a_link_to_nowhere() {
+    let Some((base, root, links)) = linked_project("poll-dangling") else { return };
+    std::os::unix::fs::symlink("me@host.123:456", root.join("src/shared/.#a.ts")).unwrap();
+    std::os::unix::fs::symlink("nowhere", base.join("dangling")).unwrap();
+    let watcher = start_with(&root, &["--usePolling"]);
+    assert_eq!(watcher.build_end(0)["ok"], true);
+    watcher.assert_quiet(Duration::from_millis(1500));
+    write(&root.join("src/shared/new.ts"), "export const n = 1;\n");
+    watcher.until_ok();
+    assert!(root.join("out/shared/new.luau").is_file());
+    watcher.assert_quiet(Duration::from_millis(1500));
     for link in links {
         unlink(&link);
     }

@@ -1387,7 +1387,7 @@ fn watch(
         let mut burst = None;
         let mut paths: Vec<String> = if stale.is_empty() {
             let mut lost: Vec<String> = Vec::new();
-            let collected = collect(&receiver, |path, kind| {
+            let collected = collect(&receiver, build.use_polling, |path, kind| {
                 let path = subscriptions.spelled(path);
                 let ends_watch = subscriptions.ends_watch(&path, kind);
                 if ends_watch {
@@ -1466,6 +1466,7 @@ fn watch(
 /// `None` when the watcher stopped.
 fn collect(
     receiver: &Receiver<notify::Result<Event>>,
+    polling: bool,
     mut counted: impl FnMut(String, &EventKind) -> Option<String>,
 ) -> Option<(Vec<(String, bool)>, Instant)> {
     let mut paths: BTreeMap<String, bool> = BTreeMap::new();
@@ -1478,6 +1479,9 @@ fn collect(
         {
             false
         }
+        // polling loses no events: its errors are entries that it cannot read (a link to nowhere, a folder of another
+        // user), and come again at every poll
+        Err(_) if polling => false,
         // events were lost (an overflowing buffer): everything may have changed
         Err(_) => {
             paths.insert(RESCAN.to_owned(), false);
