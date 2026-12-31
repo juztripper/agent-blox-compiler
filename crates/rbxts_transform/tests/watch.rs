@@ -273,6 +273,15 @@ fn a_tsconfig_error_rebuilds_as_clean_builds() {
     run_script("plugindiag", "configerror", "configerror-plain-inc", &[], true);
 }
 
+/// A file whose name differs from another one's only in case (`casing.script.json`) is an error at the imports of that
+/// one, in files that did not change.
+#[cfg(target_os = "linux")]
+#[test]
+fn names_that_differ_only_in_case_rebuild_as_clean_builds() {
+    run_script("basic", "casing", "casing", &[], false);
+    run_script("basic", "casing", "casing-inc", &[], true);
+}
+
 /// An internal error stops the transform at its file (`stopped.script.json`: a plugin panic in an early file): the
 /// files after it are left out, the ones a rebuild does not transform again too (their cached lists are not replayed),
 /// as a clean build with the same panic leaves them out.

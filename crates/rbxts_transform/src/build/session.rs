@@ -1393,6 +1393,12 @@ impl<'p> BuildSession<'p> {
         let checked_from = report.diagnostics.len();
         report.diagnostics.extend(project.program_diagnostics());
         report.diagnostics.extend(project.check_files(&ctx, &to_transform));
+        // what the loader reports at an import (two files whose names differ only in case) changes when another file
+        // comes or goes, and not only in the files that are checked again
+        let checked: FxHashSet<P<SourceFile>> = to_transform.iter().copied().collect();
+        for &file in files.iter().filter(|file| !checked.contains(file)) {
+            report.diagnostics.extend(project.program.get_include_processor_diagnostics(file));
+        }
         // roblox-ts's own check (`getCustomPreEmitDiagnostics`), which no TypeScript transformer sees
         let mut directive_diagnostics: FxHashSet<P<Diagnostic>> = FxHashSet::default();
         if !services.data.options.allow_comment_directives {
