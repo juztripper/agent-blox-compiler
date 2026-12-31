@@ -71,9 +71,17 @@ a name say which name it is.
   	_newValue[_k] = item.left
   end
   ```
-- `[...list]`, `[...list, item]` and `[...list, ...others]` start with `table.clone(list)`. roblox-ts moves the values
-  into an empty table that grows. In a live game a copy takes 25 to 50 % less time, and one with an item added 60 to
-  73 %.
+- `[...list]` is `table.move(list, 1, #list, 1, {})`, and `[...list, item]` starts with a table of its full size:
+
+  ```lua
+  local _length = #list
+  local _array = table.move(list, 1, _length, 1, table.create(_length + 1))
+  _array[_length + 1] = item
+  ```
+
+  roblox-ts moves the values into an empty table that then grows. In Luau's own command line program, `[...list, item]`
+  takes 20 to 50 % less time, and `[...list]` about as long. (`table.clone` would be faster, but it copies the
+  list's metatable, its other fields and the space of a list that was cleared.)
 - Components that are read from an import, such as `React.Fragment` or `ThemeContext.Provider`, are not stored in a
   variable before their children.
 - `React.createElement` and functions like `math.max` are called directly. roblox-ts first stores them in a variable

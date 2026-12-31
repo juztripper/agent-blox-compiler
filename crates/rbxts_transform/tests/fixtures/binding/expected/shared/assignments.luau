@@ -83,9 +83,8 @@ local function assignments()
 	-- array literals with calls and effects
 	a, b = (luaTuple()), b
 	local _array = { 1 }
-	local _length = #_array
-	local _array_1 = obj.list
-	table.move(_array_1, 1, #_array_1, _length + 1, _array)
+	local _list = obj.list
+	table.move(_list, 1, #_list, 2, _array)
 	local _binding_10 = _array
 	x = _binding_10[1]
 	y = _binding_10[2]

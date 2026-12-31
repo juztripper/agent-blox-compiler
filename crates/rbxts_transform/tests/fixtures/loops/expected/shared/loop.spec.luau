@@ -712,7 +712,7 @@ return function()
 		if missing == nil then
 			missing = 2
 		end
-		local _binding_1 = table.clone(bounds)
+		local _binding_1 = table.move(bounds, 1, #bounds, 1, {})
 		local spread = _binding_1[1]
 		local values = {}
 		do
