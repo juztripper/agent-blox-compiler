@@ -34,6 +34,7 @@ use std::path::{Path, PathBuf};
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
+use rbxts_project::links::is_dead_end;
 use rbxts_project::setup::{ProjectType, resolve_project_path, validate_deployment_paths};
 use rbxts_project::{ProjectServices, nodepath};
 
@@ -196,7 +197,16 @@ pub fn get_project_outputs(inputs: &OutputInputs<'_>) -> Result<ProjectOutputs, 
         .collect();
     let project_dir_key = path_key(services, &services.data.project_path);
 
-    // (path, is a directory); entries' types come from the directory listing (links are followed, as `statSync`)
+    // a directory or not, from the directory listing (links are followed, as `statSync`); None for a link that leads
+    // nowhere or back
+    let is_dir_entry = |entry: &std::fs::DirEntry| {
+        let file_type = entry.file_type().ok()?;
+        if !file_type.is_symlink() {
+            return Some(file_type.is_dir());
+        }
+        (!is_dead_end(&entry.path())).then(|| std::fs::metadata(entry.path()).is_ok_and(|m| m.is_dir()))
+    };
+    // (path, is a directory)
     let mut stack: Vec<(String, bool)> =
         root_dirs.iter().map(|d| (d.clone(), std::fs::metadata(d).is_ok_and(|m| m.is_dir()))).collect();
     let mut assets = Vec::new();
@@ -210,14 +220,8 @@ pub fn get_project_outputs(inputs: &OutputInputs<'_>) -> Result<ProjectOutputs, 
     let roots: Vec<String> =
         stack.iter().filter(|(d, is_dir)| *is_dir && !skipped(d)).map(|(d, _)| d.clone()).collect();
     let listings = super::parallel::prefetch(&roots, |dir, entry| {
-        let file_type = entry.file_type().ok()?;
-        let is_dir = if file_type.is_symlink() {
-            std::fs::metadata(entry.path()).is_ok_and(|m| m.is_dir())
-        } else {
-            file_type.is_dir()
-        };
         let path = nodepath::join(&[dir, &entry.file_name().to_string_lossy()]);
-        (is_dir && !skipped(&path)).then_some(path)
+        (is_dir_entry(entry)? && !skipped(&path)).then_some(path)
     });
     while let Some((input, is_dir)) = stack.pop() {
         let key = path_key(services, &input);
@@ -232,12 +236,7 @@ pub fn get_project_outputs(inputs: &OutputInputs<'_>) -> Result<ProjectOutputs, 
             let Some(entries) = listings.entries(&input) else { continue };
             let mut children = Vec::new();
             for entry in entries {
-                let Ok(file_type) = entry.file_type() else { continue };
-                let is_dir = if file_type.is_symlink() {
-                    std::fs::metadata(entry.path()).is_ok_and(|m| m.is_dir())
-                } else {
-                    file_type.is_dir()
-                };
+                let Some(is_dir) = is_dir_entry(&entry) else { continue };
                 children.push((nodepath::join(&[&input, &entry.file_name().to_string_lossy()]), is_dir));
             }
             // pushed in reverse, so the walk visits them in directory order

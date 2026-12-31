@@ -700,12 +700,12 @@ impl Builder {
         let Some(read_at) = read_at.path() else { return Ok(()) };
         let mut entries = read_dir_entries(&read_at)?;
         if is_copy {
-            // without what the build does not copy, and links that lead nowhere
+            // without what the build does not copy
             entries.retain(|(name, entry)| {
                 name != "node_modules"
                     && name != ".git"
                     && !matches!(self.read_at(&nodepath::join(&[directory, name])), ReadAt::Nowhere)
-                    && crate::links::metadata(&entry.path()).is_ok()
+                    && !(entry.file_type().is_ok_and(|t| t.is_symlink()) && crate::links::is_dead_end(&entry.path()))
             });
         }
         if entries.iter().any(|(name, _)| name == ROJO_DEFAULT_NAME) {

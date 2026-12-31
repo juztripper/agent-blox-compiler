@@ -307,6 +307,31 @@ fn a_linked_output_folder_is_cleaned() {
     rbxts_test_support::unlink_dir(&out);
 }
 
+/// Links among the sources that lead nowhere (Emacs makes one for an unsaved file) or back are left out.
+#[cfg(unix)]
+#[test]
+fn links_to_nowhere_and_back_are_skipped() {
+    use std::os::unix::fs::symlink;
+    let Some(node_modules) = node_modules() else { return };
+    let fixture = Fixture::new("dead-ends", &node_modules);
+    let at = |path: &str| fixture.game.join("src").join(path);
+    symlink("me@host.123", at("shared/.#data.luau")).unwrap();
+    symlink("nothing", at("shared/nothing")).unwrap();
+    symlink(".", at("shared/loop")).unwrap();
+    symlink("..", at("up")).unwrap();
+    std::fs::create_dir_all(at("a")).unwrap();
+    std::fs::create_dir_all(at("b")).unwrap();
+    std::fs::write(at("a/a.txt"), "").unwrap();
+    std::fs::write(at("b/b.txt"), "").unwrap();
+    symlink("../b", at("a/to_b")).unwrap();
+    symlink("../a", at("b/to_a")).unwrap();
+    assert_eq!(fixture.build(&[]), (0, String::new()));
+    assert_eq!(
+        fixture.files("out"),
+        ["a/a.txt", "a/to_b/b.txt", "b/b.txt", "b/to_a/a.txt", "server/main.server.luau", "shared/greet.luau"]
+    );
+}
+
 #[test]
 fn errors_write_nothing_and_print_as_roblox_ts() {
     let Some(node_modules) = node_modules() else { return };

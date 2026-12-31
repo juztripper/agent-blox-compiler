@@ -48,6 +48,15 @@ pub fn real_path(path: &Path) -> io::Result<PathBuf> {
     }
 }
 
+/// Whether a link among the sources is one to skip: it leads nowhere (the lock file that Emacs makes for an unsaved
+/// file), or back to a folder around it, which would go on for ever.
+pub fn is_dead_end(link: &Path) -> bool {
+    match real_path(link) {
+        Ok(real) => link.ancestors().skip(1).any(|dir| real_path(dir).is_ok_and(|dir| dir == real)),
+        Err(_) => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
