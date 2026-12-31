@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/forOfOrder.ts
 -- for-of evaluation order. roblox-ts evaluated a target's prerequisites once, before the loop and before the
 -- iterable; applied a nested pattern's default after destructuring the value; and read the iterable before its own
 -- prerequisites when the loop builder captured it.

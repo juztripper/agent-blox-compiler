@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/memberComments.ts
 -- Comments of class members are kept. roblox-ts only keeps those of statements.
 local Shop = setmetatable({}, {
 	__tostring = function()

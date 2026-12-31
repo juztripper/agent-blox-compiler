@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/namespaces.ts
 -- Namespaces: roblox-ts tests' namespace.spec.ts (without its object literals), plus hand-written cases.
 local n1
 local function readNamespace()

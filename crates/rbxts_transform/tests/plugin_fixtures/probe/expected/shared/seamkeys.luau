@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/seamkeys.ts
 -- computed keys: offered to property_key with the key of a single string literal type, else `None` (declined)
 local ka = "a"
 local km = "m"

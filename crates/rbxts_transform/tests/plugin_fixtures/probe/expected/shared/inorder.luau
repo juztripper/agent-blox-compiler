@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/inorder.ts
 -- the claimed node through compile_in_order: lowered as roblox-ts lowers it, once
 local a = wrap(ProbeInOrder.new(1))
 local b = maybeInOrder and wrap(maybeInOrder:io(2))

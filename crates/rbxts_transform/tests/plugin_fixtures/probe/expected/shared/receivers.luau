@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/receivers.ts
 local r1 = marked:probed(1)
 local r2 = maybeMarked and maybeMarked:probed(2)
 local r3 = unmarked:probeMethod(3)

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/user2.ts
 -- file 2 of 8: the same probes in another order (reversed, from `omit`), so each checker
 -- meets the types in another order
 local lists = {

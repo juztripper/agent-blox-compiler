@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/expressions.ts
 -- class expressions, hoisting, self-references
 local _class = setmetatable({}, {
 	__tostring = function()

@@ -1,5 +1,5 @@
 --!strict
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/functionOrder.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- JavaScript has the functions of a block ready when the block starts. roblox-ts declares only the name early, so a
 -- function called above its declaration was nil, and one below a `return` was never written.

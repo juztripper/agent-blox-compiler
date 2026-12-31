@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/optional.ts
 -- Optional method calls (`o?.m()`, `o.m?.()`, `o?.m?.()`) and non-method optional calls (`o?.f?.()`), claimed: the
 -- receiver is evaluated once, and nothing of the call (its arguments, the claimed value) runs when the chain stops.
 local function receiverOptional()

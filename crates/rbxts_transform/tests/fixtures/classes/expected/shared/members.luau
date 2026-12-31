@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/members.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- unusual members: reserved and non-identifier names, generators, declare fields, index signatures, rest parameters
 local dynamicKey = "dynamic"

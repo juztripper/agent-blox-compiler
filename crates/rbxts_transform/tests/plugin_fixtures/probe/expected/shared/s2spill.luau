@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/s2spill.ts
 -- hoist_spillable: past Luau's 200 local registers in the main chunk, the spillable hoists move into one table
 local v1 = { 1 }
 local v2 = { 2 }

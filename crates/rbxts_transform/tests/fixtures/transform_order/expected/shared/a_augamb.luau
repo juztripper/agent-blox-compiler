@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/a_augamb.ts
 local augamb = 1
 return {
 	augamb = augamb,

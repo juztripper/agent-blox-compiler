@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/seamorder.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- a leading comment of the first statement goes above the plugin imports (Flamework: ts.copyComments)
 local _runtime = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "runtime")

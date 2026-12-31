@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/discardedValues.ts
 -- Expressions whose value is unused: `&&`, `||`, `??`, `?:` and `,` are statements, not values that are stored.
 local function logical(n, text)
 	local log = {}

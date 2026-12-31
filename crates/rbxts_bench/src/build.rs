@@ -104,6 +104,14 @@ struct FileParity {
     detail: String,
 }
 
+/// A file without the line that says which compiler wrote it, or from which source.
+fn without_header(luau: &str) -> String {
+    let is_header =
+        |line: &str| line.starts_with("-- Compiled with roblox-ts") || line.starts_with("-- Compiled from ");
+    let mut found = false;
+    luau.split_inclusive('\n').filter(|line| !(is_header(line) && !std::mem::replace(&mut found, true))).collect()
+}
+
 fn first_difference(ours: &str, reference: &str) -> String {
     let (a, b): (Vec<&str>, Vec<&str>) = (ours.split('\n').collect(), reference.split('\n').collect());
     for i in 0..a.len().max(b.len()) {
@@ -150,9 +158,9 @@ fn parity(report: &CompileReport, out_dir: &str, reference_dir: &str) -> Vec<Fil
                 .unwrap_or_default();
             (Class::Failed, first)
         } else {
-            match (&outcome.luau, &reference) {
+            match (outcome.luau.as_deref().map(without_header), reference.as_deref().map(without_header)) {
                 (Some(ours), Some(reference)) if ours == reference => (Class::Identical, String::new()),
-                (Some(ours), Some(reference)) => (Class::Differing, first_difference(ours, reference)),
+                (Some(ours), Some(reference)) => (Class::Differing, first_difference(&ours, &reference)),
                 (Some(_), None) => (Class::Missing, "not in the reference".to_owned()),
                 (None, _) => (Class::Failed, "no output".to_owned()),
             }

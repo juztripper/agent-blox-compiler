@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/names.tsx
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A name that Luau reserves (`end`), can't have (`$value`, `größe`) or that hides a global of the compiled code (`type`,
 -- `table`) is an error in roblox-ts. Here the variable has another name in the Luau, wherever it is declared and used.

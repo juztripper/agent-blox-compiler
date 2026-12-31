@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/react.ts
 -- Hand-written JSX fixture: a small React-like factory, imported as `React` like `@rbxts/react` (`export =`).
 local React = {}
 do

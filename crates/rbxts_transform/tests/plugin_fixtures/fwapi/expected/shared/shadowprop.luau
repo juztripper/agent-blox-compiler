@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/shadowprop.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- import_named reuses a user import whose name the file also writes as a property or a type, which shadows no value,
 -- as Flamework's TS transformer does: a property access, an object literal key, a shorthand property, a class field,

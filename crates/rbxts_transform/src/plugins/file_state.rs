@@ -283,7 +283,7 @@ pub struct PluginFileState {
     pub emitted: bool,
     /// Statements inserted into the file's statement list after its top-level statements were lowered, as
     /// (index, count) in the order they were inserted: plugin imports, the header, `local exports`, the
-    /// `Compiled with` comment and `local TS`. They move `root_ranges` to the final list.
+    /// `Compiled from` comment and `local TS`. They move `root_ranges` to the final list.
     pub front_inserts: Vec<(usize, usize)>,
     /// For Luau's compiler, which checks the file once it is rendered (`spill::decide_all`).
     pub(crate) load_check: Option<super::spill::LoadCheck>,

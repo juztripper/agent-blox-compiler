@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/seamdiag.ts
 -- plugin diagnostics are kept once in the build: one identical to roblox-ts's own warning at the same node, and
 -- one at a node in another file, which two files report
 local function check()

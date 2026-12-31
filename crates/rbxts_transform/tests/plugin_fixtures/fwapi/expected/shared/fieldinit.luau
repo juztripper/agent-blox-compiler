@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/fieldinit.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- import_named in field initializers where no constructor parameter shadows the reused import's name: reused, as
 -- Flamework's TS transformer does (a local of the constructor's body comes after the initializers roblox-ts moves

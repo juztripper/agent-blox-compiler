@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/liveExports.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- An import of a variable that its module changes later has the new value. roblox-ts copies the variable when the module
 -- loads, leaves out all but one export of a variable with two (`early`), and lets `export *` replace other exports.

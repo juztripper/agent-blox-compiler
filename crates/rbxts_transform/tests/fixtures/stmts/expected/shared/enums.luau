@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/enums.ts
 -- Enums: roblox-ts tests' enum.spec.ts (without its object literal case), plus hand-written cases.
 -- Basic enum test
 local Fruits = setmetatable({

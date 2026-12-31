@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/namesModule.ts
 local exports = {}
 -- See names.tsx, which imports these.
 local _type = 1

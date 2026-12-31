@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/runtime.ts
 local function impl(b, a)
 	return a + #b
 end

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/conditional.ts
 -- Hand-written exprs fixture: conditional expressions.
 local function plain(flag, a, b)
 	return if flag then a else b

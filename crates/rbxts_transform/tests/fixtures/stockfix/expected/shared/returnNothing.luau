@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/returnNothing.ts
 -- `undefined` (or a value that may be it) returned by a function that returns a LuaTuple, which TypeScript only accepts
 -- with an assertion such as `as never`. roblox-ts unpacked it as a table, so that the call failed.
 local function pair()

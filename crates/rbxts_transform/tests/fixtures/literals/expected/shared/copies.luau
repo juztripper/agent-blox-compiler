@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/copies.ts
 local function copy(list)
 	return table.move(list, 1, #list, 1, {})
 end

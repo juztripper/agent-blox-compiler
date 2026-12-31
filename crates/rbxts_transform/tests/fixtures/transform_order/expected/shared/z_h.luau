@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/z_h.ts
 local function h(v)
 	return v
 end

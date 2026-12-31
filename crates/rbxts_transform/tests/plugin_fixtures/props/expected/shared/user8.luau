@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/user8.ts
 -- file 8 of 8: the same probes in another order (reversed, from `interfaceUnion`), so each checker
 -- meets the types in another order
 local lists = {

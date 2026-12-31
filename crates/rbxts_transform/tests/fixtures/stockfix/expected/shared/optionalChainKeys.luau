@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/optionalChainKeys.ts
 -- A computed key's prerequisites in an optional chain. roblox-ts ran them before the receiver's nil check, so
 -- `x?.[(kv = 1, "m")]?.()` ran `kv = 1` even when `x` was nil.
 local kv = 0

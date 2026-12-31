@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/indexIn.ts
 -- `index in list` is about the element that `list[index]` is, where roblox-ts asks Luau for the one before it.
 local function lists()
 	local list = { 1, 2, 3 }

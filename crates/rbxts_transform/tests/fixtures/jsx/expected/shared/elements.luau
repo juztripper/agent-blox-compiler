@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/elements.tsx
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Hand-written JSX fixture: elements, attributes, spread props, fragments and children.
 -- `React` is used only by JSX here, so its import must stay (the checker marks the JSX factory as referenced).

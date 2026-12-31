@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/switchDefault.ts
 -- A `default` that is not the last clause. roblox-ts lowered it as the end of the switch: every case after it was
 -- dropped, so it ran the default where JavaScript runs a later case.
 local function middle(x)

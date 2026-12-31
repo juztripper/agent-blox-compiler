@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/liveIndex.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 local exports = {}
 -- See liveExports.ts. JavaScript keeps a module's own exports, and those named here, over the ones of `export *`.

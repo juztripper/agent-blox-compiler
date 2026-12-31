@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/loop.spec.ts
 -- roblox-ts's tests/src/tests/loop.spec.ts
 local function difference(set1, set2)
 	local result = {}

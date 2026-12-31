@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/decls.ts
 -- The declarations the probes use; `zz_late.ts` holds more, in a later file of the program.
 local Key = {
 	C = "c",

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/selfcalls.ts
 -- compile_expr of the claimed call itself: lowered as roblox-ts lowers it, on the receiver already compiled
 local n = 0
 local s1 = wrap(getChain():s(sideEffect()))

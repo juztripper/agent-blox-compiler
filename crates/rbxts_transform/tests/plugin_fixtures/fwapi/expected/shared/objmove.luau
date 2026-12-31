@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/objmove.ts
 -- compile_object_literal_with: the literal a TS transformer rebuilt as `{ ...others, w: extra, moved: value }`, the
 -- generated values built at their places in the emitted order (`replace_deferred`, `append_deferred`), so their
 -- statements run after the fields before them: `local _left = "w"`, the statements, `_object[_left] = value`

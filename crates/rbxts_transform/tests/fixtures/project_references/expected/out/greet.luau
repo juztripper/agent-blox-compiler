@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/greet.ts
 local function greet(name)
 	return `hello {name}`
 end

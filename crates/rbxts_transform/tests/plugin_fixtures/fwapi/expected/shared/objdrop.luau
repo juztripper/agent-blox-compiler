@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/objdrop.ts
 -- ObjectEdits::drop: a written member left out of the literal a TS transformer rebuilt, an accessor included (no
 -- "Getters and Setters are not supported!"), and `attributes` appended in its stead with a deferred value
 local k = 0

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/jsxComponentOrder.tsx
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A component is read before the element's children are made. rbxts-rs 0.3.1 read the ones of an import after them.
 local React = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "react")

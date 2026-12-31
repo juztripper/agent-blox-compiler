@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/macros.ts
 -- @probe elide
 local function probeElide()
 	return "elide"

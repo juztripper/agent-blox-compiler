@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/exprnamed.ts
 -- Cx::compile_expr_named: a chain compiled as the initializer of `const <name> = <chain>` names its temporary after
 -- the variable, as roblox-ts does (`local _target = …`), numbered where the name is taken
 local function simple()

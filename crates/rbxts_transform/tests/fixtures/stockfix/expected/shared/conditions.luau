@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/conditions.ts
 -- Where only the truth matters, each operand of `&&`, `||` and `!` has the checks that its type needs.
 local function truth(count, name, flag)
 	local seen = ""

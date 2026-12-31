@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/inlinedCallbacks.ts
 -- Callbacks that become the body of their loop: rbxts-rs 0.3.1 named the loop's own variables as the program's.
 -- the loop's unused key hid the program's `_`
 local function outerUnderscore()

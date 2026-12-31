@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/arrays.ts
 -- ReadonlyArray and Array macros, used as values and as statements
 local function readonlyArrays(arr, strs, parts, maybeSep)
 	print(#arr, #arr == 0, #strs == 0)

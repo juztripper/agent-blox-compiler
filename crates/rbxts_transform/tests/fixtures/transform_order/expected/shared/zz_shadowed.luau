@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/zz_shadowed.ts
 local shadowed = 1
 return {
 	shadowed = shadowed,

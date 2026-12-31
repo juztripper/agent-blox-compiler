@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/assignedMethods.ts
 -- `this` in a function that is assigned to a method is the object of the method. roblox-ts writes such a function without
 -- `self`, so that it reads the `self` around it, or `nil`, and refuses one with parameters.
 local Carpenter = setmetatable({}, {

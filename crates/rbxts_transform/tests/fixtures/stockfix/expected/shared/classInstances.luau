@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/classInstances.ts
 -- `new` takes the parameters of the constructor, and makes the instance with room for the fields that the constructors
 -- set. `or self` is only there for a constructor that returns a value.
 local Animal = setmetatable({}, {

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/pragma.tsx
 -- @jsx h
 -- @jsxFrag Frag
 -- Hand-written JSX fixture: a file's own JSX factory and fragment factory from pragmas.

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/s2objects.ts
 -- compile_object_literal: `a` renamed, `b` replaced (its value not evaluated), `e` appended; spreads and computed
 -- keys kept
 local key = "k"

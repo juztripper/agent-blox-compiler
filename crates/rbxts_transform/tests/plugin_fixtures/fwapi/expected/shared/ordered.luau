@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/ordered.ts
 -- Cx::ordered_element_call: `o[k](o, args)` built from compiled parts, as roblox-ts orders an element call
 local c1 = o[k](o, x or f(1), f(2))
 local _self = get()

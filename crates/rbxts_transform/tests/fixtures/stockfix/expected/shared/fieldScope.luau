@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/fieldScope.ts
 -- The initializers of a class's properties are written into its constructor, where they read a parameter or a local of
 -- the constructor instead of the variable around the class that has the same name.
 local name = "outer"

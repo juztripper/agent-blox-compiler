@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/server/main.server.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 local alpha = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "variables").alpha
 local objectParameter = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "parameters").objectParameter

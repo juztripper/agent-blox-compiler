@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/callbacks.ts
 -- Callbacks written in the call of an array method (`macros/callbacks.rs`): a small one is the body of the loop, a longer
 -- one is stored, and either only gets the arguments that it takes.
 -- ▼ ReadonlyArray.map ▼

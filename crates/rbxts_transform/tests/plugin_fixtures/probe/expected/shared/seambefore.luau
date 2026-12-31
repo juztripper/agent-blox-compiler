@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/seambefore.ts
 -- probe: before the statement
 print("before 1")
 -- a root statement's leading comment: insert_before_statement goes above it

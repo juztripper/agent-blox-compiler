@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/rethrow.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- What `catch` gets. Luau's `error` writes the position before a string or a number. roblox-ts let it do so each time a
 -- value was thrown again, by `throw e` or by the runtime library, so the value that arrived was another one.

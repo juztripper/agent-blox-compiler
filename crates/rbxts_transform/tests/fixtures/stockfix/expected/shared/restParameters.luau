@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/restParameters.ts
 -- A rest parameter that is only passed on needs no table: `f(...)`. Functions that the compiler makes can't read `...`.
 local function count(...)
 	local values = { ... }

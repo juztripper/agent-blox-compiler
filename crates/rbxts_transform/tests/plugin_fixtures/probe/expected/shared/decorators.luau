@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/decorators.ts
 local WithCall = setmetatable({}, {
 	__tostring = function()
 		return "WithCall"

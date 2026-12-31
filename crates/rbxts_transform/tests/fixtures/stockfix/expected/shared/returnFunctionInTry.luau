@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/returnFunctionInTry.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A function returned from a try statement. The search for the try statement around the `return` started at the returned
 -- value, so roblox-ts took that function for the one that returns: the value was dropped, or read from nothing.

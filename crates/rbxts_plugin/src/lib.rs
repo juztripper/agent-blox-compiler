@@ -153,7 +153,7 @@
 //! ran a nested hook. A hook's own instance state is out of the compiler's reach, which is one more reason to decide
 //! before doing anything.
 //!
-//! **Placement.** In each file: the `--!` directives, the `-- Compiled with` line, `local TS = require(...)`, plugin
+//! **Placement.** In each file: the `--!` directives, the `-- Compiled from` line, `local TS = require(...)`, plugin
 //! imports, the user's own imports, then header statements ([`Cx::header`]).
 //!
 //! # Build inputs

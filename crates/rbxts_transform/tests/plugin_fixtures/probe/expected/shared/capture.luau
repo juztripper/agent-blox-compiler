@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/capture.ts
 local _hoisted2 = 1
 -- a hoist is declared at the top of the file: a local of the same name in a nested function must not capture it
 local function f()

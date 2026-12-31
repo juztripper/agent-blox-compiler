@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/tags.tsx
 -- @jsx createElement
 -- Dotted JSX tags are accesses roblox-ts lowers itself: offered to the expression hooks and to `property_key`.
 local function dotted()

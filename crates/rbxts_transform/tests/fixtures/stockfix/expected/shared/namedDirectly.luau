@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/namedDirectly.ts
 -- What an initializer needs statements for is written into the variable itself, where nothing in them has its name.
 local function direct(list)
 	local count = 1

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/closing.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `finally` in a generator whose loop ends early, and in an async function that is cancelled. roblox-ts left both where
 -- they were, so what the `finally` was there for never happened.

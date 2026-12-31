@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/forOfStatements.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- for-of statements: one loop builder per iterable kind, and $range
 local function arrays(values, tuple, readonlyValues)

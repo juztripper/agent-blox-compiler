@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/shadowparam.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- import_named where a parameter shadows the reused import's name: rbxts-rs imports it again under a fresh name
 -- (`u_1`), where stock reuses the name, which reads the parameter there. A deliberate difference (a stock bug fixed):

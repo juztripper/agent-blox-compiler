@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/seamidents.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- The names seam locals avoid are TypeScript 7.1's identifier set (`SourceFile::has_identifier`): JSDoc is not in it,
 -- and every string literal is.

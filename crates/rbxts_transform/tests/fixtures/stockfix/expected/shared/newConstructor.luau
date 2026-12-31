@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/newConstructor.ts
 -- `new` evaluates its constructor before the arguments. roblox-ts read `C` after the arguments' prerequisites ran,
 -- so `new C((C = B, "arg"))` constructed a `B`.
 local A = setmetatable({}, {

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/arrayLikes.ts
 -- `ArrayLike` is an array whose methods nobody needs: roblox-ts did not add 1 to its indexes.
 local function last(list)
 	return list[#list]

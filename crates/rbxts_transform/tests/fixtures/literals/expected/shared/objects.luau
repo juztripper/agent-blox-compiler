@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/objects.ts
 -- Hand-written literals fixture: object literals.
 local key = "k"
 local a = 1

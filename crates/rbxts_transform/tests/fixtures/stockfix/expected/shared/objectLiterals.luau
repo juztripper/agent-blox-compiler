@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/objectLiterals.ts
 -- A table stays in one piece when a field needs statements first, unless they could change the fields before it. A key
 -- that is written as it is needs no variable. roblox-ts filled the table field by field, through `_object[_left]`.
 local function inOnePiece(list, _next)

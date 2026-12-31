@@ -264,7 +264,7 @@ pub trait CxBackend {
     /// destructured one too), or a local of the constructor's body before its `super(…)`, shadows the import as well,
     /// though TypeScript resolves the initializer's name to the import.
     ///
-    /// **Placement.** Plugin imports go after the `--!` directives, the `-- Compiled with` line and
+    /// **Placement.** Plugin imports go after the `--!` directives, the `-- Compiled from` line and
     /// `local TS = require(...)`, and after every leading comment of the file's first statement, ahead of the user's
     /// own imports: Flamework's TS transformer moves those comments onto its first import declaration
     /// (`ts.copyComments`), so they also go above the first statement's root insertions, `insert_before_statement`

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/decorators.ts
 -- experimentalDecorators: class, method, property, parameter and static decorators
 local mutableDecorator, classDecorator, Stacked, ConstructorParameters, Mutable, ComputedKeys, DecoratedWithConstructor, Expression
 local function useDecorators()

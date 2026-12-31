@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/util/math.ts
 local function clamp(value, min, max)
 	return math.clamp(value, min, max)
 end

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/edges.ts
 local function strings(text, index)
 	local c0 = if 0 < #text then string.sub(text, 1, 1) else nil
 	local _key = index

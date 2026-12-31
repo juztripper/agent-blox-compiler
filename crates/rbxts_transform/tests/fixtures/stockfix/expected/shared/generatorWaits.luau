@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/generatorWaits.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A generator whose body waits for the engine (`task.wait`, `InvokeServer`, another promise). roblox-ts took each wait
 -- for a `yield`: the loop got `undefined`, and the value came when nobody asked for it.

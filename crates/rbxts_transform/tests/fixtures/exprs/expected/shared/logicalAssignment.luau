@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/logicalAssignment.ts
 -- Hand-written exprs fixture: `||=`, `&&=`, `??=`.
 local function identifiers(x, y, z)
 	if x == nil then

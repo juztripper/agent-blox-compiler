@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/basics.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- classes without inheritance: fields, parameter properties, methods, statics
 local NoConstructor, Empty, Shape, WithCallbacks

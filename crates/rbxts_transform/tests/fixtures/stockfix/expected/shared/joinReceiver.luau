@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/joinReceiver.ts
 -- `join` on an optional chain. roblox-ts read the receiver's type with `undefined` in it, found no element type, and
 -- skipped the `tostring` loop, so `table.concat` failed on non-string values.
 local function optionalBooleans(flags)

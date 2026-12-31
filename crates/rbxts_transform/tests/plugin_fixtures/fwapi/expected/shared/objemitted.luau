@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/objemitted.ts
 -- compile_object_literal with FieldOrder::Emitted: the literal as a TS transformer rebuilt it, members reversed and
 -- `w = 4` appended first, evaluated in that order (a table built inline until a member needs statements)
 local i = 0

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/keys.ts
 -- Computed keys a plugin rewrote (probe's `property_key`): an argument that only reads is dropped with the key, one
 -- with effects still runs once, after the receiver.
 local DK = {

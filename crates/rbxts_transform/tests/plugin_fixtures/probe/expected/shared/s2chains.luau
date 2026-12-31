@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/s2chains.ts
 -- the expression hook (probe-exprcall) sees calls inside chains: before anything of the chain is compiled, or,
 -- after a `?.` link, inside the nil check on its compiled base
 local c1 = exprWrap(probeExprChain(1)).value

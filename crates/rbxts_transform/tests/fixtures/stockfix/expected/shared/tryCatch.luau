@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/tryCatch.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `try` without a `finally` is a `pcall`, and its `catch` an `if` after it. What can go wrong: which way out of the block
 -- was meant, whether `undefined` was returned or nothing, and names, because the `pcall` declares the variable of the

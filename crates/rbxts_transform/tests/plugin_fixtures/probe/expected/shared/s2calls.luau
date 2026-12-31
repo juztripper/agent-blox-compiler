@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/s2calls.ts
 -- optional method calls by receiver: the receiver is `_self`, the call lowered inside the nil check
 local _probeMethod = marked.probeMethod
 local o1 = _probeMethod and marked:probed(1)

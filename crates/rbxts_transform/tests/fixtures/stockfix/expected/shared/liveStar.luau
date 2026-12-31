@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/liveStar.ts
 -- See liveIndex.ts.
 local own = "star"
 local named = "star"

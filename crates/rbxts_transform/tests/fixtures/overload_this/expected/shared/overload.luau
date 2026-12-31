@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/overload.ts
 -- Overloads whose candidates disagree on `this`. TypeScript 5 gives a function expression argument the `this` of the
 -- first overload it checks the function against in full, even when that overload is then rejected.
 -- the first overload is checked and rejected on the return type; the function keeps its `this: void`

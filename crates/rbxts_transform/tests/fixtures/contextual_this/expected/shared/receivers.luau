@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/receivers.ts
 -- Function values in slots whose signature has a `this` parameter. TypeScript 5 gives a function expression or
 -- object literal method without an explicit `this` the contextual signature's `this`; TypeScript 7 only when the
 -- function uses `this` or has an unannotated parameter.

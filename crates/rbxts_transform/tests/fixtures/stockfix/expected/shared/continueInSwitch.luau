@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/continueInSwitch.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `continue` inside a switch continues the loop around it. roblox-ts lowers a switch to a `repeat … until true`
 -- block and wrote `continue` as it was: that continued the block, leaving the switch like `break`, so the rest of the

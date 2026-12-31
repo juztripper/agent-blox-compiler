@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/a.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A bun / pnpm isolated workspace (tests/fixtures.rs, `junction_workspace`): `game` and its sibling `core` both link
 -- `@rbxts/services` from the workspace's `node_modules/.store`. Imports go through game's

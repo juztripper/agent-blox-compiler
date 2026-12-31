@@ -1,7 +1,7 @@
 //! `nodes/transformSourceFile.ts`: a whole file, with its exports, header and runtime library import.
 
 use rbxts_luau::{AssignmentOperator, Expr, Stmt, create, globals};
-use rbxts_project::RbxType;
+use rbxts_project::{RbxType, nodepath};
 use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
@@ -11,7 +11,6 @@ use crate::classes::transform_state::TransformState;
 use crate::nodes::statements::transform_export_declaration::count_import_exp_uses;
 use crate::nodes::transform_property_name::property_name_key;
 use crate::nodes::transform_statement_list::transform_statement_list;
-use crate::shared::constants::COMPILER_VERSION;
 use crate::shared::diagnostics::{errors, warnings};
 use crate::util::luau_directives::{check_directives, is_directive};
 use crate::util::symbols::{
@@ -206,6 +205,16 @@ fn last_non_comment_statement(statements: &[Stmt]) -> Option<&Stmt> {
     statements.iter().rev().find(|s| !s.is_comment())
 }
 
+/// The path of a source as the first line of its output says it: from the project's folder, with `/` on every system, and
+/// always one line.
+fn source_name(project: &str, file: &str) -> String {
+    let relative = nodepath::relative(project, file);
+    // on another drive of Windows
+    let name = if nodepath::is_absolute(&relative) { nodepath::basename(file) } else { &relative };
+    let name = if std::path::MAIN_SEPARATOR == '\\' { name.replace('\\', "/") } else { name.to_owned() };
+    name.chars().map(|c| if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') { '?' } else { c }).collect()
+}
+
 /// `transformSourceFile`: the file's Luau statements.
 pub fn transform_source_file(state: &mut TransformState<'_>, node: P<SourceFile>) -> Vec<Stmt> {
     let symbol = state.checker.get_symbol_at_location_exported(node.as_node()).expect("a module file has a symbol");
@@ -237,9 +246,10 @@ pub fn transform_source_file(state: &mut TransformState<'_>, node: P<SourceFile>
 
     let mut header_statements = Vec::new();
 
-    // build information
+    // rbxts-rs: where the file comes from, instead of roblox-ts's version
     if !state.services.data.options.no_compiler_header {
-        header_statements.push(create::comment(format!(" Compiled with roblox-ts v{COMPILER_VERSION}")));
+        let source = source_name(&state.services.data.project_path, node.get().file_name());
+        header_statements.push(create::comment(format!(" Compiled from {source}")));
     }
 
     // the runtime library, if it is used
@@ -294,4 +304,23 @@ pub(crate) fn has_exports_table(state: &mut TransformState<'_>) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::source_name;
+
+    #[test]
+    fn the_first_line_names_the_source_from_the_project() {
+        let root = if cfg!(windows) { "C:/work" } else { "/work" };
+        let name = |file: &str| source_name(&format!("{root}/game"), &format!("{root}/{file}"));
+        assert_eq!(name("game/src/shop/shop-screen.tsx"), "src/shop/shop-screen.tsx");
+        assert_eq!(name("shared/a b.ts"), "../shared/a b.ts");
+        // always one line
+        assert_eq!(name("game/src/two\nlines.ts"), "src/two?lines.ts");
+        if cfg!(windows) {
+            // nothing of the machine on another drive
+            assert_eq!(source_name("C:/work/game", "D:/me/src/a.ts"), "a.ts");
+        }
+    }
 }

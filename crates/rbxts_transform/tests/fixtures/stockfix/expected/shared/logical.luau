@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/logical.ts
 -- `??` is `or` where no value on its left can be `false`, and one check of `??`, `||` or `&&` is an `if` expression.
 local nothing = nil
 local nan = 0 / 0

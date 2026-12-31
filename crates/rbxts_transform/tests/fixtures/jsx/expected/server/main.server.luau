@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/server/main.server.tsx
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Hand-written JSX fixture: JSX in a server script.
 local React = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "react")

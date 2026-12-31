@@ -237,6 +237,8 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   	return _result
   end
   ```
+- **The first line** says where the file comes from, `-- Compiled from src/shop/shop-screen.tsx`, as seen from the tsconfig,
+  instead of roblox-ts's version.
 - **Directives.** `removeComments` keeps comments such as `//!native`. One that Luau would ignore gets a warning: a
   misspelled one, `// !native`, or one below the first code.
 

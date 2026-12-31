@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/fallbacks.ts
 local seen = 0
 local v1 = "void claimed"
 local function f()

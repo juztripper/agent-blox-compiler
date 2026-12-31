@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/parameters.ts
 local function objectParameter(_param)
 	local a = _param.a
 	local b = _param.b

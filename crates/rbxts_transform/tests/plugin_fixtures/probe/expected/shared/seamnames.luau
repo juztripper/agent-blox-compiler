@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/seamnames.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A header comment with a blank line after it: TypeScript's printer keeps it above the plugin imports.
 -- the first statement's own comment goes above the plugin imports too (ts.copyComments)
