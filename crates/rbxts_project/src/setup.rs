@@ -340,17 +340,33 @@ fn get_extended_config_paths(config_path: &str, extends: Option<&Value>) -> Resu
     Ok(paths)
 }
 
+/// Adds a config to the `chain` of configs being read, each of which extends the next one. Fails when it is in it
+/// already: such a chain has no end.
+fn extend_chain(chain: &[String], config_path: &str) -> Result<Vec<String>, ProjectError> {
+    let key = |path: &str| nodepath::normalize(path).to_lowercase();
+    let start = chain.iter().position(|seen| key(seen) == key(config_path));
+    let chain: Vec<String> = chain.iter().cloned().chain([config_path.to_owned()]).collect();
+    match start {
+        Some(start) => Err(ProjectError::new(format!(
+            "Circularity detected while resolving configuration: {}",
+            chain[start..].join(" -> ")
+        ))),
+        None => Ok(chain),
+    }
+}
+
 /// The tsconfig's `compilerOptions.plugins` entries (the objects, in order), from the config itself or else from the
 /// last config it extends that sets them: TypeScript replaces an option array from an extended config as a whole.
 /// Compiled-in plugins are activated by these entries' `transform` (docs/design.md, "Plugins").
 pub fn read_tsconfig_plugins(config_path: &str) -> Result<Vec<Map<String, Value>>, ProjectError> {
-    Ok(read_tsconfig_plugins_rec(config_path, 0)?.unwrap_or_default())
+    Ok(read_tsconfig_plugins_rec(config_path, &[])?.unwrap_or_default())
 }
 
-fn read_tsconfig_plugins_rec(config_path: &str, depth: usize) -> Result<Option<Vec<Map<String, Value>>>, ProjectError> {
-    if depth > 64 {
-        return Err(ProjectError::new(format!("Circularity detected while resolving configuration: {config_path}")));
-    }
+fn read_tsconfig_plugins_rec(
+    config_path: &str,
+    chain: &[String],
+) -> Result<Option<Vec<Map<String, Value>>>, ProjectError> {
+    let chain = extend_chain(chain, config_path)?;
     let config = read_config_json(config_path)?;
     if let Some(plugins) = config.get("compilerOptions").and_then(|options| options.get("plugins")) {
         let entries = plugins.as_array().map(|a| a.iter().filter_map(|v| v.as_object().cloned()).collect());
@@ -358,7 +374,7 @@ fn read_tsconfig_plugins_rec(config_path: &str, depth: usize) -> Result<Option<V
     }
     let mut found = None;
     for extended in get_extended_config_paths(config_path, config.get("extends"))? {
-        if let Some(entries) = read_tsconfig_plugins_rec(&extended, depth + 1)? {
+        if let Some(entries) = read_tsconfig_plugins_rec(&extended, &chain)? {
             found = Some(entries);
         }
     }
@@ -368,18 +384,16 @@ fn read_tsconfig_plugins_rec(config_path: &str, depth: usize) -> Result<Option<V
 /// The tsconfig's `compilerOptions.pretty`: the config's own, else that of the last config it extends that sets it
 /// (TypeScript's option merge). `None` when none sets it, or a config cannot be read (the build then reports it).
 pub fn read_tsconfig_pretty(config_path: &str) -> Option<bool> {
-    fn read(config_path: &str, depth: usize) -> Option<bool> {
-        if depth > 64 {
-            return None;
-        }
+    fn read(config_path: &str, chain: &[String]) -> Option<bool> {
+        let chain = extend_chain(chain, config_path).ok()?;
         let config = read_config_json(config_path).ok()?;
         if let Some(pretty) = config.get("compilerOptions").and_then(|options| options.get("pretty")) {
             return pretty.as_bool();
         }
         let extended = get_extended_config_paths(config_path, config.get("extends")).ok()?;
-        extended.iter().rev().find_map(|extended| read(extended, depth + 1))
+        extended.iter().rev().find_map(|extended| read(extended, &chain))
     }
-    read(config_path, 0)
+    read(config_path, &[])
 }
 
 /// The result of reading the `rbxts` sections of a tsconfig and the configs it extends.
@@ -396,12 +410,13 @@ pub struct RbxtsConfig {
 pub fn read_project_options(config_path: &str) -> Result<RbxtsConfig, ProjectError> {
     let mut out = RbxtsConfig::default();
     let mut cache = HashMap::new();
-    out.options = read_project_options_rec(config_path, &mut cache, &mut out.warnings)?;
+    out.options = read_project_options_rec(config_path, &[], &mut cache, &mut out.warnings)?;
     Ok(out)
 }
 
 fn read_project_options_rec(
     config_path: &str,
+    chain: &[String],
     cache: &mut HashMap<String, ProjectOptionLayer>,
     warnings: &mut Vec<String>,
 ) -> Result<ProjectOptionLayer, ProjectError> {
@@ -409,10 +424,11 @@ fn read_project_options_rec(
     if let Some(cached) = cache.get(&key) {
         return Ok(cached.clone());
     }
+    let chain = extend_chain(chain, config_path)?;
     let config = read_config_json(config_path)?;
     let mut options = ProjectOptionLayer::default();
     for extended in get_extended_config_paths(config_path, config.get("extends"))? {
-        options.assign(&read_project_options_rec(&extended, cache, warnings)?);
+        options.assign(&read_project_options_rec(&extended, &chain, cache, warnings)?);
     }
     options.assign(&read_own_options(config_path, config.get("rbxts"), warnings)?);
     cache.insert(key, options.clone());
