@@ -4,6 +4,7 @@
 pub mod call_macros;
 pub mod callbacks;
 pub mod constructor_macros;
+pub mod counting;
 pub mod growing_lists;
 pub mod identifier_macros;
 pub mod property_call_macros;

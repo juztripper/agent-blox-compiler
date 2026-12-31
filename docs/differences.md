@@ -305,6 +305,7 @@ Times are from a live game, or from Luau's own command line program where it say
   ```
 - `new Map(list.map((item) => [item.id, item]))` and `new Set(list.map(…))` are filled in that loop. Without a list of
   pairs between them this takes a third to half of the time (Luau alone).
+- `list.filter(f).size()` and `isEmpty()` count without making a list, in 25 to 65 % of the time (Luau alone).
 - `[...list]` is `table.move(list, 1, #list, 1, {})`, and `[...list, item]` starts with a table of its full size:
 
   ```lua

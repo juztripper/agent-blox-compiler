@@ -1565,3 +1565,8 @@ xs.forEach((x) => { xs.forEach((y) => { if (y > x) return; print(x, y); }); if (
 //@ callbacks that return early and closures
 const xs = [1, 2, 3]; const fs = xs.map((x) => { if (x > 2) return () => x; const y = x * 2; return () => y; }); print(fs.map((f) => f()).join());
 print(new Map(xs.map((x) => { if (x > 2) return ["big", x] as const; return ["small", x] as const; })).get("small"), new Set(xs.map((x) => { if (x > 2) return 1; return x; })).size());
+
+//@ filters that are only counted
+const xs = [1, 2, 3]; let n = 0; const f = (x: number) => { n++; return x > 1; }; const m = new Map([[1, xs]]);
+print(xs.filter(f).size(), xs.filter(f).isEmpty(), n, m.get(1)?.filter(f).size(), m.get(2)?.filter(f).size(), !xs.filter((x) => x > 5).isEmpty());
+print(xs.map((x) => xs.filter((y) => { if (y > x) return true; n++; return false; }).size()).join(), n); while (xs.filter((x) => x > 0).size() > 1) xs.pop(); print(xs.size());

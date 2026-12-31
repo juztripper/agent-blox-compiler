@@ -8,7 +8,7 @@ use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::macros::property_call_macros::{list_macro, wrap_comments};
 use crate::macros::types::{CallMacro, Macro, PropertyCallMacro};
-use crate::macros::{callbacks, growing_lists};
+use crate::macros::{callbacks, counting, growing_lists};
 use crate::nodes::expressions::transform_array_literal_expression::build_array;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::shared::diagnostics::errors;
@@ -77,6 +77,9 @@ pub fn transform_macro_call(
         MacroKind::Call(m) => (m.name, m.transform),
         MacroKind::PropertyCall(m) => (m.name, m.transform),
     };
+    if let Some(counted) = counting::count_filtered(name, &mut prereqs.statements, &expression) {
+        return counted;
+    }
     // rbxts-rs: `list.push(a, ...values)` moves the values of one list
     let mut listed = None;
     if node_arguments.iter().any(|argument| argument.kind() == Kind::SpreadElement)

@@ -178,3 +178,26 @@ export function longValues(list: ReadonlyArray<number>) {
 	}));
 	return [rows[1].id, rows[1].position.y, rows[2].children[1].text, ...clicks.map((click) => click())];
 }
+
+// `filter` only counts where nothing else is asked of its list
+export function counted(list: ReadonlyArray<number>, more?: ReadonlyArray<number>) {
+	let calls = 0;
+	const isLarge = (x: number) => {
+		calls++;
+		return x > 2;
+	};
+	const large = list.filter((x) => x > 2).size();
+	const isNone = list.filter(isLarge).isEmpty();
+	const ends = list.filter((x, i) => {
+		if (i === 0) return true;
+		return i === list.size() - 1;
+	});
+	return [
+		large,
+		isNone,
+		calls,
+		more?.filter((x) => x > 1).size() ?? "none",
+		ends.size(),
+		list.filter((x) => list.filter((y) => y > x).size() > 1).size(),
+	];
+}

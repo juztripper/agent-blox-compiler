@@ -11,7 +11,6 @@ take one of these.
 | **Types of parameters that hold a `Vector3`, in files with `//!native`.** Without them Luau's native code expects numbers. | up to 2 times faster for vector arithmetic in native code, nothing elsewhere | Only `Vector3`, `number`, `boolean`, `string`, `buffer` and tables of these: a type that Luau misreads makes code slower |
 | **The values of the fields in the table that `new` makes**, instead of `nil` and a call of the constructor. | making an object takes 1.5 to 2.9 times as long as by hand | Only for classes without `extends` whose constructor just sets fields. `Class.constructor` has to stay for subclasses in other files |
 | **`Promise.all` that reads settled promises at once**, and `Promise.resolve` without an executor. | 5 to 10 times faster when hundreds of promises have settled already. Nothing beside a real request | Cancelling and unhandled errors |
-| **`list.filter(f).size()` that only counts.** | 2 to 3 times faster, and no list | The callback can have effects, so `isEmpty()` can't stop early |
 | **`...` for rest arguments that a callback in a loop passes on**, as in an event bus. | 8 % less time and no table | Known only after the callback is written into its loop |
 | **Names of async functions in stack traces**: `local function load() … end`, then `load = TS.async(load)`. | stack traces | One more line for each, and the local is no constant any more |
 | **`_item` for `{ id }: Item`** instead of `_param`, and `local id, count = _item.id, _item.count` on one line. | looks only | A type without a name |

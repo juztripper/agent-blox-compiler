@@ -17,6 +17,8 @@ return {
 			},
 		},
 		{ call = "returnsFromInside", args = { { 1, 2, 3 } }, expect = { 2, 3, 0, 2, 3 } },
+		{ call = "counted", args = { { 1, 2, 3, 4 } }, expect = { 2, false, 4, "none", 2, 2 } },
+		{ call = "counted", args = { { 1 }, { 1, 2 } }, expect = { 0, true, 1, 1, 1, 0 } },
 		{ call = "longValues", args = { { 1, 2, 3 } }, expect = { "row-2", 20, "big", 1, 3, 5 } },
 	},
 }

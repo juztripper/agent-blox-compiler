@@ -507,6 +507,78 @@ local function longValues(list)
 	table.move(_newValue, 1, #_newValue, 4, _array)
 	return _array
 end
+-- `filter` only counts where nothing else is asked of its list
+local function counted(list, more)
+	local calls = 0
+	local function isLarge(x)
+		calls += 1
+		return x > 2
+	end
+	-- ▼ ReadonlyArray.filter ▼
+	local large = 0
+	for _, x in list do
+		if x > 2 then
+			large += 1
+		end
+	end
+	-- ▲ ReadonlyArray.filter ▲
+	-- ▼ ReadonlyArray.filter ▼
+	local _count = 0
+	for _k, _v in list do
+		if isLarge(_v, _k - 1, list) then
+			_count += 1
+		end
+	end
+	-- ▲ ReadonlyArray.filter ▲
+	local isNone = _count == 0
+	-- ▼ ReadonlyArray.filter ▼
+	local ends = {}
+	local _length = 0
+	for _k, x in list do
+		local i = _k - 1
+		if i == 0 then
+			_length += 1
+			ends[_length] = x
+			continue
+		end
+		if i == #list - 1 then
+			_length += 1
+			ends[_length] = x
+		end
+	end
+	-- ▲ ReadonlyArray.filter ▲
+	local _exp = calls
+	local _result = more
+	if _result then
+		-- ▼ ReadonlyArray.filter ▼
+		local _count_1 = 0
+		for _, x in _result do
+			if x > 1 then
+				_count_1 += 1
+			end
+		end
+		-- ▲ ReadonlyArray.filter ▲
+		_result = _count_1
+	end
+	local _exp_1 = #ends
+	-- ▼ ReadonlyArray.filter ▼
+	local _count_1 = 0
+	for _, x in list do
+		-- ▼ ReadonlyArray.filter ▼
+		local _count_2 = 0
+		for _, y in list do
+			if y > x then
+				_count_2 += 1
+			end
+		end
+		-- ▲ ReadonlyArray.filter ▲
+		if _count_2 > 1 then
+			_count_1 += 1
+		end
+	end
+	-- ▲ ReadonlyArray.filter ▲
+	return { large, isNone, _exp, _result or "none", _exp_1, _count_1 }
+end
 return {
 	outerUnderscore = outerUnderscore,
 	writtenUnderscore = writtenUnderscore,
@@ -519,4 +591,5 @@ return {
 	earlyReturns = earlyReturns,
 	returnsFromInside = returnsFromInside,
 	longValues = longValues,
+	counted = counted,
 }
