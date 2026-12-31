@@ -19,6 +19,9 @@ use super::transform_declaration_file::parse;
 use super::transformers::transform_paths::{Rewrite, TransformPaths, apply};
 use super::transformers::{method_signatures, transform_type_reference_directives};
 
+/// An output path, its text and the source file.
+type Written = (String, String, Option<P<SourceFile>>);
+
 /// The declaration outputs of `files` (path, text), sorted by path, and the emit's diagnostics.
 pub fn emit_declarations(
     program: &'static Program,
@@ -29,8 +32,7 @@ pub fn emit_declarations(
     if files.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    // (output path, text, source file)
-    let written: Mutex<Vec<(String, String, Option<P<SourceFile>>)>> = Mutex::new(Vec::new());
+    let written: Mutex<Vec<Written>> = Mutex::new(Vec::new());
     let write = |file_name: &str, text: &str, data: &mut WriteFileData| -> Result<(), String> {
         written.lock().unwrap().push((file_name.to_owned(), text.to_owned(), data.source_file));
         Ok(())

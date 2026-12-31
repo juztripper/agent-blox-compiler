@@ -470,8 +470,10 @@ enum Owner {
     Type(P<Type>),
 }
 
+type CheckedPairs = Vec<(P<Type>, P<Type>)>;
+
 struct Specializations {
-    checked: FxHashMap<Owner, Vec<(P<Type>, P<Type>)>>,
+    checked: FxHashMap<Owner, CheckedPairs>,
     /// See [`describes_luau`].
     describes_luau: bool,
 }

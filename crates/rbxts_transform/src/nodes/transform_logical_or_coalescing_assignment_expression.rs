@@ -1,7 +1,7 @@
 //! `nodes/transformLogicalOrCoalescingAssignmentExpression.ts`: `??=`, `&&=` and `||=`.
 
 use rbxts_luau::evaluation::node::LuauNode;
-use rbxts_luau::{AssignmentOperator, BinaryOperator, Binding, ElseBody, Expr, Stmt, UnaryOperator, create};
+use rbxts_luau::{AssignmentOperator, BinaryOperator, Binding, ElseBody, Expr, Stmt, create};
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
