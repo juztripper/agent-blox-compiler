@@ -22,8 +22,9 @@ node bench/modules/run.mjs           # 3 minutes. Needs luau: https://github.com
 node bench/modules/run.mjs --help    # single modules, other sizes, more passes, JSON
 ```
 
-The versions take turns of a millisecond, and the time of each is divided by that of its neighbour written by hand. The table has
-the median of five such passes, over lists of 10, 100 and 1,000. The number after ± says how far a single pass was off.
+The versions take turns of about a millisecond, and the time of each is divided by that of its neighbour written by hand.
+The table has the median of five such passes, over lists of 10, 100 and 1,000. The number after ± says how far a single pass
+was off.
 
 ### In Roblox
 
