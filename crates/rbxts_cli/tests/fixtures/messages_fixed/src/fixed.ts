@@ -48,6 +48,11 @@ list.forEach((value, index) => print(value, index));
 for (const value of list) print(value);
 print(list.join(", "), [...names, "c"], ["c", ...names], [...names].sort(), list.sort((a, b) => a < b));
 print(list.indexOf(1), [...list].sort());
+const result: Array<number> = [];
+const parts = (item: number) => [item, item];
+[[1], [2, 3]].forEach((part) => result.push(...part));
+list.forEach((item) => result.push(...parts(item)));
+print(result);
 
 // maps and sets
 const map = new Map([["a", 1]]);

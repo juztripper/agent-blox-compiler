@@ -13,9 +13,9 @@ src/collections.ts(7,64): error TS2339: Property 'reverse' does not exist on typ
 src/collections.ts(8,12): error TS2550: Property 'at' does not exist on type 'number[]'.
   Suggestion: Write `list[index]`, and `list[list.size() - 1]` for the last value.
 src/collections.ts(8,25): error TS2550: Property 'flat' does not exist on type 'number[]'.
-  Suggestion: Write a loop that pushes the values of each list.
+  Suggestion: Write `list.forEach((part) => result.push(...part))`, with `result` a new list.
 src/collections.ts(8,38): error TS2550: Property 'flatMap' does not exist on type 'number[]'.
-  Suggestion: Write a loop that pushes the values of each list.
+  Suggestion: Write `list.forEach((item) => result.push(...parts(item)))`, with `result` a new list.
 src/collections.ts(8,64): error TS2550: Property 'fill' does not exist on type 'number[]'.
   Suggestion: Write `new Array(count, value)`.
 src/collections.ts(8,78): error TS2339: Property 'lastIndexOf' does not exist on type 'number[]'.
