@@ -14,7 +14,7 @@ use crate::shared::diagnostics::errors;
 use crate::util::evaluation::effects::get_function_effects;
 use crate::util::evaluation::facts::set_call_effects;
 use crate::util::traversal::has_syntactic_modifier;
-use crate::util::wrap_statements_as_generator::wrap_statements_as_generator;
+use crate::util::wrap_statements_as_generator::transform_generator_body;
 
 /// `transformFunctionExpression`: function expressions and arrow functions.
 pub fn transform_function_expression(state: &mut TransformState<'_>, node: P<Node>) -> Expr {
@@ -25,22 +25,21 @@ pub fn transform_function_expression(state: &mut TransformState<'_>, node: P<Nod
     let TransformedParameters { parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
 
     let body = node.body().expect("a function expression has a body");
-    let live = crate::plugins::live::push_function(state, node, parameters.len(), &statements);
-    if body.kind() == Kind::Block {
-        statements.extend(transform_statement_list(state, Some(body), body.statements()));
-    } else {
-        statements.extend(transform_return_statement_inner(state, body));
-    }
-    crate::plugins::live::pop(state, live);
-
     let is_async = has_syntactic_modifier(node, ModifierFlags::Async);
     let is_generator = node.body_data().is_some_and(|b| b.asterisk_token.is_some());
-
-    if is_generator {
-        if is_async {
-            state.add_diagnostic(errors::no_async_generator_functions(node));
+    let live = crate::plugins::live::push_function(state, parameters.len(), &statements);
+    let lower = |state: &mut TransformState<'_>| {
+        if body.kind() == Kind::Block {
+            transform_statement_list(state, Some(body), body.statements())
+        } else {
+            transform_return_statement_inner(state, body)
         }
-        statements = wrap_statements_as_generator(state, node, statements);
+    };
+    statements.extend(if is_generator { transform_generator_body(state, node, lower) } else { lower(state) });
+    crate::plugins::live::pop(state, live);
+
+    if is_generator && is_async {
+        state.add_diagnostic(errors::no_async_generator_functions(node));
     }
 
     let effects = (!is_async && !is_generator).then(|| get_function_effects(&parameters, &statements));

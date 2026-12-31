@@ -8,69 +8,11 @@ local luau = require("@lune/luau")
 local process = require("@lune/process")
 
 local modules = {}
-local environments = {}
+local written = {}
 local ambients = {}
 
--- What the modules use of the runtime library: `TS.import` (below) and the try statement.
-local TS = {
-	TRY_RETURN = 1,
-	TRY_BREAK = 2,
-	TRY_CONTINUE = 3,
-}
-
--- `TS.try` verbatim from roblox-ts's include/RuntimeLib.luau (rethrows; runs `finally` after a failed catch)
-function TS.try(try, catch, finally)
-	-- execute try
-	local trySuccess, exitTypeOrTryError, returns = pcall(try)
-	local exitType, tryError
-	if trySuccess then
-		exitType = exitTypeOrTryError
-	else
-		tryError = exitTypeOrTryError
-	end
-
-	local catchSuccess = true
-	local catchError
-
-	-- if try block failed, and catch block exists, execute catch
-	if not trySuccess and catch then
-		local newExitTypeOrCatchError, newReturns
-		catchSuccess, newExitTypeOrCatchError, newReturns = pcall(catch, tryError)
-		local newExitType
-		if catchSuccess then
-			newExitType = newExitTypeOrCatchError
-		else
-			catchError = newExitTypeOrCatchError
-		end
-
-		if newExitType then
-			exitType, returns = newExitType, newReturns
-		end
-	end
-
-	-- execute finally
-	if finally then
-		local newExitType, newReturns = finally()
-		if newExitType then
-			exitType, returns = newExitType, newReturns
-		end
-	end
-
-	-- if exit type is a control flow, do not rethrow errors
-	if exitType ~= TS.TRY_RETURN and exitType ~= TS.TRY_BREAK and exitType ~= TS.TRY_CONTINUE then
-		-- if catch block threw an error, rethrow it
-		if not catchSuccess then
-			error(catchError, 2)
-		end
-
-		-- if try block threw an error and there was no catch block, rethrow it
-		if not trySuccess and not catch then
-			error(tryError, 2)
-		end
-	end
-
-	return exitType, returns
-end
+local runtime = require("../../../runtime/load")
+local TS = runtime.load("../../../include")
 
 local function loadModule(name: string)
 	if modules[name] then
@@ -78,7 +20,7 @@ local function loadModule(name: string)
 	end
 	local source = fs.readFile(`expected/shared/{name}.luau`)
 	source = source:gsub("local TS = require%b()\n", "local TS = _TS\n")
-	local environment = setmetatable({}, { __index = _G })
+	local environment: any = {}
 	environment._TS = setmetatable({
 		import = function(_, _, ...)
 			local path = { ... }
@@ -86,17 +28,10 @@ local function loadModule(name: string)
 		end,
 	}, { __index = TS })
 	environment.script = {}
-	environment.game = {
-		GetService = function()
-			return {}
-		end,
-	}
 	for key, value in ambients[name] or {} do
 		environment[key] = value
 	end
-	local chunk = luau.load(source, { debugName = name, environment = environment })
-	environments[name] = { environment = getfenv(chunk), known = table.clone(getfenv(chunk)) }
-	modules[name] = chunk()
+	modules[name], written[name] = runtime.run(name, source, environment)
 	return modules[name]
 end
 
@@ -153,7 +88,9 @@ for _, name in names do
 		count += 1
 		local label = `{name}.{case.call}{case.label or "()"}`
 		local ok, result = pcall(function()
-			return loadModule(name)[case.call](table.unpack(case.args or {}, 1, case.argCount or #(case.args or {})))
+			local value =
+				loadModule(name)[case.call](table.unpack(case.args or {}, 1, case.argCount or #(case.args or {})))
+			return if TS.Promise.is(value) then value:expect() else value
 		end)
 		if not ok then
 			table.insert(failures, `{label}: error {result}`)
@@ -166,11 +103,9 @@ for _, name in names do
 		end
 	end
 end
-for name, env in environments do
-	for key in env.environment do
-		if env.known[key] == nil then
-			table.insert(failures, `{name}: wrote the global {key}`)
-		end
+for name, writtenBy in written do
+	for _, key in writtenBy() do
+		table.insert(failures, `{name}: wrote the global {key}`)
 	end
 end
 if #failures > 0 then

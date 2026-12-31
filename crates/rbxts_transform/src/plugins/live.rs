@@ -385,13 +385,8 @@ fn case_clause_hoists(state: &mut TransformState<'_>, clause: P<Node>) -> u32 {
     total
 }
 
-/// Pushes the frame of a function-like `node`'s body: `params` parameters and the `prologue` statements its body
-/// starts with. A generator's statements go into a function of their own with no parameters
-/// (`wrap_statements_as_generator`).
+/// Pushes the frame of a function's body: `params` parameters and the `prologue` statements its body starts with.
 #[inline]
-pub(crate) fn push_function(state: &mut TransformState<'_>, node: P<Node>, params: usize, prologue: &[Stmt]) -> Mark {
-    push(state, || {
-        let generator = node.body_data().is_some_and(|b| b.asterisk_token.is_some());
-        LiveFrame::function(if generator { 0 } else { params }, prologue)
-    })
+pub(crate) fn push_function(state: &mut TransformState<'_>, params: usize, prologue: &[Stmt]) -> Mark {
+    push(state, || LiveFrame::function(params, prologue))
 }

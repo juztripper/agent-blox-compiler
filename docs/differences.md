@@ -18,6 +18,7 @@ same, letter for letter.
 | A function returned inside `try`, `catch` or `finally` | is lost, or reading it fails | returned |
 | `return undefined as never` in a function that returns a `LuaTuple`, as an iterator ends | unpacks `nil`, which is an error | returns `nil`; a value that may be `undefined` is checked first |
 | `catch (error)`, `catch (end)` | `throw` in it calls the caught value, or the compiler crashes | the variable gets another name (`_error`) |
+| Parameters of a generator with a default, a pattern or `...rest` | are read at the first `next()` instead of the call, and `...rest` makes the file fail to load | read at the call |
 | Loop variables such as `table` or `type`, where roblox-ts allows them (`for (const [type, n] of map)`) | can break methods such as `push` in the loop | the variable gets another name (`_table`) |
 | Loop variables that Luau can't have, such as `$i` | can crash the compiler | an error at the name |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
