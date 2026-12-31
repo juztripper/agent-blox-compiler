@@ -2,10 +2,12 @@
 //!
 //! Only for people: everything else (a pipe, CI, `--events json`, `NO_COLOR`) gets what roblox-ts prints ([`on`]).
 
-use std::io::{IsTerminal, Write};
+use std::io::IsTerminal;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
 use std::time::Duration;
+
+use crate::stdout;
 
 const RAINBOW: [(u8, u8, u8); 5] = [(255, 92, 124), (255, 159, 67), (126, 214, 118), (72, 176, 255), (180, 112, 255)];
 const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
@@ -38,12 +40,12 @@ impl Working {
             }
             for frame in 0.. {
                 let colour = colour(blend((frame % 40) as f64 / 39.0));
-                write(&format!("\r\u{1b}[2K  {colour}{}\u{1b}[0m {what}", SPINNER[frame % SPINNER.len()]));
+                stdout::print(&format!("\r\u{1b}[2K  {colour}{}\u{1b}[0m {what}", SPINNER[frame % SPINNER.len()]));
                 if stopped.recv_timeout(FRAME) != Err(RecvTimeoutError::Timeout) {
                     break;
                 }
             }
-            write("\r\u{1b}[2K");
+            stdout::print("\r\u{1b}[2K");
         });
         Working { stop: Some(stop), thread: Some(thread) }
     }
@@ -56,13 +58,6 @@ impl Drop for Working {
             let _ = thread.join();
         }
     }
-}
-
-/// Prints, whether or not anything still reads it.
-fn write(text: &str) {
-    let mut out = std::io::stdout();
-    let _ = out.write_all(text.as_bytes());
-    let _ = out.flush();
 }
 
 /// The first lines of watch mode.

@@ -45,6 +45,7 @@
 
 pub mod locale_time;
 mod pretty;
+mod stdout;
 mod terminal;
 pub mod watch;
 pub mod yargs;
@@ -275,20 +276,20 @@ impl Cli {
         let build = match parse_args(args, &cwd) {
             Ok(Command::Build(build)) => build,
             Ok(Command::Help) => {
-                println!("{USAGE}");
+                stdout::line(USAGE);
                 return 0;
             }
             Ok(Command::Version) => {
-                println!("{}", rbxts_transform::shared::constants::COMPILER_VERSION);
+                stdout::line(&rbxts_transform::shared::constants::COMPILER_VERSION);
                 return 0;
             }
             Ok(Command::BuildInfo) => {
-                print!("{}", self.build_info());
+                stdout::print(&self.build_info());
                 return 0;
             }
             Err(message) => {
                 // yargs's `.fail()` in roblox-ts's CLI: the message alone, on stdout
-                println!("{message}");
+                stdout::line(&message);
                 return 1;
             }
         };
@@ -298,7 +299,7 @@ impl Cli {
                 // roblox-ts's `CLIError`, printed as tsc prints a diagnostic, without a summary (tsc prints none when
                 // it finds no project either)
                 let error = text_diagnostic("Unable to find tsconfig.json!", Category::Error);
-                print!("{}", pretty::format_reported(error, &format(&cwd)));
+                stdout::print(&pretty::format_reported(error, &format(&cwd)));
                 return 1;
             }
         };
@@ -322,7 +323,7 @@ impl Cli {
         drop(working);
         print_report(&report, &cwd, &build);
         if terminal {
-            println!("{}", terminal::outcome(None, report.files.len(), watch::error_count(&report), start.elapsed()));
+            stdout::line(&terminal::outcome(None, report.files.len(), watch::error_count(&report), start.elapsed()));
         }
         u8::from(report.has_errors())
     }
@@ -386,14 +387,14 @@ pub fn print_report(report: &CompileReport, cwd: &str, build: &BuildArgs) {
     let format = format(cwd);
     for warning in &report.warnings {
         if format.pretty {
-            println!("\u{1b}[33m{warning}\u{1b}[0m");
+            stdout::line(&format!("\u{1b}[33m{warning}\u{1b}[0m"));
         } else {
-            println!("{warning}");
+            stdout::line(&warning);
         }
     }
     if build.verbose {
         for message in &report.plugin_messages {
-            println!("{message}");
+            stdout::line(&message);
         }
     }
     let mut diagnostics = report.diagnostics.clone();
@@ -414,15 +415,15 @@ pub fn print_report(report: &CompileReport, cwd: &str, build: &BuildArgs) {
     if summary {
         text.push_str(&pretty::error_summary(&reported, &format));
     }
-    print!("{text}");
+    stdout::print(&text);
     if build.verbose {
         let errors = diagnostics.iter().filter(|d| d.category() == Category::Error).count();
         let written = report.files.iter().filter(|f| f.written).count();
-        println!("{} files, {written} written, {errors} errors", report.files.len());
+        stdout::line(&format!("{} files, {written} written, {errors} errors", report.files.len()));
     }
     if build.timings {
-        print!("{}", format_plugin_timings(report));
-        println!("{}", format_phase_timings(report));
+        stdout::print(&format_plugin_timings(report));
+        stdout::line(&format_phase_timings(report));
     }
 }
 

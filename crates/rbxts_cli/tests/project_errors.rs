@@ -2,7 +2,7 @@
 //! plain, as an agent reads it, on copies of `tests/fixtures/include_game`.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use rbxts_test_support::{TempDir, copy_dir, node_modules_or_skip};
 
@@ -158,4 +158,19 @@ fn a_tsconfig_in_utf_16() {
     let bytes: Vec<u8> = std::iter::once(0xFEFF).chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect();
     project.write("tsconfig.json", bytes);
     assert_eq!(project.run(&[]), (0, String::new()));
+}
+
+/// `rbxtsc | head`: what is printed after nothing reads it any more is lost, and that is all.
+#[test]
+fn output_that_nobody_reads() {
+    let Some(project) = Project::new("closed-pipe") else { return };
+    let line = "const a: number = \"text\";\n".repeat(4000);
+    project.write("src/shared/bad.ts", format!("{{ {line} }}\nexport {{}};\n"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_rbxtsc"));
+    command.current_dir(project.root.path()).env("NO_COLOR", "1").stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = command.spawn().unwrap();
+    drop(child.stdout.take());
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
 }

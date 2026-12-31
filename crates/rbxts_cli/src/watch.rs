@@ -80,7 +80,7 @@ use rbxts_transform::build::state::StateFile;
 use rbxts_transform::{BuildSession, BuildSummary, CompileOptions, CompileReport, PluginOptions};
 use tsrs_diagnostics::Category;
 
-use crate::{BuildArgs, print_report, terminal};
+use crate::{BuildArgs, print_report, stdout, terminal};
 
 #[path = "watch_inputs.rs"]
 mod inputs;
@@ -125,9 +125,9 @@ pub(crate) fn status_pretty() -> bool {
 /// coloured ([`status_pretty`]), so piped watch output without a tsconfig `"pretty": true` carries no escape codes.
 fn status(message: &str) {
     if status_pretty() {
-        println!("[\u{1b}[90m{}\u{1b}[0m] {message}", time_now());
+        stdout::line(&format!("[\u{1b}[90m{}\u{1b}[0m] {message}", time_now()));
     } else {
-        println!("[{}] {message}", time_now());
+        stdout::line(&format!("[{}] {message}", time_now()));
     }
 }
 
@@ -1423,7 +1423,7 @@ fn watch(
     let mut watched = Watches { good: minimal_set(&session), failed: None };
     if terminal::on(build) {
         if generation == 0 {
-            println!("{}", terminal::heading("rbxtsc", &project_name(&session.options.tsconfig)));
+            stdout::line(&terminal::heading("rbxtsc", &project_name(&session.options.tsconfig)));
         }
     } else {
         status("Starting compilation in watch mode...");
@@ -1498,6 +1498,9 @@ fn watch(
         let (again, lost);
         (stale, again, lost) =
             rebuild(&mut session, &mut subscriptions, &mut watched, build, cwd, generation, &paths, &mut own, burst);
+        if stdout::closed() {
+            return 0; // whoever started the watcher is gone
+        }
         follow_up = (!follow_up || lost) && !again.is_empty();
         if follow_up {
             stale.extend(again);
@@ -1636,7 +1639,7 @@ fn rebuild(
 ) -> (Vec<String>, Vec<String>, bool) {
     let rebuild_start = Instant::now();
     if build.events_json {
-        println!("{{\"event\":\"build-start\",\"gen\":{generation},\"changes\":{}}}", json_list(paths));
+        stdout::line(&format!("{{\"event\":\"build-start\",\"gen\":{generation},\"changes\":{}}}", json_list(paths)));
     }
     let since = SystemTime::now();
     let terminal = terminal::on(build);
@@ -1720,13 +1723,13 @@ fn rebuild(
                 .unwrap_or_else(|| "panic".to_owned());
             eprintln!("\u{1b}[31mrbxtsc: the build crashed:\u{1b}[0m {message}\nThe next build starts clean.");
             if build.events_json {
-                println!(
+                stdout::line(&format!(
                     "{{\"event\":\"build-end\",\"gen\":{generation},\"ok\":false,\"errors\":1,\"crash\":{},\"written\":[],\"deleted\":[]}}",
                     json_string(&message)
-                );
+                ));
             }
             if terminal {
-                println!("{}", terminal::outcome(change.as_ref(), 0, 1, rebuild_start.elapsed()));
+                stdout::line(&terminal::outcome(change.as_ref(), 0, 1, rebuild_start.elapsed()));
             } else {
                 status("Found 1 error. Watching for file changes.");
             }
@@ -1742,7 +1745,7 @@ fn rebuild(
     if build.timings {
         let ms = |d: Duration| format!("{:.1}", d.as_secs_f64() * 1e3);
         let burst = burst.map_or_else(String::new, |b| format!("debounce {} filter {} ", ms(b.debounce), ms(b.filter)));
-        println!(
+        stdout::line(&format!(
             "watch: {burst}build {} own {} watch set {} update and scan {} recheck {} report {} (to the status line {})",
             ms(built - rebuild_start),
             ms(own_time),
@@ -1751,12 +1754,12 @@ fn rebuild(
             ms(recheck),
             ms(report_start.elapsed()),
             ms(rebuild_start.elapsed())
-        );
+        ));
     }
     if terminal {
-        println!("{}", terminal::outcome(change.as_ref(), report.files.len(), errors, rebuild_start.elapsed()));
+        stdout::line(&terminal::outcome(change.as_ref(), report.files.len(), errors, rebuild_start.elapsed()));
         if change.is_none() {
-            println!("{}\n", terminal::note("Watching for changes"));
+            stdout::line(&format!("{}\n", terminal::note("Watching for changes")));
         }
     } else {
         status(&format!("Found {errors} error{}. Watching for file changes.", if errors == 1 { "" } else { "s" }));
@@ -1766,13 +1769,13 @@ fn rebuild(
 
 fn print_end(generation: u64, report: &CompileReport, summary: &BuildSummary, errors: usize) {
     let ok = !report.has_errors();
-    println!(
+    stdout::line(&format!(
         "{{\"event\":\"build-end\",\"gen\":{generation},\"ok\":{ok},\"errors\":{errors},\"all\":{},\"transformed\":{},\"written\":{},\"deleted\":{}}}",
         summary.all,
         report.files.len(),
         json_list(&summary.written),
         json_list(&summary.deleted)
-    );
+    ));
 }
 
 #[cfg(test)]
