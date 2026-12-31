@@ -216,7 +216,8 @@ fn transform_loop_variables(
     statements
 }
 
-/// Leaves the loop's variables of one iteration under their own names, as `local i = _i` declares them.
+/// `local i = _i` for the start of the body, which uses the loop's variables under their own names from here on, and
+/// `_i = i` for its end.
 fn transform_iteration_variables(
     state: &mut TransformState<'_>,
     body: P<Node>,

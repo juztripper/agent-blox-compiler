@@ -1,16 +1,16 @@
 //! rbxts-rs: the fields that a new instance of a class gets from its constructors.
 
-use tsrs_ast::{Kind, ModifierFlags, Node};
+use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
 use crate::util::find_constructor::find_constructor;
 use crate::util::symbols::{get_extends_node, get_original_symbol_of_node};
-use crate::util::traversal::{has_syntactic_modifier, skip_downwards};
+use crate::util::traversal::skip_downwards;
 
 /// The names of the fields that the constructor of `class` sets, those of its base classes first: parameter properties,
-/// properties with an initializer, and assignments to `this.name` in the constructor itself. Of a class without code
-/// (`declare`, a package's), the properties that it says every instance has.
+/// properties with an initializer, and assignments to `this.name` in the constructor itself. A base class of a package,
+/// of which only the types are here, adds none.
 pub fn get_instance_fields(state: &mut TransformState<'_>, class: P<Node>) -> Vec<&'static str> {
     let mut classes = Vec::new();
     let mut current = Some(class);
@@ -51,12 +51,10 @@ fn add_own_fields(class: P<Node>, fields: &mut Vec<&'static str>) {
             }
         }
     }
-    let is_ambient = tsrs_ast::get_source_file_of_node(class).is_some_and(|file| file.get().is_declaration_file.get())
-        || has_syntactic_modifier(class, ModifierFlags::Ambient);
     for &member in class.members() {
         if member.kind() == Kind::PropertyDeclaration
             && !tsrs_ast::has_static_modifier(member)
-            && (member.initializer().is_some() || is_ambient && member.question_token().is_none())
+            && member.initializer().is_some()
             && let Some(name) = member.name()
         {
             add_field(fields, name);

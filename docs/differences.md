@@ -86,9 +86,8 @@ a name say which name it is.
   when a later argument could have a side effect, although nothing replaces them.
 - Roblox's constructors and constants (`UDim2.fromScale`, `Vector2.zero`, `Enum` items) don't put JSX attributes in
   temporary variables, because they have no side effects.
-
 - `new` gives an instance room for the fields that its constructors set, from three on. Otherwise its table grows with
-  each of them. In the Luau program itself, not in a live game, making an instance takes 40 to 45 % less time.
+  each of them. In the Luau program itself, not in a live game, making an instance takes about 40 % less time.
 
   ```lua
   -- class Animal { hp = 100; constructor(readonly name: string, private speed = 5) {} }
