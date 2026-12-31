@@ -248,7 +248,7 @@ impl Renderer<'_> {
                 self.write_indent();
                 self.out.push_str("until ");
                 self.expr(&node.condition, Ctx::None);
-                self.out.push('\n');
+                self.end_line(statement, rest);
             }
             Stmt::If(node) => {
                 self.write_indent();
@@ -861,6 +861,8 @@ fn ends_with_indexable(statement: &Stmt) -> bool {
             None => !node.left.is_empty(),
         },
         Stmt::Assignment(node) => node.right.last().is_some_and(inner),
+        // rbxts-rs: roblox-ts forgets this one, and the file doesn't load
+        Stmt::Repeat(node) => inner(&node.condition),
         _ => false,
     }
 }

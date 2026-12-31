@@ -142,11 +142,16 @@ fn semicolons_before_a_parenthesis() {
             operator: AssignmentOperator::Assign,
             right: vec![number(1.0), number(2.0)],
         })),
+        repeat_stmt(vec![], call(id("done"), vec![])),
+        call_statement(call(paren(id("j")), vec![])),
+        repeat_stmt(vec![], Expr::True),
+        call_statement(call(paren(id("k")), vec![])),
     ];
     assert_eq!(
         render_lines(statements),
         "local a = b;\n(function() end)()\nx = 1\nf()\ng();\n-- a comment in between\nt[1] = 2\nlocal c;\nobj:m()\n\
-         local d = x + 1\nh()\np, q = q, -p;\ni()\nlocal e = if x then 1 else y;\nu.v, w = 1, 2\n"
+         local d = x + 1\nh()\np, q = q, -p;\ni()\nlocal e = if x then 1 else y;\nu.v, w = 1, 2\n\
+         repeat\nuntil done();\nj()\nrepeat\nuntil true\nk()\n"
     );
 }
 

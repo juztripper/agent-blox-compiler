@@ -606,3 +606,9 @@ let q: number | undefined; for (let i = 0; i < [2][0]; q ??= i, i++) { } print(q
 //@ while with functions
 //= fixed: a function is written before the first statement that may call it
 let i = 0; while (next2()) { print(i); if (i === 2) { bye(); break; function bye() { print("bye", i) } } } function next2() { i++; return i < 5 }
+
+//@ a call right after a loop
+//= fixed: a `;` stands between `until f()` and a line that starts with `(`
+let n = 0; const done = () => n > 2;
+do { n++; } while (!done());
+(() => { print("after", n); })();
