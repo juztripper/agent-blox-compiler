@@ -1,0 +1,11 @@
+{
+  "name": "bench",
+  "description": "What bench/ compares with, and the types that its modules need",
+  "private": true,
+  "dependencies": {
+    "@rbxts/compiler-types": "3.0.0-types.0",
+    "@rbxts/types": "1.0.966",
+    "pnpm": "10.24.0",
+    "roblox-ts": "3.0.0"
+  }
+}
