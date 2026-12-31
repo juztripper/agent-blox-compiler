@@ -13,6 +13,7 @@
 	6. An error in an `onCancel` hook is reported, and the cancellation goes on.
 	7. `retry` and `retryWithDelay` try again when the callback throws before it returns a promise.
 	8. The error of `timeout` has the exact seconds.
+	9. `expect` throws the rejection value as it is, without this file's position before a string.
 ]]
 
 local ERROR_NON_PROMISE_IN_LIST = "Non-promise value passed into %s at index %s"
@@ -1727,7 +1728,10 @@ end
 
 local function expectHelper(status, ...)
 	if status ~= Promise.Status.Resolved then
-		error((...) == nil and "Expected Promise rejected with no value." or (...), 3)
+		if (...) == nil then
+			error("Expected Promise rejected with no value.", 3)
+		end
+		error((...), 0)
 	end
 
 	return ...

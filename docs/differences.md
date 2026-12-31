@@ -26,6 +26,7 @@ same, letter for letter.
 | `Promise`: cancelling it from its own code, or with an `onCancel` hook that throws | an error, and `finally` handlers and other promises don't hear of it | cancelled as from anywhere else |
 | `Promise.all`, `some`, `any` or `race` over cancelled promises | never settles | rejects with the kind `AlreadyCancelled`, `race` only when all are cancelled |
 | `Promise.defer`, cancelled; `Promise.retry` with a callback that throws | runs anyway; doesn't retry | doesn't run, or stops; retries |
+| `throw 5`, `throw e` in a `catch`, and errors that pass through `await`, `finally` or a generator | each time a script position is written before the text (`a:3: a:9: boom`), and a number becomes a text, so `e === 5` is false | the value arrives as it was. `throw "text"` still puts the position of the `throw` before the text |
 | Loop variables such as `table` or `type`, where roblox-ts allows them (`for (const [type, n] of map)`) | can break methods such as `push` in the loop | the variable gets another name (`_table`) |
 | Loop variables that Luau can't have, such as `$i` | can crash the compiler | an error at the name |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |

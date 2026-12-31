@@ -192,7 +192,7 @@ return function()
 				return TS.TRY_RETURN, table.pack(2)
 			end, function(err)
 				print(err)
-				error(err)
+				error(err, 0)
 			end)
 			if _exitType then
 				return unpack(_returns, 1, _returns.n)

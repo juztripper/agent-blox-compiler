@@ -4,6 +4,8 @@ local Promise = require(script.Parent.Promise)
 
 local RunService = game:GetService("RunService")
 
+-- Errors that pass through here are thrown again with level 0: with another, Luau writes this file's position before
+-- the message each time, and before a string that is a value for the one who catches it.
 local OUTPUT_PREFIX = "roblox-ts: "
 local NODE_MODULES = "node_modules"
 local DEFAULT_SCOPE = "@rbxts"
@@ -161,7 +163,7 @@ function TS.await(promise)
 	if status == Promise.Status.Resolved then
 		return value
 	elseif status == Promise.Status.Rejected then
-		error(value, 2)
+		error(value, 0)
 	else
 		error("The awaited Promise was cancelled", 2)
 	end
@@ -227,12 +229,12 @@ function TS.try(try, catch, finally)
 	if exitType ~= TS.TRY_RETURN and exitType ~= TS.TRY_BREAK and exitType ~= TS.TRY_CONTINUE then
 		-- if catch block threw an error, rethrow it
 		if not catchSuccess then
-			error(catchError, 2)
+			error(catchError, 0)
 		end
 
 		-- if try block threw an error and there was no catch block, rethrow it
 		if not trySuccess and not catch then
-			error(tryError, 2)
+			error(tryError, 0)
 		end
 	end
 
@@ -317,7 +319,7 @@ function TS.generator(callback)
 			else
 				local success, value = coroutine.resume(co, ...)
 				if success == false then
-					error(value, 2)
+					error(value, 0)
 				end
 				return {
 					value = value,
