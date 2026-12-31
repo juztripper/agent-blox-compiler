@@ -4,7 +4,7 @@
 //! Written with the Luau outputs, all or nothing: an emit error writes neither.
 //!
 //! rbxts-rs: tsrs's emitter (`Program::emit`, declarations only) prints the declaration; roblox-ts's transformers then
-//! rewrite its text (see [`super::transformers::transform_paths`]). A rewritten specifier changes the length of its
+//! rewrite its text (see [`super::transformers::transform_paths`]), and so does [`method_signatures`], which is ours. A rewritten specifier changes the length of its
 //! line, so the declaration map's later mappings on that line move with it. TypeScript 5 maps the synthesized
 //! specifier itself differently (and TypeScript 7 maps some declarations, constructors among them, differently from
 //! TypeScript 5): declaration maps are TypeScript 7's, not byte-equal to stock roblox-ts's.
@@ -17,7 +17,7 @@ use tsrs_core::P;
 
 use super::transform_declaration_file::parse;
 use super::transformers::transform_paths::{Rewrite, TransformPaths, apply};
-use super::transformers::transform_type_reference_directives;
+use super::transformers::{method_signatures, transform_type_reference_directives};
 
 /// The declaration outputs of `files` (path, text), sorted by path, and the emit's diagnostics.
 pub fn emit_declarations(
@@ -29,11 +29,10 @@ pub fn emit_declarations(
     if files.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    // (output path, text, source file name)
-    let written: Mutex<Vec<(String, String, Option<String>)>> = Mutex::new(Vec::new());
+    // (output path, text, source file)
+    let written: Mutex<Vec<(String, String, Option<P<SourceFile>>)>> = Mutex::new(Vec::new());
     let write = |file_name: &str, text: &str, data: &mut WriteFileData| -> Result<(), String> {
-        let source = data.source_file.map(|f| f.get().file_name().to_owned());
-        written.lock().unwrap().push((file_name.to_owned(), text.to_owned(), source));
+        written.lock().unwrap().push((file_name.to_owned(), text.to_owned(), data.source_file));
         Ok(())
     };
     let result = program.emit(
@@ -58,8 +57,10 @@ pub fn emit_declarations(
         }
         let file = parse(path, text);
         let mut rewrites = transform_type_reference_directives::rewrites(file);
-        if let Some(source) = source.as_deref() {
-            rewrites.extend(paths.rewrites(file, source));
+        if let Some(source) = *source {
+            rewrites.extend(paths.rewrites(file, source.get().file_name()));
+            let mut checker = program.get_type_checker_for_file_exclusive(ctx, source);
+            rewrites.extend(method_signatures::rewrites(&mut checker, file, source));
         }
         if rewrites.is_empty() {
             continue;
