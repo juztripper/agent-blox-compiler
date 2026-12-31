@@ -15,6 +15,7 @@ same, letter for letter.
 | A variable named like the loop's, in a block that continues a `for` loop | its value becomes the counter, so rounds are skipped | the counter keeps its value |
 | `for (let f = () => f(); …)` | `f` is nil in the function | the function can call itself |
 | `for` loop with a class in its body whose property starts with the counter (`value = i`) | instances made later get the last value | every round has its own value |
+| A property initializer that uses a name which the constructor declares too | reads the constructor's parameter or local | reads the variable around the class |
 | `[, b] = pair()` with a `LuaTuple` | writes a global named `_` | the unused value is a local |
 | Conditional expression left of <code>\|\|</code> in a loop's bounds | <code>\|\|</code> only counts for its `else` side | the whole expression is in parentheses |
 | `list?.join()` on a list of other values than strings | an error, because the values aren't converted | converted, as without `?.` |

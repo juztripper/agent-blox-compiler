@@ -162,13 +162,10 @@ fn plan_loop(state: &mut TransformState<'_>, node: P<Node>) -> LoopPlan {
 
         if !written.is_empty() && references.iter().any(|&r| is_captured(r, node)) {
             let is_written_in_body = written.iter().any(|&r| is_ancestor_of(body, r));
-            is_incrementor_last &= !references
-                .iter()
-                .any(|&r| (is_in(condition, r) || is_in(incrementor, r)) && is_captured(r, node));
-            let copy_id = references
-                .iter()
-                .any(|&r| is_in(initializer, r))
-                .then(|| temp_id(format!("{}Copy", id.text())));
+            is_incrementor_last &=
+                !references.iter().any(|&r| (is_in(condition, r) || is_in(incrementor, r)) && is_captured(r, node));
+            let copy_id =
+                references.iter().any(|&r| is_in(initializer, r)).then(|| temp_id(format!("{}Copy", id.text())));
             copied.push(LoopVariable { id, symbol, carried_id: temp_id(id.text()), copy_id, is_written_in_body });
         } else if is_declared_in_body && incrementor_names.contains(id.text()) {
             state.symbol_to_id_map.insert(symbol, temp_id(id.text()));
