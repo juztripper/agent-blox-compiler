@@ -8,6 +8,8 @@
 //! it is looked up on, and `rbxts_cli`'s tests compile what the hints say (`tests/fixtures/messages` and
 //! `tests/fixtures/messages_fixed`).
 
+use std::path::Path;
+
 use tsrs_ast::{
     Diagnostic, DiagnosticExt, Kind, Node, SourceFile, SymbolFlags, new_diagnostic, new_diagnostic_from_text,
 };
@@ -658,8 +660,17 @@ fn module_hint(node: P<Node>) -> Option<String> {
         return None;
     }
     if name.starts_with('@') {
-        let package: Vec<&str> = name.split('/').take(2).collect();
-        return Some(format!("Install the package: `npm install {}`.", package.join("/")));
+        let package = name.split('/').take(2).collect::<Vec<&str>>().join("/");
+        let file = source_file_of(node);
+        let mut folders = Path::new(file.file_name()).ancestors().skip(1);
+        let is_installed = folders.any(|folder| folder.join("node_modules").join(&package).is_dir());
+        return Some(if is_installed {
+            "The package is installed, but has no typings at this path. Its package.json says in `types` and `exports` \
+             what it has."
+                .to_owned()
+        } else {
+            format!("Install the package: `npm install {package}`.")
+        });
     }
     Some(
         "Packages of npm and Node do not run in Roblox. Use one that is made for it, such as those of @rbxts."

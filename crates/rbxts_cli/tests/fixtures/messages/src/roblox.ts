@@ -24,3 +24,4 @@ import fs from "fs";
 import missing from "@rbxts/not-installed";
 import { local } from "./not-there";
 print(React.createElement("frame"), useState(1));
+import hidden from "@rbxts/services/not-there";

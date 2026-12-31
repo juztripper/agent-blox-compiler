@@ -1,8 +1,8 @@
 # Moving a roblox-ts project to rbxts-rs
 
 rbxts-rs reads a tsconfig as TypeScript 7.1 does and does not emulate TypeScript 5's rules (`tsrs.md`, "rbxts-rs
-follows TypeScript 7.1"). A project made by `npx rbxtsc init` needs these changes to its tsconfig's
-`compilerOptions`:
+follows TypeScript 7.1"). A project made by `npx rbxtsc init` needs these changes, most of them to its
+tsconfig's `compilerOptions`:
 
 - **`types`:** add `"types": ["types", "compiler-types"]`, plus any other package of `typeRoots` whose globals the
   project uses. TypeScript 7 no longer loads the type-root packages by itself. The names are relative to `typeRoots`,
@@ -14,6 +14,10 @@ follows TypeScript 7.1"). A project made by `npx rbxtsc init` needs these change
 - **`rootDir`:** set it. Without it, TypeScript 7 lays the outputs out under the tsconfig's folder and refuses sources
   with another common folder (TS5011), which a `rootDirs` project meets.
 - **Removed options:** delete `downlevelIteration` (TS5102) and any other option TypeScript 7 reports as removed.
+- **`import * as X`:** a package that exports one value (`export = Foo`), such as a class or a function, is imported with
+  `import Foo from "@rbxts/foo"`. TypeScript 7 calls or constructs no `import * as Foo` (TS2349, TS2351).
+- **`exports`:** if the package.json of a package has this field, only the paths in it can be imported. TypeScript 5 with
+  `"moduleResolution": "Node"` didn't look at it.
 - **`@rbxts/compiler-types`:** nothing to change. TypeScript 7 needs iterables with three type parameters, which the
   published package doesn't have; rbxtsc adds them as it reads the package. Another TypeScript 7, such as an editor's,
   still reports loops over anything but an array.
