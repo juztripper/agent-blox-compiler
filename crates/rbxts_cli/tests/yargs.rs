@@ -62,7 +62,7 @@ fn check(cases: &str, keys: &[&str]) -> usize {
             (Parsed::Help, case) => case.get("other").and_then(Json::as_str) == Some("help"),
             (Parsed::Version, case) => case.get("other").and_then(Json::as_str) == Some("version"),
             (Parsed::BuildInfo, case) => case.get("other").and_then(Json::as_str) == Some("build-info"),
-            (Parsed::Options(options), case) if case.get("ok").is_some() => {
+            (Parsed::Options { options, .. }, case) if case.get("ok").is_some() => {
                 let ours: serde_json::Map<String, Json> = options
                     .iter()
                     .filter(|(k, _)| keys.contains(&k.as_str()))

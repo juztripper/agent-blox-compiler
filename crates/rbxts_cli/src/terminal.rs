@@ -1,6 +1,6 @@
 //! What a build looks like in a terminal: a line that moves while it runs, then one that stays with what came of it.
 //!
-//! Only for people: everything else (a pipe, CI, `--events json`, `NO_COLOR`) gets what roblox-ts prints ([`on`]).
+//! Only for people: everything else (a pipe, CI, `--json`, `NO_COLOR`) gets what roblox-ts prints ([`on`]).
 
 use std::io::IsTerminal;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
@@ -17,7 +17,7 @@ const QUICK: Duration = Duration::from_millis(150);
 
 /// Whether a person reads the output: a terminal that takes colours.
 pub fn on(build: &crate::BuildArgs) -> bool {
-    !build.events_json && std::io::stdout().is_terminal() && crate::pretty_output()
+    !build.events_json && !build.json && std::io::stdout().is_terminal() && crate::pretty_output()
 }
 
 /// The moving line, until it is dropped.

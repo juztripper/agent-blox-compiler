@@ -78,7 +78,7 @@ A rebuild keeps the program if everything it was loaded from is the same, and pa
 of the old program is freed. If the process still grows past `RBXTS_WATCH_MEMORY_LIMIT_MB` (2048, 0 for no limit), it
 starts again on its own.
 
-`--timings` prints how long each step took, `--events json` prints a line for each build for other programs to read, and
+`--timings` prints how long each step took, `--json` prints builds and errors for other programs to read ([`json.md`](json.md)), and
 `RBXTS_WATCH_DEBUG=1` prints every event and what was made of it.
 
 ## Plugins

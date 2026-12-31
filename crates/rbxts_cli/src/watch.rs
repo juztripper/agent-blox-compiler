@@ -55,6 +55,7 @@
 //!   folders above the project are watched for a `node_modules` appearing, and can be busy for good. A rename is its two paths (the session sees a deletion and an addition).
 //! - **Errors.** A panic in a rebuild is reported and the session starts over with a clean build; the watcher
 //!   keeps running.
+//! - **`--json`:** the events below and every diagnostic as a JSON line, and nothing else on stdout (docs/json.md).
 //! - **`--events json`:** one JSON line per build on stdout: `{"event":"build-start","gen":N,"changes":[…]}` and
 //!   `{"event":"build-end","gen":N,"ok":…,"errors":N,"written":[…],"deleted":[…]}`.
 //! - **Memory.** Each rebuild frees the program it replaced, with its checkers and what they made
@@ -80,7 +81,7 @@ use rbxts_transform::build::state::StateFile;
 use rbxts_transform::{BuildSession, BuildSummary, CompileOptions, CompileReport, PluginOptions};
 use tsrs_diagnostics::Category;
 
-use crate::{BuildArgs, print_report, stdout, terminal};
+use crate::{BuildArgs, json, print_json, print_report, stdout, terminal};
 
 #[path = "watch_inputs.rs"]
 mod inputs;
@@ -121,9 +122,15 @@ pub(crate) fn status_pretty() -> bool {
     STATUS_PRETTY.get().copied().unwrap_or_else(crate::pretty_output)
 }
 
+/// `--json`: no status lines, whose place the events take.
+static IS_JSON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
 /// A watch status line, in roblox-ts's layout (`[time] message`): the time grey only when the status lines are
 /// coloured ([`status_pretty`]), so piped watch output without a tsconfig `"pretty": true` carries no escape codes.
 fn status(message: &str) {
+    if IS_JSON.get() == Some(&true) {
+        return;
+    }
     if status_pretty() {
         stdout::line(&format!("[\u{1b}[90m{}\u{1b}[0m] {message}", time_now()));
     } else {
@@ -159,6 +166,7 @@ pub fn run(
         _ => crate::should_be_pretty(rbxts_project::setup::read_tsconfig_pretty(&options.tsconfig)),
     };
     let _ = STATUS_PRETTY.set(status_pretty);
+    let _ = IS_JSON.set(build.json);
     if std::env::var(CHILD_ENV).is_err() && memory_limit().is_some() {
         return supervise();
     }
@@ -1250,7 +1258,11 @@ impl Subscriptions {
                         if self.failed.insert(watch.clone()) {
                             // notify reports an access denial as a missing path: the listing says why
                             let cause = std::fs::read_dir(dir).err().map_or_else(|| e.to_string(), |io| io.to_string());
-                            eprintln!("rbxtsc: cannot watch {dir}: {cause}");
+                            let message = format!("cannot watch {dir}: {cause}");
+                            eprintln!("rbxtsc: {message}");
+                            if IS_JSON.get() == Some(&true) {
+                                json::print(&json::error("watch", &message));
+                            }
                         }
                         false
                     }
@@ -1638,7 +1650,7 @@ fn rebuild(
     burst: Option<Burst>,
 ) -> (Vec<String>, Vec<String>, bool) {
     let rebuild_start = Instant::now();
-    if build.events_json {
+    if build.events_json || build.json {
         stdout::line(&format!("{{\"event\":\"build-start\",\"gen\":{generation},\"changes\":{}}}", json_list(paths)));
     }
     let since = SystemTime::now();
@@ -1722,7 +1734,10 @@ fn rebuild(
                 .or_else(|| panic.downcast_ref::<&str>().map(|s| (*s).to_owned()))
                 .unwrap_or_else(|| "panic".to_owned());
             eprintln!("\u{1b}[31mrbxtsc: the build crashed:\u{1b}[0m {message}\nThe next build starts clean.");
-            if build.events_json {
+            if build.json {
+                json::print(&json::error("crash", &message));
+            }
+            if build.events_json || build.json {
                 stdout::line(&format!(
                     "{{\"event\":\"build-end\",\"gen\":{generation},\"ok\":false,\"errors\":1,\"crash\":{},\"written\":[],\"deleted\":[]}}",
                     json_string(&message)
@@ -1737,8 +1752,12 @@ fn rebuild(
         }
     };
     let report_start = Instant::now();
-    print_report(&report, cwd, build);
     let errors = error_count(&report);
+    if build.json {
+        print_json(&report, &summary, generation, cwd);
+        return (stale, summary.setup_inputs_changed, !summary.lost_state_files.is_empty());
+    }
+    print_report(&report, cwd, build);
     if build.events_json {
         print_end(generation, &report, &summary, errors);
     }
@@ -1762,7 +1781,15 @@ fn rebuild(
             stdout::line(&format!("{}\n", terminal::note("Watching for changes")));
         }
     } else {
-        status(&format!("Found {errors} error{}. Watching for file changes.", if errors == 1 { "" } else { "s" }));
+        let unwatched = match subscriptions.failed.len() {
+            0 => String::new(),
+            1 => " Changes in 1 folder are not seen.".to_owned(),
+            folders => format!(" Changes in {folders} folders are not seen."),
+        };
+        status(&format!(
+            "Found {errors} error{}. Watching for file changes.{unwatched}",
+            if errors == 1 { "" } else { "s" }
+        ));
     }
     (stale, summary.setup_inputs_changed, !summary.lost_state_files.is_empty())
 }

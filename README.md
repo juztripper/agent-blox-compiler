@@ -41,7 +41,10 @@ npm install --save-dev rbxts-rs
 ```sh
 rbxtsc build
 rbxtsc -w
+rbxtsc check    # only report errors, and write nothing
 ```
+
+Coding agents and other programs get every error as a JSON object with [`--json`](docs/json.md).
 
 Nix, standalone programs and building from source are covered in [other ways to install](docs/installing.md).
 
