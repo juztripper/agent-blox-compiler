@@ -22,7 +22,9 @@ fn is_tuple_macro(state: &mut TransformState<'_>, expression: P<Node>) -> bool {
 
 /// `createReturn`: `return expressions`, or the payload that `TS.try` unpacks.
 fn create_return(state: &mut TransformState<'_>, node: P<Node>, expressions: Vec<Expr>) -> Stmt {
-    if !is_return_blocked_by_try_statement(node) {
+    // rbxts-rs: roblox-ts starts at `node`, which can be a function that is returned
+    let parent = node.parent().expect("a returned value has a parent");
+    if !is_return_blocked_by_try_statement(parent) {
         return Stmt::Return(ReturnStatement { expressions });
     }
     // preserve the exact count through the private try payload, including trailing nils

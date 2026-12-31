@@ -15,6 +15,7 @@ same, letter for letter.
 | Tagged templates | a backslash is written unescaped, so the string changes | the exact text |
 | Strings with a NUL or a carriage return | can be read differently by Luau | escaped |
 | Names of temporary variables | can collide with names in your code | never |
+| A function returned inside `try`, `catch` or `finally` | is lost, or reading it fails | returned |
 | `catch (error)`, `catch (end)` | `throw` in it calls the caught value, or the compiler crashes | the variable gets another name (`_error`) |
 | Loop variables with a name that Luau can't have or roblox-ts uses, such as `$i` or `table` | some crash the compiler, others break methods such as `push` in the loop | an error at the name |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
