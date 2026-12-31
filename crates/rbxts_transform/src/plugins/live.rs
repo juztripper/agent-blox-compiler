@@ -23,7 +23,7 @@ use tsrs_core::P;
 use super::file_state::declared_locals;
 use crate::classes::transform_state::TransformState;
 use crate::util::check_variable_hoist::is_middle_default;
-use crate::util::traversal::{get_ancestor, has_declare_modifier, is_ancestor_of};
+use crate::util::traversal::{continues_loop_around, get_ancestor, has_declare_modifier, is_ancestor_of};
 
 /// What a frame adds that is decided on demand (at the first query that sums it).
 #[derive(Clone, Copy, Debug)]
@@ -312,40 +312,7 @@ pub(crate) fn binding_identifiers(name: P<Node>, out: &mut Vec<P<Node>>) {
 /// (`transform_switch_statement`).
 fn switch_flags(switch: P<Node>) -> u32 {
     use crate::nodes::statements::transform_switch_statement::needs_fallthrough_flag;
-    u32::from(continues_through(switch)) + u32::from(needs_fallthrough_flag(switch))
-}
-
-/// A `continue` inside `switch` continues the loop around it through the switch (`create_continue`): its nearest
-/// loop, switch, try or function ancestor is `switch`, or a switch or try statement that passes it on.
-fn continues_through(switch: P<Node>) -> bool {
-    fn visit(node: P<Node>, switch: P<Node>) -> bool {
-        let mut found = false;
-        node.for_each_child(&mut |child| {
-            if child.kind() == Kind::ContinueStatement && child.as_continue_statement().label().is_none() {
-                found = continue_target_is(child, switch);
-            } else if !tsrs_ast::is_function_like(Some(child)) && !tsrs_ast::is_iteration_statement(child, false) {
-                found = visit(child, switch);
-            }
-            found
-        });
-        found
-    }
-    visit(switch, switch)
-}
-
-/// The switch a `continue` passes through on its way to its loop is `switch`.
-fn continue_target_is(node: P<Node>, switch: P<Node>) -> bool {
-    let mut current = node.parent();
-    while let Some(n) = current {
-        if n == switch {
-            return true;
-        }
-        if tsrs_ast::is_iteration_statement(n, false) || tsrs_ast::is_function_like(Some(n)) {
-            return false;
-        }
-        current = n.parent();
-    }
-    false
+    u32::from(continues_loop_around(switch)) + u32::from(needs_fallthrough_flag(switch))
 }
 
 /// A `case` clause's (or a middle `default`'s) shared variables (`checkVariableHoist`): recorded, and those its

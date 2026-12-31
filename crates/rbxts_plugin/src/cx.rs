@@ -220,7 +220,7 @@ pub trait CxBackend {
     /// `compile_*` calls included (`hoist(compile_expr(x ?? y))` uses a temporary declared later), a parameter or local
     /// of the code around the node (`hoist(compile_expr(p))` in a function with parameter `p`), `self` / `super`
     /// inside a function or class, or anything a later statement of the file declares (a function, class, enum or
-    /// variable, `declare`d ones included: roblox-ts declares a name used before its declaration as a local ahead of
+    /// variable, not a `declare`d one: roblox-ts declares a name used before its declaration as a local ahead of
     /// the statement that uses it, after the hoist). There it would read a global instead. The compiler refuses such
     /// a value (for `hoist_spillable` and `hoist_spillable_named` too): an internal error naming the plugin, and
     /// `nil`. What is declared before the root statement is fine: earlier top-level locals, other hoists, plugin

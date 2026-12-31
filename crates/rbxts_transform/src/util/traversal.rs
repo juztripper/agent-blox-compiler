@@ -56,6 +56,16 @@ pub fn get_ancestor(node: P<Node>, check: impl Fn(P<Node>) -> bool) -> Option<P<
     None
 }
 
+/// rbxts-rs: a `continue` inside `node` (a statement in a loop) continues that loop: not one of a loop or function
+/// inside `node`. Labels are errors, so they don't count.
+pub fn continues_loop_around(node: P<Node>) -> bool {
+    match node.kind() {
+        Kind::ContinueStatement => node.as_continue_statement().label().is_none(),
+        _ if tsrs_ast::is_function_like(node) || tsrs_ast::is_iteration_statement(node, false) => false,
+        _ => node.for_each_child(&mut continues_loop_around),
+    }
+}
+
 /// `getModuleAncestor`: the enclosing source file or module declaration.
 pub fn get_module_ancestor(node: P<Node>) -> P<Node> {
     get_ancestor(node, |n| matches!(n.kind(), Kind::SourceFile | Kind::ModuleDeclaration))

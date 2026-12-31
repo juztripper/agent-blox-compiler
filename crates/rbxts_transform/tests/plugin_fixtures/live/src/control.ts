@@ -86,3 +86,19 @@ export namespace Space {
 		probeLive();
 	}
 }
+
+// a do/while whose `continue` moves the test of its condition to the start of the next round
+export function doWithContinue(values: number[]) {
+	let i = 0;
+	const before = values.size();
+	do {
+		const own = i;
+		probeLive();
+		if (own === 1) {
+			probeLive();
+			continue;
+		}
+		probeLive();
+	} while (++i < before);
+	probeLive();
+}

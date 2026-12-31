@@ -11,6 +11,7 @@ same, letter for letter.
 | `default` before other cases | the cases after it are lost | every case is there |
 | A function called above its declaration, or declared after a `return` | is nil, or is never written | is written before the first statement that may call it |
 | `declare function f` below its use | a local hides the global | the global is used |
+| `continue` in a `do … while` whose condition needs statements of its own (`++i < 5`) | skips them, so the loop may never end, or the script doesn't load | the condition is tested in full |
 | `[, b] = pair()` with a `LuaTuple` | writes a global named `_` | the unused value is a local |
 | Conditional expression left of <code>\|\|</code> in a loop's bounds | <code>\|\|</code> only counts for its `else` side | the whole expression is in parentheses |
 | `list?.join()` on a list of other values than strings | an error, because the values aren't converted | converted, as without `?.` |
