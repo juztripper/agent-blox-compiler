@@ -76,6 +76,7 @@ pub fn transform_macro_call(
         operands.push(list);
     }
     let live_asked = state.plugin_file.live_asked;
+    callbacks::note_unused_result(state, name, node_arguments);
     for &argument in node_arguments {
         let mut value_prereqs = Prereqs::new();
         let mut value = transform_expression(state, &mut value_prereqs, argument);

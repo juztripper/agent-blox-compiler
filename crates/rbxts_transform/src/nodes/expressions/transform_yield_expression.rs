@@ -32,7 +32,7 @@ pub fn transform_yield_expression(state: &mut TransformState<'_>, prereqs: &mut 
     let mut finalizer = vec![create::break_stmt()];
     let mut evaluated = Expr::None;
 
-    if !is_used_as_statement(node) {
+    if !is_used_as_statement(state, node) {
         let return_value = prereqs.push_to_var_empty("returnValue");
         finalizer.insert(
             0,

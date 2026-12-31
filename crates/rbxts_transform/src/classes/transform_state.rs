@@ -91,6 +91,8 @@ pub struct TransformState<'a> {
     pub if_chain_switches: FxHashSet<P<Node>>,
     /// rbxts-rs: the `break`s that end a clause of those, which have no Luau.
     pub dropped_breaks: FxHashSet<P<Node>>,
+    /// rbxts-rs: the arrow functions `(item) => expression` whose value nobody takes: the callbacks of `forEach`.
+    pub unused_results: FxHashSet<P<Node>>,
     get_type_cache: FxHashMap<P<Node>, P<Type>>,
     /// `usesRuntimeLib`: the file needs the `TS` import.
     pub uses_runtime_lib: bool,
@@ -148,6 +150,7 @@ impl<'a> TransformState<'a> {
             switch_continue_flags: FxHashMap::default(),
             if_chain_switches: FxHashSet::default(),
             dropped_breaks: FxHashSet::default(),
+            unused_results: FxHashSet::default(),
             get_type_cache: FxHashMap::default(),
             uses_runtime_lib: false,
             runtime_lib_uses: 0,

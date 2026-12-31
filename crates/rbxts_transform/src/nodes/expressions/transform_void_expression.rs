@@ -14,5 +14,5 @@ pub fn transform_void_expression(state: &mut TransformState<'_>, prereqs: &mut P
     let expression = node.expression().expect("void has an expression");
     let statements = transform_expression_statement_inner(state, expression);
     prereqs.push_list(statements);
-    if is_used_as_statement(node) { Expr::None } else { Expr::Nil }
+    if is_used_as_statement(state, node) { Expr::None } else { Expr::Nil }
 }

@@ -7,6 +7,7 @@ use tsrs_ast::{Kind, ModifierFlags, Node};
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
+use crate::nodes::statements::transform_expression_statement::transform_expression_statement_inner;
 use crate::nodes::statements::transform_return_statement::transform_return_statement_inner;
 use crate::nodes::transform_parameters::{TransformedParameters, transform_parameters};
 use crate::nodes::transform_statement_list::transform_statement_list;
@@ -28,6 +29,8 @@ pub fn transform_function_expression(state: &mut TransformState<'_>, node: P<Nod
     let live = crate::plugins::live::push_function(state, node, parameters.len(), &statements);
     if body.kind() == Kind::Block {
         statements.extend(transform_statement_list(state, Some(body), body.statements()));
+    } else if state.unused_results.contains(&node) {
+        statements.extend(transform_expression_statement_inner(state, body));
     } else {
         statements.extend(transform_return_statement_inner(state, body));
     }

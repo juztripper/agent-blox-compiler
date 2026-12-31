@@ -18,7 +18,7 @@ pub fn transform_conditional_expression(state: &mut TransformState<'_>, prereqs:
     let conditional = node.as_conditional_expression();
     let condition = transform_expression(state, prereqs, conditional.condition);
 
-    if is_used_as_statement(node) {
+    if is_used_as_statement(state, node) {
         let condition = create_truthiness_checks(state, prereqs, condition, conditional.condition);
         let when_true = transform_expression_statement_inner(state, conditional.when_true);
         let when_false = transform_expression_statement_inner(state, conditional.when_false);

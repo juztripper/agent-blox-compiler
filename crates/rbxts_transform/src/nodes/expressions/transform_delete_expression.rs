@@ -18,5 +18,5 @@ pub fn transform_delete_expression(state: &mut TransformState<'_>, prereqs: &mut
     }
     let expression = node.expression().expect("delete has an expression");
     transform_expression(state, prereqs, expression);
-    if !is_used_as_statement(node) { create::bool(true) } else { Expr::None }
+    if !is_used_as_statement(state, node) { create::bool(true) } else { Expr::None }
 }

@@ -90,7 +90,7 @@ fn try_transform_optimized_object_assignment_pattern(
 /// `i++` of `i++, j++`.
 pub fn transform_comma(state: &mut TransformState<'_>, prereqs: &mut Prereqs, left: P<Node>, right: P<Node>) -> Expr {
     prereqs.push_list(transform_expression_statement_inner(state, left));
-    if is_used_as_statement(right) {
+    if is_used_as_statement(state, right) {
         prereqs.push_list(transform_expression_statement_inner(state, right));
         return Expr::None;
     }
@@ -117,7 +117,7 @@ pub fn transform_binary_expression(state: &mut TransformState<'_>, prereqs: &mut
 
     // logical
     if matches!(operator_kind, Kind::AmpersandAmpersandToken | Kind::BarBarToken | Kind::QuestionQuestionToken) {
-        return if is_used_as_statement(node) {
+        return if is_used_as_statement(state, node) {
             transform_logical_statement(state, prereqs, operator_kind, left_node, right_node)
         } else {
             transform_logical(state, prereqs, node)
@@ -146,14 +146,15 @@ pub fn transform_binary_expression(state: &mut TransformState<'_>, prereqs: &mut
 
             // optimize empty array destructure
             if left_node.elements().is_empty() {
-                if is_used_as_statement(node) && matches!(&right_exp, Expr::Array(members) if members.is_empty()) {
+                if is_used_as_statement(state, node) && matches!(&right_exp, Expr::Array(members) if members.is_empty())
+                {
                     return Expr::None;
                 }
                 return right_exp;
             }
 
             if matches!(&right_exp, Expr::Array(members) if !members.is_empty())
-                && is_used_as_statement(node)
+                && is_used_as_statement(state, node)
                 && !array_like_expression_contains_spread(left_node)
             {
                 let Expr::Array(members) = right_exp else { unreachable!() };
@@ -169,14 +170,14 @@ pub fn transform_binary_expression(state: &mut TransformState<'_>, prereqs: &mut
 
             // optimize empty object destructure
             if left_node.properties().is_empty() {
-                if is_used_as_statement(node) && matches!(&right_exp, Expr::Map(fields) if fields.is_empty()) {
+                if is_used_as_statement(state, node) && matches!(&right_exp, Expr::Map(fields) if fields.is_empty()) {
                     return Expr::None;
                 }
                 return right_exp;
             }
 
             // a used assignment expression must still return the original receiver
-            if is_used_as_statement(node)
+            if is_used_as_statement(state, node)
                 && try_transform_optimized_object_assignment_pattern(state, prereqs, left_node, &right_exp)
             {
                 return Expr::None;

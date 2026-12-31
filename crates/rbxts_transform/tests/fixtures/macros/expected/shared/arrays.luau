@@ -33,7 +33,7 @@ local function readonlyArrays(arr, strs, parts, maybeSep)
 	-- ▲ ReadonlyArray.some ▲
 	print(_result_1, _result_2)
 	local _arg0 = function(v, i, a)
-		return print(v, i, a)
+		print(v, i, a)
 	end
 	for _k, _v in arr do
 		_arg0(_v, _k - 1, arr)

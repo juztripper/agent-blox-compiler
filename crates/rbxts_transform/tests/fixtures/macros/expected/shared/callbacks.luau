@@ -105,8 +105,7 @@ for _, item in list do
 	use(item)
 end
 for _, item in list do
-	local _result_4 = item.left + 1
-	item.left = _result_4
+	item.left += 1
 end
 for _, item in list do
 	local _ = item.left

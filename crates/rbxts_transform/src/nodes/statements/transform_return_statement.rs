@@ -18,7 +18,8 @@ use crate::util::validate_lua_tuple::{
     get_declaration_signature, is_callback_with_both_returns, is_mixed_tuple_union, validate_tuple_assignment,
 };
 
-fn is_tuple_macro(state: &mut TransformState<'_>, expression: P<Node>) -> bool {
+/// The call `expression` is `$tuple(…)`.
+pub fn is_tuple_macro(state: &mut TransformState<'_>, expression: P<Node>) -> bool {
     let callee_type = state.get_type(expression.expression().expect("a call has a callee"));
     let symbol = get_first_defined_symbol(state, callee_type);
     symbol.is_some() && symbol == Some(state.macro_manager.get_symbol_or_throw(symbol_names::TUPLE))

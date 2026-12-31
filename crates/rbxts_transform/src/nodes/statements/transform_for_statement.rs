@@ -8,6 +8,7 @@ use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, as_any_identifier, temp_id};
 use crate::classes::transform_state::TransformState;
+use crate::macros::callbacks::runs_at_once;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::statements::transform_expression_statement::transform_expression_statement_inner;
@@ -24,7 +25,7 @@ use crate::util::get_declared_variables::get_declared_variables;
 use crate::util::get_literal_number_value::get_literal_number_value;
 use crate::util::offset::offset;
 use crate::util::symbols::{check_unvalidated_loop_name, get_statements};
-use crate::util::traversal::{continues_loop_around, get_ancestor, is_ancestor_of, skip_downwards, source_file_of};
+use crate::util::traversal::{continues_loop_around, is_ancestor_of, skip_downwards, source_file_of};
 
 /// `ts.FindAllReferences.Core.eachSymbolReferenceInFile(definition, …, searchContainer)`: the references to the
 /// definition's symbol inside `container`, besides the definition itself.
@@ -45,12 +46,18 @@ fn is_function_like(node: P<Node>) -> bool {
     tsrs_ast::is_function_like(Some(node))
 }
 
-/// The code around `node`, up to `container`, that runs at another time: a function, or the initializer of an instance
-/// property (written into the constructor).
-fn is_captured(node: P<Node>, container: P<Node>) -> bool {
-    let is_deferred =
-        |v| is_function_like(v) || v.kind() == Kind::PropertyDeclaration && !tsrs_ast::has_static_modifier(v);
-    get_ancestor(node, |v| v == container || is_deferred(v)).is_some_and(|a| a != container)
+/// Some code around `node`, up to `container`, runs at another time: a function, or the initializer of an instance
+/// property (written into the constructor). Not the callback of a list's method (`callbacks::runs_at_once`).
+fn is_captured(state: &mut TransformState<'_>, node: P<Node>, container: P<Node>) -> bool {
+    let mut current = Some(node);
+    while let Some(code) = current.filter(|&code| code != container) {
+        let is_property = code.kind() == Kind::PropertyDeclaration && !tsrs_ast::has_static_modifier(code);
+        if is_property || is_function_like(code) && !runs_at_once(state, code) {
+            return true;
+        }
+        current = code.parent();
+    }
+    false
 }
 
 fn symbol_of(state: &mut TransformState<'_>, id: P<Node>) -> P<Symbol> {
@@ -161,10 +168,11 @@ fn plan_loop(state: &mut TransformState<'_>, node: P<Node>) -> LoopPlan {
         let written: Vec<P<Node>> = references.iter().copied().filter(|&r| tsrs_ast::is_write_access(r)).collect();
         let is_declared_in_body = declared_in_body.contains(id.text());
 
-        if !written.is_empty() && references.iter().any(|&r| is_captured(r, node)) {
+        if !written.is_empty() && references.iter().any(|&r| is_captured(state, r, node)) {
             let is_written_in_body = written.iter().any(|&r| is_ancestor_of(body, r));
-            is_incrementor_last &=
-                !references.iter().any(|&r| (is_in(condition, r) || is_in(incrementor, r)) && is_captured(r, node));
+            is_incrementor_last &= !references
+                .iter()
+                .any(|&r| (is_in(condition, r) || is_in(incrementor, r)) && is_captured(state, r, node));
             let copy_id =
                 references.iter().any(|&r| is_in(initializer, r)).then(|| temp_id(format!("{}Copy", id.text())));
             copied.push(LoopVariable { id, symbol, carried_id: temp_id(id.text()), copy_id, is_written_in_body });

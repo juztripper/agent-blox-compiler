@@ -147,8 +147,8 @@ a name say which name it is.
   end
   ```
 - A `for` loop that Luau has no form of its own for is a plain `while` loop. A counter is only copied for each round if a
-  closure uses it. In the Luau program itself, not in a live game, a round costs a fifth less, and 40 % less with a
-  closure.
+  function that can outlive the round uses it, which the callback of `filter` can't. In the Luau program itself, not in
+  a live game, a round costs a fifth less, and 40 % less with such a function.
 
   ```lua
   -- roblox-ts
@@ -191,8 +191,9 @@ This runs as fast as roblox-ts's output, and is easier to read in a stack trace 
   	three()
   end
   ```
-- `ready && start()` as a statement is `if ready then start() end`, and so are `||`, `??`, `?:` and `,`. roblox-ts
-  stores each value in a local (`local _ = ready and start()`), of which a function can only have 200.
+- `ready && start()` as a statement is `if ready then start() end`, and so are `||`, `??`, `?:` and `,`, also in
+  `list.forEach((item) => ready && start(item))`, whose callback returns to nobody. roblox-ts stores each value in a
+  local (`local _ = ready and start()`), of which a function can only have 200.
 - `const f = () => …` is `local function f() … end`. The function has its name in stack traces and in the profiler, and
   one that calls itself needs no declaration before it.
 - The `new` of a class has the parameters of its constructor instead of `...`, and `or self` only if the constructor

@@ -28,16 +28,20 @@ pub fn negate(expression: Expr) -> Expr {
     create::binary(binary.left, operator, binary.right)
 }
 
+fn without_parentheses(mut expression: &Expr) -> &Expr {
+    while let Expr::Parenthesized(inner) = expression {
+        expression = &inner.expression;
+    }
+    expression
+}
+
 /// `table.find(…) or 0` in `(table.find(…) or 0) - 1`, which is `list.indexOf(…)`.
 fn position_of_index_of(expression: &Expr) -> Option<&Expr> {
-    let Expr::Binary(offset) = expression else { return None };
+    let Expr::Binary(offset) = without_parentheses(expression) else { return None };
     if offset.operator != BinaryOperator::Sub || get_literal_number_value(&offset.right) != Some(1.0) {
         return None;
     }
-    let mut position = &offset.left;
-    while let Expr::Parenthesized(inner) = position {
-        position = &inner.expression;
-    }
+    let position = without_parentheses(&offset.left);
     let Expr::Binary(or) = position else { return None };
     let Expr::Call(call) = &or.left else { return None };
     let Expr::PropertyAccess(callee) = &call.expression else { return None };
@@ -85,7 +89,7 @@ pub fn fold_comparison(left: Expr, operator: BinaryOperator, right: Expr) -> Exp
             return create::binary(position.left.clone(), operator, Expr::Nil);
         }
     }
-    if let Expr::If(either) = value
+    if let Expr::If(either) = without_parentheses(value)
         && matches!(&either.condition, Expr::Binary(c) if matches!(c.operator, BinaryOperator::Eq | BinaryOperator::Ne))
         && let (Some(a), Some(b)) =
             (get_literal_number_value(&either.expression), get_literal_number_value(&either.alternative))

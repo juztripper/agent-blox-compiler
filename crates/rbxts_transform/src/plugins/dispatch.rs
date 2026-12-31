@@ -376,7 +376,7 @@ fn chain_site(
         symbol,
         receiver,
         in_optional_chain: tsrs_ast::is_optional_chain(node),
-        value_used: !is_used_as_statement(node),
+        value_used: !is_used_as_statement(state, node),
         chain_outer: false,
     };
     let mut context = CallContext::new(site, shape, None);
@@ -660,7 +660,7 @@ fn claim_new_slow(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P
         symbol,
         receiver: None,
         in_optional_chain: false,
-        value_used: !is_used_as_statement(node),
+        value_used: !is_used_as_statement(state, node),
         chain_outer: false,
     };
     let candidates = call_candidates(state, host, &site, None);
@@ -748,7 +748,7 @@ fn claim_expression_slow(state: &mut TransformState<'_>, prereqs: &mut Prereqs, 
     let value = claim_expression_offer(state, host, prereqs, node, list);
     state.plugin_file.in_fallback_offer.remove(&node);
     match value {
-        Some(value) => Some(unused_value(prereqs, value, !is_used_as_statement(node))),
+        Some(value) => Some(unused_value(prereqs, value, !is_used_as_statement(state, node))),
         None => {
             state.plugin_file.fallback_declined.insert(node);
             None
@@ -1242,7 +1242,8 @@ fn claim_assignment_slow(
         return None;
     }
     let key = access_key(state, target, key_node);
-    let site = AssignSite { node, target, receiver, key, key_node, op, value, value_used: !is_used_as_statement(node) };
+    let site =
+        AssignSite { node, target, receiver, key, key_node, op, value, value_used: !is_used_as_statement(state, node) };
     state.plugin_file.in_assign_offer.insert(node);
     let value = claim_assignment_offer(state, host, prereqs, &site, &candidates);
     state.plugin_file.in_assign_offer.remove(&node);

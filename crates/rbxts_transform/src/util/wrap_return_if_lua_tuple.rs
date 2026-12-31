@@ -58,7 +58,7 @@ fn wrap_return(state: &mut TransformState<'_>, node: P<Node>, exp: Expr, is_macr
         if is_mixed_tuple_union(state, return_type) {
             if !is_macro {
                 state.add_diagnostic(errors::no_mixed_lua_tuple_return(node));
-            } else if exp.is_call() && !is_used_as_statement(node) {
+            } else if exp.is_call() && !is_used_as_statement(state, node) {
                 // a missing `table.remove` result must still supply a single nil
                 return create::paren(exp);
             }

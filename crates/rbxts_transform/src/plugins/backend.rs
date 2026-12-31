@@ -1256,7 +1256,7 @@ fn lower_own_node(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P
             }
         };
     }
-    if is_statement_form(node) {
+    if is_statement_form(state, node) {
         // no value: `nil`, which the claim point drops when the hook returns it as it is
         let statements = transform_expression_statement_inner(state, node);
         prereqs.push_list(statements);
@@ -1270,8 +1270,8 @@ fn lower_own_node(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P
 
 /// roblox-ts lowers `node` as a statement of its own, not as a value: an assignment (not a destructuring one), a logical
 /// assignment, `++` or `--` whose value is unused (`transformExpressionStatementInner`).
-pub(crate) fn is_statement_form(node: P<Node>) -> bool {
-    is_statement_lowered(node) && is_used_as_statement(node)
+pub(crate) fn is_statement_form(state: &TransformState<'_>, node: P<Node>) -> bool {
+    is_statement_lowered(node) && is_used_as_statement(state, node)
 }
 
 /// `ancestor` is a proper ancestor of `node`.

@@ -90,29 +90,30 @@ pub fn get_extends_node(node: P<Node>) -> Option<P<Node>> {
 }
 
 /// `isUsedAsStatement`: the expression's value is discarded.
-pub fn is_used_as_statement(expression: P<Node>) -> bool {
+pub fn is_used_as_statement(state: &TransformState<'_>, expression: P<Node>) -> bool {
     let child = skip_upwards(expression);
     let Some(parent) = child.parent() else { return false };
     match parent.kind() {
         Kind::ExpressionStatement => true,
         // part of a for statement's header, except its condition
         Kind::ForStatement => parent.as_for_statement().condition != Some(child),
-        Kind::DeleteExpression => is_used_as_statement(parent),
+        Kind::DeleteExpression => is_used_as_statement(state, parent),
         // rbxts-rs: the parts that are written as statements when the whole is one
         Kind::VoidExpression => true,
         Kind::ConditionalExpression => {
-            parent.as_conditional_expression().condition != child && is_used_as_statement(parent)
+            parent.as_conditional_expression().condition != child && is_used_as_statement(state, parent)
         }
         Kind::BinaryExpression => {
             let binary = parent.as_binary_expression();
             match binary.operator_token.kind() {
-                Kind::CommaToken => binary.left == child || is_used_as_statement(parent),
+                Kind::CommaToken => binary.left == child || is_used_as_statement(state, parent),
                 Kind::AmpersandAmpersandToken | Kind::BarBarToken | Kind::QuestionQuestionToken => {
-                    binary.right() == child && is_used_as_statement(parent)
+                    binary.right() == child && is_used_as_statement(state, parent)
                 }
                 _ => false,
             }
         }
+        Kind::ArrowFunction => state.unused_results.contains(&parent),
         _ => false,
     }
 }

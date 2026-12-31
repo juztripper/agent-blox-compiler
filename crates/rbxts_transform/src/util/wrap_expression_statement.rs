@@ -7,12 +7,22 @@ use crate::util::fold::negate;
 use crate::util::wrap_return_if_lua_tuple::get_tuple_call;
 
 /// `if condition then … else … end`, without the sides that do nothing.
-pub fn create_effect_if(condition: Expr, statements: Vec<Stmt>, otherwise: Vec<Stmt>) -> Vec<Stmt> {
-    match (statements.is_empty(), otherwise.is_empty()) {
-        (true, true) => wrap_expression_statement(condition),
-        (true, false) => vec![create::if_stmt(negate(condition), otherwise, ElseBody::default())],
-        _ => vec![create::if_stmt(condition, statements, ElseBody::Block(otherwise))],
+pub fn create_effect_if(condition: Expr, statements: Vec<Stmt>, mut otherwise: Vec<Stmt>) -> Vec<Stmt> {
+    if statements.is_empty() && otherwise.is_empty() {
+        return wrap_expression_statement(condition);
     }
+    if statements.is_empty() {
+        return vec![create::if_stmt(negate(condition), otherwise, ElseBody::default())];
+    }
+    let else_body = match otherwise.pop() {
+        // elseif
+        Some(Stmt::If(next)) if otherwise.is_empty() => ElseBody::If(next),
+        last => {
+            otherwise.extend(last);
+            ElseBody::Block(otherwise)
+        }
+    };
+    vec![create::if_stmt(condition, statements, else_body)]
 }
 
 /// The value is a call, or an `and`, `or` or `if` that may end with one.

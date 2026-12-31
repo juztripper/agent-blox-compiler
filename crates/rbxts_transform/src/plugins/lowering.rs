@@ -113,7 +113,7 @@ pub(crate) fn lower_binary(
     }
 
     if matches!(op, Kind::AmpersandAmpersandToken | Kind::BarBarToken | Kind::QuestionQuestionToken) {
-        if is_used_as_statement(right) {
+        if is_used_as_statement(state, right) {
             return Ok(transform_logical_statement(state, prereqs, op, left, right));
         }
         let mut operands = flatten_logical_operands(left, op);

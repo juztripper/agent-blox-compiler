@@ -116,19 +116,13 @@ local function callbacks()
 	local log = {}
 	local list = { 1, 2, 3 }
 	for _, x in list do
-		local _condition = x > 1
-		if _condition then
+		if x > 1 then
 			table.insert(log, x)
-			_condition = #log
 		end
 	end
 	for _, x in list do
-		local _result
 		if x > 2 then
 			table.insert(log, x * 10)
-			_result = #log
-		else
-			_result = nil
 		end
 	end
 	for _, x in list do

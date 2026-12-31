@@ -10,7 +10,7 @@ local function sets(set, ro, key)
 	-- ▲ ReadonlySet.size ▲
 	print(_exp, _size, ro[key] ~= nil, set.a ~= nil)
 	local _arg0 = function(v, v2, s)
-		return print(v, v2, s)
+		print(v, v2, s)
 	end
 	for _v in ro do
 		_arg0(_v, _v, ro)
@@ -43,7 +43,7 @@ local function maps(map, ro, getKey)
 	-- ▲ ReadonlyMap.size ▲
 	print(_exp, _size, ro.a ~= nil, (ro.a), (ro[getKey()]))
 	local _arg0 = function(v, k, m)
-		return print(v, k, m)
+		print(v, k, m)
 	end
 	for _k, _v in ro do
 		_arg0(_v, _k, ro)

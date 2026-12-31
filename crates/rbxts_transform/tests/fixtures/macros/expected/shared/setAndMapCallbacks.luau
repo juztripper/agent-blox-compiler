@@ -6,7 +6,7 @@ for _v in names do
 	print("one")
 end
 local _arg0 = function(name, again)
-	return print(name, again)
+	print(name, again)
 end
 for _v in names do
 	_arg0(_v, _v)
@@ -33,7 +33,7 @@ for name, _ in counts do
 	names[name] = true
 end
 local _arg0_2 = function(count, name, all)
-	return print(name, count, all)
+	print(name, count, all)
 end
 for _k, _v in counts do
 	_arg0_2(_v, _k, counts)

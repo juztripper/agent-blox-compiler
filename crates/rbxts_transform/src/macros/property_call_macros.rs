@@ -48,8 +48,8 @@ fn ids(ids: &[&rbxts_luau::TemporaryIdentifier]) -> Vec<AnyIdentifier> {
 }
 
 /// `luau.nil()` when the call's value is used, `luau.none()` otherwise.
-fn nil_if_used(node: P<Node>) -> Expr {
-    if !is_used_as_statement(node) { Expr::Nil } else { Expr::None }
+fn nil_if_used(state: &TransformState<'_>, node: P<Node>) -> Expr {
+    if !is_used_as_statement(state, node) { Expr::Nil } else { Expr::None }
 }
 
 // math classes (`makeMathMethod`)
@@ -240,7 +240,7 @@ fn array_some(_: &mut TransformState<'_>, prereqs: &mut Prereqs, _: P<Node>, exp
 }
 
 fn array_for_each(
-    _: &mut TransformState<'_>,
+    state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
     node: P<Node>,
     expression: Expr,
@@ -258,7 +258,7 @@ fn array_for_each(
         ))],
     ));
 
-    nil_if_used(node)
+    nil_if_used(state, node)
 }
 
 fn array_map(_: &mut TransformState<'_>, prereqs: &mut Prereqs, _: P<Node>, expression: Expr, args: Args) -> Expr {
@@ -544,7 +544,13 @@ fn array_find_index(
 
 // Array
 
-fn array_push(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, args: Args) -> Expr {
+fn array_push(
+    state: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    node: P<Node>,
+    expression: Expr,
+    args: Args,
+) -> Expr {
     // for `a.push()` always emit luau.unary so the call doesn't disappear in emit
     if args.is_empty() {
         return len(&expression);
@@ -554,7 +560,7 @@ fn array_push(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, 
         prereqs.push(create::call_statement(create::call(globals::table::insert(), vec![expression.clone(), arg])));
     }
 
-    if !is_used_as_statement(node) { len(&expression) } else { Expr::None }
+    if !is_used_as_statement(state, node) { len(&expression) } else { Expr::None }
 }
 
 /// rbxts-rs: the macros that take the values of one list where their arguments have a spread, which roblox-ts refuses.
@@ -568,7 +574,7 @@ pub fn list_macro(method_name: &str) -> Option<PropertyCallMacro> {
 
 /// `list.push(...values)`: also right when `values` is `list`, because `table.move` reads it before it grows.
 fn array_push_list(
-    _: &mut TransformState<'_>,
+    state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
     node: P<Node>,
     expression: Expr,
@@ -578,12 +584,12 @@ fn array_push_list(
     let position = create::binary(len(&expression), BinaryOperator::Add, create::number(1.0));
     let length = len(&values);
     prereqs.push(create::call_statement(move_values(values, length, position, expression.clone())));
-    if !is_used_as_statement(node) { len(&expression) } else { Expr::None }
+    if !is_used_as_statement(state, node) { len(&expression) } else { Expr::None }
 }
 
 /// `list.unshift(...values)`: the list makes room first. If `values` is `list`, its first values are still in place.
 fn array_unshift_list(
-    _: &mut TransformState<'_>,
+    state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
     node: P<Node>,
     expression: Expr,
@@ -599,13 +605,13 @@ fn array_unshift_list(
         expression.clone(),
     )));
     prereqs.push(create::call_statement(move_values(values, length, create::number(1.0), expression.clone())));
-    if !is_used_as_statement(node) { len(&expression) } else { Expr::None }
+    if !is_used_as_statement(state, node) { len(&expression) } else { Expr::None }
 }
 
-fn array_pop(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, _: Args) -> Expr {
+fn array_pop(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, _: Args) -> Expr {
     let mut length_exp = len(&expression);
 
-    let return_value_is_used = !is_used_as_statement(node);
+    let return_value_is_used = !is_used_as_statement(state, node);
     let mut ret_value = Expr::None;
     if return_value_is_used {
         length_exp = prereqs.push_to_var(length_exp, "length");
@@ -622,7 +628,7 @@ fn array_shift(_: &mut TransformState<'_>, _: &mut Prereqs, _: P<Node>, expressi
 }
 
 fn array_unshift(
-    _: &mut TransformState<'_>,
+    state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
     node: P<Node>,
     expression: Expr,
@@ -635,7 +641,7 @@ fn array_unshift(
         )));
     }
 
-    if !is_used_as_statement(node) { len(&expression) } else { Expr::None }
+    if !is_used_as_statement(state, node) { len(&expression) } else { Expr::None }
 }
 
 fn array_insert(_: &mut TransformState<'_>, _: &mut Prereqs, _: P<Node>, expression: Expr, args: Args) -> Expr {
@@ -651,7 +657,7 @@ fn array_remove(_: &mut TransformState<'_>, _: &mut Prereqs, _: P<Node>, express
 }
 
 fn array_unordered_remove(
-    _: &mut TransformState<'_>,
+    state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
     node: P<Node>,
     expression: Expr,
@@ -661,7 +667,7 @@ fn array_unordered_remove(
 
     let length_id = prereqs.push_to_var(len(&expression), "length");
 
-    let value_is_used = !is_used_as_statement(node);
+    let value_is_used = !is_used_as_statement(state, node);
     let value_id = prereqs.push_to_var(index(&expression, index_exp.clone()), "value");
 
     prereqs.push(if_then(
@@ -675,8 +681,14 @@ fn array_unordered_remove(
     if value_is_used { value_id } else { Expr::None }
 }
 
-fn array_sort(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, args: Args) -> Expr {
-    let value_is_used = !is_used_as_statement(node);
+fn array_sort(
+    state: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    node: P<Node>,
+    expression: Expr,
+    args: Args,
+) -> Expr {
+    let value_is_used = !is_used_as_statement(state, node);
 
     let mut sort_args = vec![expression.clone()];
     sort_args.extend(args);
@@ -687,9 +699,9 @@ fn array_sort(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, 
 }
 
 /// `clear` of arrays, sets and maps
-fn clear(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, _: Args) -> Expr {
+fn clear(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, _: Args) -> Expr {
     prereqs.push(create::call_statement(create::call(globals::table::clear(), vec![expression])));
-    nil_if_used(node)
+    nil_if_used(state, node)
 }
 
 // ReadonlySet and ReadonlyMap
@@ -737,14 +749,14 @@ fn set_map_has(_: &mut TransformState<'_>, _: &mut Prereqs, _: P<Node>, expressi
 // Set and Map
 
 fn set_map_delete(
-    _: &mut TransformState<'_>,
+    state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
     node: P<Node>,
     expression: Expr,
     args: Args,
 ) -> Expr {
     let arg = args.into_iter().next().expect("delete has a key");
-    let value_is_used = !is_used_as_statement(node);
+    let value_is_used = !is_used_as_statement(state, node);
     let mut value_existed_id = Expr::None;
     if value_is_used {
         value_existed_id = prereqs.push_to_var(
@@ -759,7 +771,7 @@ fn set_map_delete(
 }
 
 fn set_for_each(
-    _: &mut TransformState<'_>,
+    state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
     node: P<Node>,
     expression: Expr,
@@ -776,17 +788,17 @@ fn set_for_each(
         ))],
     ));
 
-    nil_if_used(node)
+    nil_if_used(state, node)
 }
 
-fn set_add(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, args: Args) -> Expr {
-    let value_is_used = !is_used_as_statement(node);
+fn set_add(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, args: Args) -> Expr {
+    let value_is_used = !is_used_as_statement(state, node);
     prereqs.push(assign(index(&expression, args.into_iter().next().expect("add has a value")), Expr::True));
     if value_is_used { expression } else { Expr::None }
 }
 
 fn map_for_each(
-    _: &mut TransformState<'_>,
+    state: &mut TransformState<'_>,
     prereqs: &mut Prereqs,
     node: P<Node>,
     expression: Expr,
@@ -801,18 +813,18 @@ fn map_for_each(
         vec![create::call_statement(create::call(callback_id, vec![value_id.into(), key_id.into(), expression]))],
     ));
 
-    nil_if_used(node)
+    nil_if_used(state, node)
 }
 
 fn map_get(_: &mut TransformState<'_>, _: &mut Prereqs, _: P<Node>, expression: Expr, args: Args) -> Expr {
     index(&expression, args.into_iter().next().expect("get has a key"))
 }
 
-fn map_set(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, args: Args) -> Expr {
+fn map_set(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, args: Args) -> Expr {
     let mut args = args.into_iter();
     let key_exp = args.next().expect("set has a key");
     let value_exp = args.next().expect("set has a value");
-    let value_is_used = !is_used_as_statement(node);
+    let value_is_used = !is_used_as_statement(state, node);
     prereqs.push(assign(index(&expression, key_exp), value_exp));
     if value_is_used { expression } else { Expr::None }
 }

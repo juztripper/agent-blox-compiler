@@ -384,7 +384,7 @@ fn transform_optional_chain_inner(
             Some(e) => transform_optional_chain_inner(state, &mut branch_prereqs, chain, e, temp_id.clone(), index + 1),
             None => Expr::None,
         };
-        let is_used = !new_value.is_none() && !is_used_as_statement(item.node);
+        let is_used = !new_value.is_none() && !is_used_as_statement(state, item.node);
 
         if !is_same_temp(&temp, &new_value) && is_used {
             branch_prereqs.push(create::assignment(temp.clone(), AssignmentOperator::Assign, new_value));

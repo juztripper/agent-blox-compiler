@@ -9,16 +9,18 @@ use rbxts_luau::{
     UnaryOperator, create,
 };
 use rustc_hash::FxHashMap;
-use tsrs_ast::{Kind, Node};
+use tsrs_ast::{Kind, ModifierFlags, Node};
 use tsrs_core::P;
 
 use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::TransformState;
+use crate::nodes::statements::transform_return_statement::is_tuple_macro;
 use crate::util::evaluation::facts::mark_constant_reference;
 use crate::util::evaluation::substitute::substitute_stmt;
 use crate::util::fold::negate;
 use crate::util::offset::offset;
-use crate::util::traversal::skip_downwards;
+use crate::util::traversal::{has_syntactic_modifier, skip_downwards, skip_upwards};
+use crate::util::types::get_first_defined_symbol;
 use crate::util::wrap_expression_statement::wrap_expression_statement;
 
 /// The methods whose expansion is a loop that calls the callback first: `for k, v in list` with `(v, k - 1, list)`,
@@ -35,6 +37,41 @@ const LOOPS: [&str; 10] = [
     "ReadonlyMap.forEach",
     "ReadonlySet.forEach",
 ];
+
+/// The function goes on when its call is over: it is `async` or a generator.
+fn goes_on_later(function: P<Node>) -> bool {
+    has_syntactic_modifier(function, ModifierFlags::Async)
+        || function.body_data().is_some_and(|body| body.asterisk_token.is_some())
+}
+
+/// The function is written as the callback of a list, set or map method, which calls it at once and doesn't keep it: when
+/// the statement around it is done, so is the function.
+pub fn runs_at_once(state: &mut TransformState<'_>, function: P<Node>) -> bool {
+    if !matches!(function.kind(), Kind::ArrowFunction | Kind::FunctionExpression) || goes_on_later(function) {
+        return false;
+    }
+    let argument = skip_upwards(function);
+    let Some(call) = argument.parent().filter(|call| call.kind() == Kind::CallExpression) else { return false };
+    let Some(callee) = call.expression().filter(|&callee| callee != argument) else { return false };
+    let t = state.get_type(callee);
+    let t = state.checker.get_non_optional_type(t);
+    let Some(symbol) = get_first_defined_symbol(state, t) else { return false };
+    let r#macro = state.macro_manager.get_property_call_macro(state.checker, symbol);
+    r#macro.is_some_and(|m| LOOPS.contains(&m.name) || matches!(m.name, "ReadonlyArray.reduce" | "Array.sort"))
+}
+
+/// Notes that nobody takes the value of the callback in `list.forEach((item) => expression)`, so that `expression` is
+/// written as a statement: `ready && start(item)` as an `if`, and `total += item` without a copy of the total.
+pub fn note_unused_result(state: &mut TransformState<'_>, method: &str, arguments: &[P<Node>]) {
+    let Some(callback) = arguments.first().map(|&argument| skip_downwards(argument)) else { return };
+    if !method.ends_with(".forEach") || callback.kind() != Kind::ArrowFunction || goes_on_later(callback) {
+        return;
+    }
+    let Some(value) = callback.body().filter(|body| body.kind() != Kind::Block).map(skip_downwards) else { return };
+    if value.kind() != Kind::CallExpression || !is_tuple_macro(state, value) {
+        state.unused_results.insert(callback);
+    }
+}
 
 /// What the loop of a method goes over.
 #[derive(Clone, Copy, PartialEq, Eq)]
