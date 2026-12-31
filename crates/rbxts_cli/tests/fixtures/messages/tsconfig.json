@@ -13,6 +13,7 @@
 		"types": ["types", "compiler-types"],
 		"rootDir": "src",
 		"outDir": "out",
+		"paths": { "*": ["./src/*"], "~/*": ["./src/features/*"] },
 		"jsx": "react",
 		"jsxFactory": "React.createElement",
 		"jsxFragmentFactory": "React.Fragment"

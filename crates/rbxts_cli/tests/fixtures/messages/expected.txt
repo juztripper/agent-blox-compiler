@@ -183,6 +183,41 @@ src/modules.ts(11,25): error TS roblox-ts: Import attributes are not supported!
 Suggestion: Remove `with { ... }`.
 src/modules.ts(16,9): error TS roblox-ts: `new.target` is not supported!
 Suggestion: Give the constructor a parameter that says which class is made.
+src/operators.ts(6,7): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Make a new UDim2 from the numbers of the old one, such as `X.Scale` and `X.Offset`.
+src/operators.ts(6,17): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `size.sub(size)`.
+src/operators.ts(6,24): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `size.sub(size)`.
+src/operators.ts(6,30): error TS2365: Operator '+' cannot be applied to types 'NumberRange' and 'NumberRange'.
+  Suggestion: Make a new NumberRange from the numbers of the old one, such as `Min` and `Max`.
+src/operators.ts(6,45): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `frame.mul(position)`.
+src/operators.ts(6,56): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `frame.mul(position)`.
+src/operators.ts(6,63): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+src/operators.ts(6,74): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `frame.mul(frame)`.
+src/operators.ts(6,82): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `frame.mul(frame)`.
+src/operators.ts(6,93): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `position.mul(2)`.
+src/operators.ts(6,107): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `direction.mul(2)`.
+src/operators.ts(8,6): error TS2339: Property 'close' does not exist on type '{ open(): void; }'.
+src/operators.ts(9,17): error TS7006: Parameter 'part' implicitly has an 'any' type.
+src/paths.ts(1,23): error TS2307: Cannot find module 'features/shop/shop-logc' or its corresponding type declarations.
+  Suggestion: Did you mean `features/shop/shop-logic`?
+src/paths.ts(2,32): error TS2307: Cannot find module '~/shpo/shop-logic' or its corresponding type declarations.
+  Suggestion: There is no such file in the project.
+src/paths.ts(3,33): error TS2307: Cannot find module './features/shop/shop-login' or its corresponding type declarations.
+  Suggestion: Did you mean `./features/shop/shop-logic`?
+src/paths.ts(4,33): error TS2307: Cannot find module 'features/shop' or its corresponding type declarations.
+  Suggestion: This is a folder. Import a file in it, or give it an `index.ts`.
+src/paths.ts(5,31): error TS2307: Cannot find module 'features/inventory' or its corresponding type declarations.
+  Suggestion: There is no such file in the project.
+src/paths.ts(6,32): error TS2307: Cannot find module '~/entirely-different' or its corresponding type declarations.
+  Suggestion: There is no such file in the project.
 src/refused.tsx(9,7): error TS roblox-ts: `typeof` operator is not supported!
 Suggestion: Use `typeIs(value, "string")` instead.
 src/refused.tsx(9,47): error TS roblox-ts: `typeof` operator is not supported!

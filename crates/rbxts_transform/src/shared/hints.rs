@@ -15,7 +15,8 @@ use tsrs_ast::{
 };
 use tsrs_checker::{Checker, SignatureKind, Type, TypeFlags};
 use tsrs_compiler::{Context, Program};
-use tsrs_core::{P, TextRange};
+use tsrs_core::tspath::normalize_path;
+use tsrs_core::{CompilerOptions, P, TextRange, get_spelling_suggestion_for_strings, try_parse_pattern};
 use tsrs_diagnostics::Category;
 
 use crate::util::traversal::source_file_of;
@@ -234,9 +235,9 @@ const REACT_HOOKS: [&str; 9] = [
     "useLayoutEffect",
 ];
 
-/// Types with `add`, `sub`, `mul` and `div` in place of operators.
+/// Types with some of `add`, `sub`, `mul` and `div` in place of operators.
 const MATH_TYPES: [&str; 8] =
-    ["Vector3", "Vector2", "CFrame", "UDim2", "UDim", "Vector3int16", "Vector2int16", "NumberRange"];
+    ["Vector3", "Vector2", "CFrame", "UDim2", "UDim", "Vector3int16", "Vector2int16", "vector"];
 
 fn look_up(table: Table, name: &str) -> Option<&'static str> {
     table.iter().find(|(key, _)| *key == name).map(|(_, text)| *text)
@@ -256,6 +257,7 @@ pub fn add_hints(program: &'static Program, ctx: &Context, diagnostics: &mut Vec
     #[expect(clippy::iter_over_hash_type, reason = "each file's errors only change in their place")]
     for (file, errors) in by_file {
         let mut checker = program.get_type_checker_for_file_exclusive(ctx, file);
+        let options = program.options();
         let missing: Vec<TextRange> = errors
             .iter()
             .map(|&i| diagnostics[i])
@@ -266,7 +268,7 @@ pub fn add_hints(program: &'static Program, ctx: &Context, diagnostics: &mut Vec
             let diagnostic = diagnostics[i];
             if diagnostic.code() == 7006 && is_parameter_of_missing(file, diagnostic, &missing) {
                 follow_ups.insert(diagnostic);
-            } else if let Some(with_hint) = with_hint(&mut checker, diagnostic) {
+            } else if let Some(with_hint) = with_hint(&mut checker, options, diagnostic) {
                 diagnostics[i] = with_hint;
             }
         }
@@ -274,12 +276,18 @@ pub fn add_hints(program: &'static Program, ctx: &Context, diagnostics: &mut Vec
     diagnostics.retain(|d| !follow_ups.contains(d));
 }
 
-/// Whether a parameter without a type is one of a callback given to something that does not exist.
+/// Whether a parameter without a type is one of a callback given to something that does not exist: of the function that is
+/// the argument, not of one inside it.
 fn is_parameter_of_missing(file: P<SourceFile>, diagnostic: P<Diagnostic>, missing: &[TextRange]) -> bool {
     let Some(mut node) = diagnostic.pos().zip(diagnostic.end()).and_then(|(pos, end)| node_at(file, pos, end)) else {
         return false;
     };
+    let mut functions = 0;
     while let Some(parent) = node.parent() {
+        functions += usize::from(tsrs_ast::is_function_like(Some(node)));
+        if functions > 1 || tsrs_ast::is_class_like(node) {
+            return false;
+        }
         if parent.kind() == Kind::CallExpression {
             let callee = parent.expression().map(|callee| node_range(callee).1);
             return callee.is_some_and(|callee| {
@@ -293,7 +301,7 @@ fn is_parameter_of_missing(file: P<SourceFile>, diagnostic: P<Diagnostic>, missi
 
 /// `diagnostic` of TypeScript with a hint, and without advice that is wrong for Roblox; None when it stays as it is.
 /// `checker` is the one of its file.
-pub fn with_hint(checker: &mut Checker, diagnostic: P<Diagnostic>) -> Option<P<Diagnostic>> {
+fn with_hint(checker: &mut Checker, options: P<CompilerOptions>, diagnostic: P<Diagnostic>) -> Option<P<Diagnostic>> {
     let file = diagnostic.file()?;
     let (pos, end) = (diagnostic.pos()?, diagnostic.end()?);
     let code = diagnostic.code();
@@ -319,7 +327,7 @@ pub fn with_hint(checker: &mut Checker, diagnostic: P<Diagnostic>) -> Option<P<D
         return None;
     }
     let node = node_at(file, pos, end)?;
-    let hint = Hints { checker, has_guess: code == 2551, node }.find(code);
+    let hint = Hints { checker, options, has_guess: code == 2551, node }.find(code);
     let message = diagnostic.localize();
     // "Do you need to change your target library? …", "Do you need to install type definitions for node? …"
     let advice = message.find(" Do you need to ").filter(|_| matches!(code, 2550 | 2580 | 2583 | 2584 | 2591));
@@ -380,6 +388,7 @@ fn node_at(file: P<SourceFile>, pos: u32, end: u32) -> Option<P<Node>> {
 
 struct Hints<'a> {
     checker: &'a mut Checker,
+    options: P<CompilerOptions>,
     /// TypeScript names a member that is spelled much like the one of the error.
     has_guess: bool,
     /// The node that the error is at.
@@ -390,14 +399,14 @@ impl Hints<'_> {
     fn find(&mut self, code: i32) -> Option<String> {
         match code {
             2339 | 2550 | 2551 => self.member(),
-            2307 => module_hint(self.node),
+            2307 => module_hint(self.options, self.node),
             2345 => self.argument(),
             2349 => (self.node.kind() == Kind::Identifier && self.node.text() == "Symbol")
                 .then(|| "Use a string, or an empty object `{}`, as a unique key.".to_owned()),
             2362 | 2363 | 2365 => self.operator(),
             18046 => unknown_hint(self.node),
             // `import fs from "fs"`
-            2591 | 2580 if self.node.kind() == Kind::StringLiteral => module_hint(self.node),
+            2591 | 2580 if self.node.kind() == Kind::StringLiteral => module_hint(self.options, self.node),
             _ => self.name(),
         }
     }
@@ -579,19 +588,43 @@ impl Hints<'_> {
             Kind::SlashToken | Kind::SlashEqualsToken => "div",
             _ => return None,
         };
-        let is_math = |hints: &mut Self, operand: P<Node>| {
-            let t = hints.checker.get_type_at_location(operand);
-            let name = hints.type_name(t);
-            MATH_TYPES.contains(&name.as_str())
-        };
         let (left, right) = (source_text(binary.left).unwrap_or("a"), source_text(binary.right()).unwrap_or("b"));
-        if is_math(self, binary.left) {
-            Some(format!("Write `{left}.{method}({right})`."))
-        } else if is_math(self, binary.right()) && method == "mul" {
-            Some(format!("Write `{right}.mul({left})`."))
-        } else {
-            None
+        if self.has_method_for(binary.left, method, binary.right()) {
+            return Some(format!("Write `{left}.{method}({right})`."));
         }
+        if method == "mul" && self.has_method_for(binary.right(), method, binary.left) {
+            return Some(format!("Write `{right}.mul({left})`."));
+        }
+        [binary.left, binary.right()].into_iter().find_map(|operand| {
+            let t = self.checker.get_type_at_location(operand);
+            let name = self.type_name(t);
+            let parts = match name.as_str() {
+                "UDim" => "`Scale` and `Offset`",
+                "UDim2" => "`X.Scale` and `X.Offset`",
+                "NumberRange" => "`Min` and `Max`",
+                _ => return None,
+            };
+            Some(format!("Make a new {name} from the numbers of the old one, such as {parts}."))
+        })
+    }
+
+    /// The type of `receiver` has the operator as a method, and it takes a value like `operand`.
+    fn has_method_for(&mut self, receiver: P<Node>, method: &str, operand: P<Node>) -> bool {
+        let t = self.checker.get_type_at_location(receiver);
+        if !MATH_TYPES.contains(&self.type_name(t).as_str()) {
+            return false;
+        }
+        let Some(property) = self.checker.get_property_of_type_exported(t, method) else { return false };
+        let method_type = self.checker.get_type_of_symbol_exported(property);
+        let operand = self.checker.get_type_at_location(operand);
+        self.checker.get_signatures_of_type_exported(method_type, SignatureKind::Call).to_vec().iter().any(
+            |signature| {
+                signature.parameters().first().is_some_and(|&parameter| {
+                    let parameter = self.checker.get_type_of_symbol_exported(parameter);
+                    self.checker.is_type_assignable_to_exported(operand, parameter)
+                })
+            },
+        )
     }
 
     /// An argument of the wrong type.
@@ -650,12 +683,76 @@ impl Hints<'_> {
     }
 }
 
+/// Where an import would look in the project: next to its file, or through `paths` of the tsconfig, `/`-separated.
+fn project_paths(options: P<CompilerOptions>, importer: &str, name: &str) -> Vec<String> {
+    if name.starts_with('.') {
+        let folder = importer.rsplit_once('/').map_or("", |(folder, _)| folder);
+        return vec![normalize_path(&format!("{folder}/{name}"))];
+    }
+    let Some(paths) = &options.paths else { return Vec::new() };
+    let base = options.get_paths_base_path("");
+    let mut found = Vec::new();
+    for (pattern, targets) in paths.iter() {
+        let pattern = try_parse_pattern(pattern);
+        if !pattern.matches(name) {
+            continue;
+        }
+        let matched = pattern.matched_text(name);
+        for target in targets.iter().flatten() {
+            let folder = normalize_path(&format!("{base}/{}", target.split('*').next().unwrap_or_default()));
+            // `"*": ["./src/*"]` fits every package too: there has to be a folder for the first part of the name
+            let first = matched.split('/').next().unwrap_or_default();
+            if pattern.text != "*" || Path::new(&folder).join(first).is_dir() {
+                found.push(normalize_path(&format!("{base}/{}", target.replacen('*', matched, 1))));
+            }
+        }
+    }
+    found.retain(|path| !path.contains("/node_modules/"));
+    found
+}
+
+/// The file or folder that an import of the project's own files may mean.
+fn project_module_hint(options: P<CompilerOptions>, importer: &str, name: &str) -> Option<String> {
+    let paths = project_paths(options, importer, name);
+    for path in &paths {
+        // the folder that is there, and the first part that is not
+        let (mut folder, mut missing) = path.rsplit_once('/')?;
+        while !Path::new(folder).is_dir() {
+            (folder, missing) = folder.rsplit_once('/')?;
+        }
+        let entries = std::fs::read_dir(folder).ok()?.flatten().map(|entry| {
+            let entry = entry.file_name().to_string_lossy().into_owned();
+            [".d.ts", ".tsx", ".ts"].iter().find_map(|end| entry.strip_suffix(end)).unwrap_or(&entry).to_owned()
+        });
+        let mut entries: Vec<String> = entries.collect();
+        entries.sort_unstable();
+        if entries.iter().any(|entry| entry == missing) {
+            return Path::new(path)
+                .is_dir()
+                .then(|| "This is a folder. Import a file in it, or give it an `index.ts`.".to_owned());
+        }
+        if let Some(meant) = get_spelling_suggestion_for_strings(missing, entries) {
+            let mut parts: Vec<&str> = name.split('/').collect();
+            // (a target of `paths` can end in more than the name has)
+            if let Some(part) = parts.iter().rposition(|part| *part == missing) {
+                parts[part] = &meant;
+                return Some(format!("Did you mean `{}`?", parts.join("/")));
+            }
+        }
+    }
+    let is_own = !name.starts_with('.') && !paths.is_empty();
+    is_own.then(|| "There is no such file in the project.".to_owned())
+}
+
 /// A module that TypeScript could not find.
-fn module_hint(node: P<Node>) -> Option<String> {
+fn module_hint(options: P<CompilerOptions>, node: P<Node>) -> Option<String> {
     if node.kind() != Kind::StringLiteral {
         return None;
     }
     let name = node.text();
+    if let Some(hint) = project_module_hint(options, source_file_of(node).file_name(), name) {
+        return Some(hint);
+    }
     if name.starts_with('.') || name.is_empty() {
         return None;
     }

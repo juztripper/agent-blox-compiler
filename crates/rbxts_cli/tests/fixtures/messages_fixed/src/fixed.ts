@@ -91,3 +91,4 @@ try {
 }
 const bound = (...args: Array<number>) => math.max(...args);
 print(bound(1), {} as object);
+print(new UDim2().sub(new UDim2()), frame.mul(frame), vector.create(1, 2, 3).mul(2));
