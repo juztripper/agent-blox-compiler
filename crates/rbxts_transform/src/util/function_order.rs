@@ -11,7 +11,8 @@
 //! Functions that nothing can call before their declaration stay where they are: only functions and classes above them
 //! mention them, and no statement in between runs code that reaches those.
 //!
-//! The same goes for an import below code that uses it, because JavaScript loads all imports of a file first.
+//! An import moves before the first code that mentions it, functions included, because JavaScript loads all imports of a
+//! file first. So nothing has to declare the names of an import early, which would be copies of what the module exports.
 
 use std::rc::Rc;
 
@@ -27,9 +28,13 @@ fn is_function_with_body(statement: P<Node>) -> bool {
     statement.kind() == Kind::FunctionDeclaration && statement.body().is_some()
 }
 
+fn is_import(statement: P<Node>) -> bool {
+    statement.kind() == Kind::ImportDeclaration
+}
+
 /// JavaScript is done with the statement before the block starts.
 fn is_ready_first(statement: P<Node>) -> bool {
-    is_function_with_body(statement) || statement.kind() == Kind::ImportDeclaration
+    is_function_with_body(statement) || is_import(statement)
 }
 
 /// The names that an import declares: `import a, { b as c } from`, `import * as d from`.
@@ -250,16 +255,14 @@ pub fn order_functions(state: &mut TransformState<'_>, block: P<Node>) {
     }
     let statements = block.statements();
     let Some(last) = statements.iter().rposition(|&s| is_ready_first(s)) else { return };
-    // functions below nothing but functions and imports are the usual case
-    if statements[..last].iter().all(|s| {
-        matches!(
-            s.kind(),
-            Kind::FunctionDeclaration
-                | Kind::ImportDeclaration
-                | Kind::InterfaceDeclaration
-                | Kind::TypeAliasDeclaration
-        )
-    }) {
+    let last_import = statements.iter().rposition(|&s| is_import(s)).unwrap_or(0);
+    // imports, then functions, and only then other code are the usual case
+    let is_type = |s: P<Node>| matches!(s.kind(), Kind::InterfaceDeclaration | Kind::TypeAliasDeclaration);
+    if statements[..last_import].iter().all(|&s| is_import(s) || is_type(s))
+        && statements[last_import..last]
+            .iter()
+            .all(|&s| is_import(s) || is_type(s) || s.kind() == Kind::FunctionDeclaration)
+    {
         return;
     }
 
@@ -271,9 +274,13 @@ pub fn order_functions(state: &mut TransformState<'_>, block: P<Node>) {
         if moved.contains(&statement) {
             continue;
         }
+        let mut needed = Vec::new();
+        if i < last_import {
+            let uses = mover.uses_of(state, i);
+            needed.extend(uses.now.iter().chain(&uses.later).copied().filter(|&used| is_import(statements[used])));
+        }
         if i < last && statement.kind() != Kind::FunctionDeclaration {
             let uses = mover.uses_of(state, i);
-            let mut needed = Vec::new();
             let mut place = |statement: usize| needed.push(statement);
             for &used in &uses.now {
                 if uses.runs_functions || is_ready_first(statements[used]) {
@@ -285,11 +292,14 @@ pub fn order_functions(state: &mut TransformState<'_>, block: P<Node>) {
                     mover.reach(state, used, &mut place);
                 }
             }
-            for below in needed.into_iter().filter(|&needed| needed > i) {
-                for part in mover.with_overloads(below) {
-                    if moved.insert(part) {
-                        order.push(part);
-                    }
+        }
+        // modules load in the order of their imports
+        let last_needed_import = needed.iter().copied().filter(|&n| is_import(statements[n])).max().unwrap_or(0);
+        let imports = (i + 1..=last_needed_import).filter(|&n| is_import(statements[n]));
+        for below in imports.chain(needed.iter().copied().filter(|&n| n > i)) {
+            for part in mover.with_overloads(below) {
+                if moved.insert(part) {
+                    order.push(part);
                 }
             }
         }

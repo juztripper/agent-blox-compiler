@@ -20,5 +20,6 @@ return {
 		{ call = "usesGlobal", expect = 2 },
 		{ call = "unchanged", expect = { "below", "below" } },
 		{ call = "usesLaterImports", expect = { 8, "first 9", 7 } },
+		{ call = "readsLiveImport", expect = 1 },
 	},
 }

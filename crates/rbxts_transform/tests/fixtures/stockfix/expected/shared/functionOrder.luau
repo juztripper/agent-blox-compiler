@@ -270,18 +270,29 @@ local atOnce, throughFunction, throughConstant
 local function usesLaterImports()
 	return { atOnce, throughFunction, throughConstant }
 end
-local firstOf
+local reads = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "arrayLikes").reads
+local firstOf = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "arrayLikes")
 local function read()
 	return firstOf.reads({ 7 }, 0)[1]
 end
-local reads = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "arrayLikes").reads
 atOnce = reads({ 8 }, 0)[1]
 local function describe(n)
 	return `first {reads({ n }, 0)[1]}`
 end
 throughFunction = describe(9)
-firstOf = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "arrayLikes")
 throughConstant = read()
+local _liveCounter = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "liveCounter")
+local addOne = _liveCounter.addOne
+-- a function above an import reads what its module has by then, not a copy from when it loaded
+local now
+local function readsLiveImport()
+	local before = now()
+	addOne()
+	return now() - before
+end
+function now()
+	return _liveCounter.counted
+end
 return {
 	atLoad = atLoad,
 	afterReturn = afterReturn,
@@ -294,4 +305,5 @@ return {
 	unchanged = unchanged,
 	usesGlobal = usesGlobal,
 	usesLaterImports = usesLaterImports,
+	readsLiveImport = readsLiveImport,
 }

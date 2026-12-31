@@ -216,3 +216,12 @@ function describe(n: number) {
 }
 import { reads } from "./arrayLikes";
 import * as firstOf from "./arrayLikes";
+
+// a function above an import reads what its module has by then, not a copy from when it loaded
+export function readsLiveImport() {
+	const before = now();
+	addOne();
+	return now() - before;
+}
+const now = () => counted;
+import { addOne, counted } from "./liveCounter";

@@ -10,7 +10,7 @@ same, letter for letter.
 | `continue` inside a `switch` | leaves the switch, and the rest of the loop still runs | continues the loop |
 | `default` before other cases | the cases after it are lost | every case is there |
 | A function called above its declaration, or declared after a `return` | is nil, or is never written | is written before the first statement that may call it |
-| An import below code that uses it as the file loads | is nil there | is loaded before that code |
+| An import below code that uses it | is `nil` while the file loads | is loaded before that code |
 | `declare function f` below its use | a local hides the global | the global is used |
 | `continue` in a `do … while` whose condition needs statements of its own (`++i < 5`) | skips them, so the loop may never end, or the script doesn't load | the condition is tested in full |
 | A variable named like the loop's, in a block that continues a `for` loop | its value becomes the counter, so rounds are skipped | the counter keeps its value |
