@@ -129,7 +129,7 @@ pub(super) fn candidates(dropped: Vec<(String, bool)>, watches: &InputWatches, o
         .collect()
 }
 
-/// After candidates that changed no answer: brings the watches up to date (a glob root or listed directory that
+/// After candidates that changed no answer, or a lost watch that no build has to follow: brings the watches up to date (a glob root or listed directory that
 /// appeared is watched now) and returns the paths that start a rebuild after all (what changed in a new watch before
 /// it existed, and a recorded input answering differently once it is watched).
 pub(super) fn refresh(

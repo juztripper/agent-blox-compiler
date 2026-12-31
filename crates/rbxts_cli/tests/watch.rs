@@ -1246,3 +1246,58 @@ fn the_tsconfig_pretty_option_colours_the_watch_status_lines_and_prints_the_summ
     assert!(second.iter().any(|l| l.starts_with("Found 1 error")), "the error summary stays: {second:#?}");
     drop(watcher);
 }
+
+/// A watch follows a directory, not its path: `src`, a package and the output folder removed or renamed, with another
+/// one at the same path within the burst (a git checkout, a stash, an install), are watched again.
+#[test]
+fn a_replaced_directory_is_watched_again() {
+    let Some((base, root, links)) = linked_project("replaced") else { return };
+    let package = root.join("node_modules/@rbxts/vpkg");
+    write(&package.join("package.json"), "{ \"name\": \"@rbxts/vpkg\", \"main\": \"i.lua\", \"types\": \"i.d.ts\" }\n");
+    write(&package.join("i.d.ts"), "export declare const v: Array<number>;\n");
+    write(&package.join("i.lua"), "return { v = {} }\n");
+    let uses = "import { v } from \"@rbxts/vpkg\";\nexport const w = v.size();\n";
+    write(&root.join("src/shared/usePkg.ts"), uses);
+    let watcher = start(&root);
+    assert_eq!(watcher.build_end(0)["ok"], true);
+    watcher.settle();
+
+    let replace = |dir: &Path, by_copy: bool| {
+        let other = base.join("other");
+        if by_copy {
+            copy_dir(dir, &other);
+            std::fs::remove_dir_all(dir).unwrap();
+            std::fs::rename(&other, dir).unwrap();
+        } else {
+            std::fs::rename(dir, &other).unwrap();
+            copy_dir(&other, dir);
+            std::fs::remove_dir_all(&other).unwrap();
+        }
+        watcher.settle();
+    };
+    for (i, by_copy) in [true, false].into_iter().enumerate() {
+        replace(&root.join("src"), by_copy);
+        write(&root.join(format!("src/shared/new{i}.ts")), "export const n = 1;\n");
+        watcher.until_ok();
+        assert!(root.join(format!("out/shared/new{i}.luau")).is_file(), "a file made after src was replaced");
+
+        replace(&package, by_copy);
+        let (types, size) = [("Map<string, number>", "ReadonlyMap.size"), ("Array<number>", "#v")][i];
+        std::fs::write(package.join("i.d.ts"), format!("export declare const v: {types};\n")).unwrap();
+        watcher.until_ok();
+        let luau = std::fs::read_to_string(root.join("out/shared/usePkg.luau")).unwrap();
+        assert!(luau.contains(size), "the types edited after the package was replaced:\n{luau}");
+    }
+
+    std::fs::remove_dir_all(root.join("out")).unwrap();
+    watcher.until_ok();
+    watcher.settle();
+    std::fs::remove_file(root.join("out/shared/new0.luau")).unwrap();
+    watcher.until_ok();
+    assert!(root.join("out/shared/new0.luau").is_file(), "an output deleted after the folder was made again");
+    for link in links {
+        unlink(&link);
+    }
+    drop(watcher);
+    let _ = std::fs::remove_dir_all(&base);
+}

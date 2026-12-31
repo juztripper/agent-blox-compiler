@@ -35,7 +35,8 @@
 //!   created, since the build started; for a module, package or root directory its own modification time (an entry
 //!   added, removed or renamed whatever the entry's times: an archive extracted with old times), unless this watcher
 //!   wrote into it; a path the load read that is there now and was not, or the other way round; a program file
-//!   whose time or size is not the one it was parsed at. Any of those starts another rebuild. A build that loads no
+//!   whose time or size is not the one it was parsed at. Any of those starts another rebuild. A watched directory
+//!   that was removed or renamed is watched anew, also when another one took its place within the burst (a checkout). A build that loads no
 //!   project keeps the last good watches, plus what its failed load read. A watch that cannot be made is reported
 //!   once (with the listing's error: notify calls an access denial a missing path) and tried again quietly at each
 //!   update; it is compared with the build when first wanted and when made at last, not at each failed retry. A path
@@ -1074,6 +1075,25 @@ struct Subscriptions {
 }
 
 impl Subscriptions {
+    /// Whether an event at `path` ends its watch: the watched directory itself was removed or renamed. A watch follows
+    /// the directory, not its path, so one made there since (a git checkout replaces the source folder within a
+    /// burst) has none.
+    fn ends_watch(&self, path: &str, kind: &EventKind) -> bool {
+        matches!(kind, EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_)))
+            && [true, false].iter().any(|&recursive| self.active.contains(&(path.to_owned(), recursive)))
+    }
+
+    /// Ends the watches of the directories `is_lost` holds for (by path key), so that the next update makes them again.
+    fn forget(&mut self, is_lost: impl Fn(&str) -> bool) {
+        let (lost, active): (FxHashSet<Watch>, _) =
+            std::mem::take(&mut self.active).into_iter().partition(|(dir, _)| is_lost(&key(dir)));
+        self.active = active;
+        for (dir, _) in &lost {
+            // a renamed directory is still watched, under its old path
+            let _ = self.watcher.unwatch(Path::new(watch_path(&self.aliases, dir)));
+        }
+    }
+
     /// An event's path under an alias's real path, spelled as the build spells it.
     fn spelled(&self, path: String) -> String {
         if self.aliases.is_empty() {
@@ -1366,11 +1386,21 @@ fn watch(
         // paths that changed before their directory was watched (already judged) start a rebuild of their own
         let mut burst = None;
         let mut paths: Vec<String> = if stale.is_empty() {
-            let collected = collect(&receiver, |path| {
+            let mut lost: Vec<String> = Vec::new();
+            let collected = collect(&receiver, |path, kind| {
                 let path = subscriptions.spelled(path);
-                watched.current().may_count(&key(&path)).then_some(path)
+                let ends_watch = subscriptions.ends_watch(&path, kind);
+                if ends_watch {
+                    lost.push(key(&path));
+                }
+                (ends_watch || watched.current().may_count(&key(&path))).then_some(path)
             });
             let Some((events, first)) = collected else { return 0 };
+            // after lost events, any watched directory may have been replaced
+            let rescan = events.iter().any(|(path, _)| path == RESCAN);
+            if rescan || !lost.is_empty() {
+                subscriptions.forget(|dir| rescan || lost.iter().any(|gone| is_under(dir, gone)));
+            }
             let filter = Instant::now();
             // a directory watched from now on is compared with the disk from here (the answers below read it)
             let since = SystemTime::now();
@@ -1385,12 +1415,10 @@ fn watch(
             let mut paths: Vec<String> = relevant.into_iter().map(|(p, _)| p).collect();
             // what only a plugin's recorded input may care about: with a rebuild anyway, or when an answer changed
             let candidates = inputs::candidates(dropped, &watched.current().inputs, &own);
-            if !candidates.is_empty() {
-                if !paths.is_empty() || session.recorded_inputs_changed(Some(&candidates)) {
-                    paths.extend(candidates);
-                } else {
-                    stale = inputs::refresh(&session, &mut subscriptions, &mut watched, &own, since);
-                }
+            if !paths.is_empty() || (!candidates.is_empty() && session.recorded_inputs_changed(Some(&candidates))) {
+                paths.extend(candidates);
+            } else if !candidates.is_empty() || !lost.is_empty() {
+                stale = inputs::refresh(&session, &mut subscriptions, &mut watched, &own, since);
             }
             burst = Some(Burst { debounce: filter - first, filter: filter.elapsed() });
             paths
@@ -1430,7 +1458,7 @@ fn watch(
 }
 
 /// Waits for an event that may count, then for the burst to end (each such event restarts the wait); the paths of the
-/// burst as `counted` spells them (`None` for a path that cannot count: its event is dropped), sorted, each flagged
+/// burst as `counted` spells them (`None` for an event that cannot count: it is dropped), sorted, each flagged
 /// when all its events were modifications of an existing directory (see [`relevant`]). A directory created,
 /// moved in or renamed is a plain event (on Windows a directory moved in is one event for the directory). Whether a
 /// path is a directory is looked at once the burst ended, not while it runs: opening a directory being deleted leaves
@@ -1438,11 +1466,11 @@ fn watch(
 /// `None` when the watcher stopped.
 fn collect(
     receiver: &Receiver<notify::Result<Event>>,
-    counted: impl Fn(String) -> Option<String>,
+    mut counted: impl FnMut(String, &EventKind) -> Option<String>,
 ) -> Option<(Vec<(String, bool)>, Instant)> {
     let mut paths: BTreeMap<String, bool> = BTreeMap::new();
     // adds what an event says to the burst; whether it says anything
-    let add = |event: notify::Result<Event>, paths: &mut BTreeMap<String, bool>| match event {
+    let mut add = |event: notify::Result<Event>, paths: &mut BTreeMap<String, bool>| match event {
         _ if debug() && {
             eprintln!("[rbxtsc watch] event {event:?}");
             false
@@ -1466,7 +1494,7 @@ fn collect(
             );
             // a path's flag: every event of it so far was a modification
             let mut counts = false;
-            for path in event.paths.iter().filter_map(|path| counted(path_text(path))) {
+            for path in event.paths.iter().filter_map(|path| counted(path_text(path), &event.kind)) {
                 let entry = paths.entry(path).or_insert(modify);
                 *entry &= modify;
                 counts = true;
