@@ -5,7 +5,7 @@ use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
-use crate::util::traversal::{get_ancestor, is_ancestor_of, source_file_of};
+use crate::util::traversal::{get_ancestor, is_ancestor_of, references_in};
 
 /// `checkVariableHoist`
 pub fn check_variable_hoist(state: &mut TransformState<'_>, node: P<Node>, symbol: P<Symbol>) {
@@ -28,13 +28,8 @@ pub fn check_variable_hoist(state: &mut TransformState<'_>, node: P<Node>, symbo
     };
     let case_block = case_clause.parent().expect("a case clause is inside a case block");
 
-    // rbxts-rs: `FindAllReferences.Core.eachSymbolReferenceInFile` becomes the checker's in-file reference search,
-    // limited to the case block as roblox-ts's search container
-    let file = source_file_of(node);
-    let references = state.checker.get_references_to_symbol_in_file(file, symbol);
-    let is_used_outside_of_case_clause = references
-        .into_iter()
-        .any(|token| token != node && is_ancestor_of(case_block, token) && !is_ancestor_of(case_clause, token));
+    let is_used_outside_of_case_clause =
+        references_in(state, symbol, case_block).into_iter().any(|token| !is_ancestor_of(case_clause, token));
 
     if is_used_outside_of_case_clause {
         state.hoists_by_statement.entry(case_clause).or_default().push(node);

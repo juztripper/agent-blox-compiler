@@ -23,7 +23,9 @@ use tsrs_core::P;
 use super::file_state::declared_locals;
 use crate::classes::transform_state::TransformState;
 use crate::util::check_variable_hoist::is_middle_default;
-use crate::util::traversal::{continues_loop_around, get_ancestor, has_declare_modifier, is_ancestor_of};
+use crate::util::traversal::{
+    continues_loop_around, get_ancestor, has_declare_modifier, is_ancestor_of, references_in,
+};
 
 /// What a frame adds that is decided on demand (at the first query that sums it).
 #[derive(Clone, Copy, Debug)]
@@ -334,7 +336,6 @@ fn case_clause_hoists(state: &mut TransformState<'_>, clause: P<Node>) -> u32 {
     }
     let mut total = state.hoists_by_statement.get(&clause).map_or(0, |h| h.len() as u32);
     let case_block = clause.parent().expect("a case clause is inside a case block");
-    let file = state.source_file;
     for &statement in clause.statements() {
         if statement.kind() != Kind::VariableStatement {
             continue;
@@ -349,11 +350,8 @@ fn case_clause_hoists(state: &mut TransformState<'_>, clause: P<Node>) -> u32 {
             if state.is_hoisted.contains_key(&symbol) {
                 continue;
             }
-            let used_outside = state
-                .checker
-                .get_references_to_symbol_in_file(file, symbol)
-                .into_iter()
-                .any(|token| token != name && is_ancestor_of(case_block, token) && !is_ancestor_of(clause, token));
+            let used_outside =
+                references_in(state, symbol, case_block).into_iter().any(|token| !is_ancestor_of(clause, token));
             total += u32::from(used_outside);
         }
     }

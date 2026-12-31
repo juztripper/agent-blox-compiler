@@ -16,6 +16,7 @@ use crate::plugins::live::LiveFrame;
 use crate::util::early_exits::{EarlyExits, always_exits};
 use crate::util::generator_loops::close_loops_around;
 use crate::util::is_blocked_by_try_statement::{is_break_blocked_by_try_statement, try_around_return};
+use crate::util::traversal::references_in;
 
 /// A block of the try statement as a Luau function without parameters.
 fn transform_block_function(state: &mut TransformState<'_>, block: P<Node>) -> Expr {
@@ -232,8 +233,7 @@ fn caught_value(state: &mut TransformState<'_>, node: P<Node>, clause: P<Node>, 
         return CaughtValue::InBranch(name);
     }
     let symbol = state.checker.get_symbol_at_location_exported(name).expect("a catch variable has a symbol");
-    let file = state.source_file;
-    if state.checker.get_references_to_symbol_in_file(file, symbol).into_iter().all(|reference| reference == name) {
+    if references_in(state, symbol, clause.as_catch_clause().block).is_empty() {
         return CaughtValue::Unused;
     }
 

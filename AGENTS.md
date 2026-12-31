@@ -26,6 +26,7 @@ A TypeScript to Luau compiler for Roblox in Rust: our copy of rbxts-rs, a descen
 - A condition goes through `transform_condition`, a value through `transform_expression`. `is_used_as_statement` says whether
   anybody takes the value.
 - Functions and imports can move up in their block, so go through `state.statements_in_order`, not the block's statements.
+- The uses of a variable come from `references_in(state, symbol, block)`. The checker's own search reads the whole file.
 - Luau's own compiler reads every file of a build. If it refuses one within Luau's limits, that is our mistake.
 - The runtime library in `crates/rbxts_transform/include` also runs packages that roblox-ts built. Its specs are in
   `crates/rbxts_transform/tests/runtime`.

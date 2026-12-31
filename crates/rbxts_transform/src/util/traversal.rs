@@ -1,6 +1,6 @@
 //! `util/traversal.ts`, plus the few `ts.*` node helpers the transformer needs that tsrs spells differently.
 
-use tsrs_ast::{Kind, ModifierFlags, Node, SourceFile};
+use tsrs_ast::{Kind, ModifierFlags, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
@@ -107,19 +107,38 @@ pub fn name_text(node: P<Node>) -> &'static str {
     node.text()
 }
 
+/// The identifiers in `container` that name the variable `symbol`.
+///
+/// rbxts-rs: the checker has a search for this too, but it always reads the whole file, which adds up when each `catch`
+/// and each loop asks.
+pub fn references_in(state: &mut TransformState<'_>, symbol: P<Symbol>, container: P<Node>) -> Vec<P<Node>> {
+    fn visit(state: &mut TransformState<'_>, symbol: P<Symbol>, node: P<Node>, references: &mut Vec<P<Node>>) {
+        if node.kind() == Kind::Identifier && node.text() == symbol.name() {
+            let shorthand = node.parent().filter(|parent| parent.kind() == Kind::ShorthandPropertyAssignment);
+            if state.checker.get_symbol_at_location_exported(node) == Some(symbol)
+                || shorthand
+                    .is_some_and(|p| state.checker.get_shorthand_assignment_value_symbol(Some(p)) == Some(symbol))
+            {
+                references.push(node);
+            }
+        }
+        node.for_each_child(&mut |child| {
+            visit(state, symbol, child, references);
+            false
+        });
+    }
+    let mut references = Vec::new();
+    visit(state, symbol, container, &mut references);
+    references
+}
+
 /// `ts.FindAllReferences.Core.eachSymbolReferenceInFile(definition, …, searchContainer)`: the references to the
 /// definition's symbol inside `container`, besides the definition itself.
-///
-/// rbxts-rs: through the checker's in-file reference search, as in `checkVariableHoist`.
 pub fn symbol_references_in(state: &mut TransformState<'_>, definition: P<Node>, container: P<Node>) -> Vec<P<Node>> {
     let Some(symbol) = state.checker.get_symbol_at_location_exported(definition) else { return Vec::new() };
-    let file = source_file_of(definition);
-    state
-        .checker
-        .get_references_to_symbol_in_file(file, symbol)
-        .into_iter()
-        .filter(|&token| token != definition && is_ancestor_of(container, token))
-        .collect()
+    let mut references = references_in(state, symbol, container);
+    references.retain(|&token| token != definition);
+    references
 }
 
 /// `ts.isFunctionLike`

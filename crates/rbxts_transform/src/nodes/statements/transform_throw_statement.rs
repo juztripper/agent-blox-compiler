@@ -7,7 +7,7 @@ use tsrs_core::P;
 use crate::classes::prereqs::Prereqs;
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
-use crate::util::traversal::skip_downwards;
+use crate::util::traversal::{references_in, skip_downwards};
 use crate::util::types::{is_number_type, is_possibly_type};
 
 /// The variable of a `catch` that nothing writes to: throwing it throws the caught value again.
@@ -16,11 +16,11 @@ fn is_caught_value(state: &mut TransformState<'_>, expression: P<Node>) -> bool 
         return false;
     }
     let Some(symbol) = state.checker.get_symbol_at_location_exported(expression) else { return false };
-    let is_catch_variable =
-        symbol.value_declaration().and_then(|d| d.parent()).is_some_and(|p| p.kind() == Kind::CatchClause);
-    let file = state.source_file;
-    is_catch_variable
-        && !state.checker.get_references_to_symbol_in_file(file, symbol).into_iter().any(tsrs_ast::is_write_access)
+    let clause =
+        symbol.value_declaration().and_then(|d| d.parent()).filter(|parent| parent.kind() == Kind::CatchClause);
+    clause.is_some_and(|clause| {
+        !references_in(state, symbol, clause.as_catch_clause().block).into_iter().any(tsrs_ast::is_write_access)
+    })
 }
 
 /// `transformThrowStatement`: `error(value)`.
