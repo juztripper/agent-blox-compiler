@@ -23,6 +23,25 @@ local function reads(list, i)
 	end
 	return { _exp, _exp_1, first, second, _exp_2, sum, _result }
 end
+-- a field that a type adds to an array is no index: roblox-ts added 1 to its name
+local function named()
+	local list = { 1, 2 }
+	local key = "label"
+	list.label = "a"
+	list[key] = `{list.label}b`
+	local label = list.label
+	local before = { list[1], list.label, label }
+	list.label = nil
+	local _length = #before
+	local _array = table.move(before, 1, _length, 1, table.create(_length + 1))
+	local _condition = list[key]
+	if _condition == nil then
+		_condition = "none"
+	end
+	_array[_length + 1] = _condition
+	return _array
+end
 return {
 	reads = reads,
+	named = named,
 }

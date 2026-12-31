@@ -10,6 +10,8 @@
 //!
 //! Functions that nothing can call before their declaration stay where they are: only functions and classes above them
 //! mention them, and no statement in between runs code that reaches those.
+//!
+//! The same goes for an import below code that uses it, because JavaScript loads all imports of a file first.
 
 use std::rc::Rc;
 
@@ -25,9 +27,28 @@ fn is_function_with_body(statement: P<Node>) -> bool {
     statement.kind() == Kind::FunctionDeclaration && statement.body().is_some()
 }
 
+/// JavaScript is done with the statement before the block starts.
+fn is_ready_first(statement: P<Node>) -> bool {
+    is_function_with_body(statement) || statement.kind() == Kind::ImportDeclaration
+}
+
+/// The names that an import declares: `import a, { b as c } from`, `import * as d from`.
+fn imported_names(statement: P<Node>) -> Vec<P<Node>> {
+    let Some(clause) = statement.as_import_declaration().import_clause else { return Vec::new() };
+    let clause = clause.as_import_clause();
+    let mut names = Vec::from_iter(clause.name);
+    match clause.named_bindings {
+        Some(all) if all.kind() == Kind::NamespaceImport => names.push(all.as_namespace_import().name()),
+        Some(some) => names.extend(some.elements().iter().filter_map(|element| element.name())),
+        None => {}
+    }
+    names
+}
+
 /// The names a statement declares in its block.
 pub fn declared_names(statement: P<Node>) -> Vec<P<Node>> {
     match statement.kind() {
+        Kind::ImportDeclaration => imported_names(statement),
         Kind::VariableStatement => get_declared_variables(statement.as_variable_statement().declaration_list),
         Kind::FunctionDeclaration | Kind::ClassDeclaration | Kind::EnumDeclaration | Kind::ModuleDeclaration => {
             statement.name().filter(|name| name.kind() == Kind::Identifier).into_iter().collect()
@@ -191,9 +212,9 @@ impl<'a> Mover<'a> {
         self.uses[statement].clone().expect("the uses were just found")
     }
 
-    /// Calls `place` for the functions that code which uses `statement` can reach. Also through a variable that has no
-    /// value yet: that moves a function earlier than needed, which changes nothing, and lets each statement be visited
-    /// once.
+    /// Calls `place` for the functions and imports that code which uses `statement` can reach. Also through a variable
+    /// that has no value yet: that moves a function earlier than needed, which changes nothing, and lets each statement
+    /// be visited once.
     fn reach(&mut self, state: &mut TransformState<'_>, statement: usize, place: &mut dyn FnMut(usize)) {
         if !self.visited.insert(statement) {
             return;
@@ -202,17 +223,20 @@ impl<'a> Mover<'a> {
         for &used in uses.now.iter().chain(&uses.later) {
             self.reach(state, used, place);
         }
-        if is_function_with_body(self.scope.statements[statement]) {
+        if is_ready_first(self.scope.statements[statement]) {
             place(statement);
         }
     }
 
-    /// The function at `index` with its overloads, whose comments it keeps.
+    /// The function at `index` with its overloads, whose comments it keeps, or the import there.
     fn with_overloads(&self, index: usize) -> impl Iterator<Item = P<Node>> + use<'a> {
         let statements = &self.scope.statements;
-        let name = statements[index].name().map(|n| n.text());
+        let function = statements[index];
         let is_overload = |s: P<Node>| {
-            s.kind() == Kind::FunctionDeclaration && s.body().is_none() && s.name().map(|n| n.text()) == name
+            s.kind() == Kind::FunctionDeclaration
+                && function.kind() == Kind::FunctionDeclaration
+                && s.body().is_none()
+                && s.name().map(|n| n.text()) == function.name().map(|n| n.text())
         };
         let first = (0..index).rev().take_while(|&i| is_overload(statements[i])).last().unwrap_or(index);
         statements[first..=index].iter().copied()
@@ -225,9 +249,9 @@ pub fn order_functions(state: &mut TransformState<'_>, block: P<Node>) {
         return;
     }
     let statements = block.statements();
-    let Some(last_function) = statements.iter().rposition(|&s| is_function_with_body(s)) else { return };
-    // functions below nothing but functions are the usual case
-    if statements[..last_function].iter().all(|s| {
+    let Some(last) = statements.iter().rposition(|&s| is_ready_first(s)) else { return };
+    // functions below nothing but functions and imports are the usual case
+    if statements[..last].iter().all(|s| {
         matches!(
             s.kind(),
             Kind::FunctionDeclaration
@@ -247,12 +271,12 @@ pub fn order_functions(state: &mut TransformState<'_>, block: P<Node>) {
         if moved.contains(&statement) {
             continue;
         }
-        if i < last_function && statement.kind() != Kind::FunctionDeclaration {
+        if i < last && statement.kind() != Kind::FunctionDeclaration {
             let uses = mover.uses_of(state, i);
-            let mut functions = Vec::new();
-            let mut place = |function: usize| functions.push(function);
+            let mut needed = Vec::new();
+            let mut place = |statement: usize| needed.push(statement);
             for &used in &uses.now {
-                if uses.runs_functions || is_function_with_body(statements[used]) {
+                if uses.runs_functions || is_ready_first(statements[used]) {
                     mover.reach(state, used, &mut place);
                 }
             }
@@ -261,12 +285,10 @@ pub fn order_functions(state: &mut TransformState<'_>, block: P<Node>) {
                     mover.reach(state, used, &mut place);
                 }
             }
-            for function in functions {
-                if function > i {
-                    for part in mover.with_overloads(function) {
-                        if moved.insert(part) {
-                            order.push(part);
-                        }
+            for below in needed.into_iter().filter(|&needed| needed > i) {
+                for part in mover.with_overloads(below) {
+                    if moved.insert(part) {
+                        order.push(part);
                     }
                 }
             }

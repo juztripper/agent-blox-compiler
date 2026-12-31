@@ -9,3 +9,15 @@ export function reads(list: ArrayLike<number>, i: number) {
 	for (let k = 0; k < list.size(); k++) sum += list[k];
 	return [list[0], list[i], first, second, last(list), sum, (list as ArrayLike<number> | undefined)?.[0]];
 }
+
+// a field that a type adds to an array is no index: roblox-ts added 1 to its name
+export function named() {
+	const list = [1, 2] as number[] & { label?: string };
+	const key = "label" as const;
+	list["label"] = "a";
+	list[key] = `${list["label"]}b`;
+	const { ["label"]: label } = list;
+	const before = [list[0], list["label"], label];
+	delete list["label"];
+	return [...before, list[key] ?? "none"];
+}

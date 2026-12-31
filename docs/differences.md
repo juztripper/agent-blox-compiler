@@ -10,6 +10,7 @@ same, letter for letter.
 | `continue` inside a `switch` | leaves the switch, and the rest of the loop still runs | continues the loop |
 | `default` before other cases | the cases after it are lost | every case is there |
 | A function called above its declaration, or declared after a `return` | is nil, or is never written | is written before the first statement that may call it |
+| An import below code that uses it as the file loads | is nil there | is loaded before that code |
 | `declare function f` below its use | a local hides the global | the global is used |
 | `continue` in a `do … while` whose condition needs statements of its own (`++i < 5`) | skips them, so the loop may never end, or the script doesn't load | the condition is tested in full |
 | A variable named like the loop's, in a block that continues a `for` loop | its value becomes the counter, so rounds are skipped | the counter keeps its value |
@@ -27,6 +28,7 @@ same, letter for letter.
 | Typings of Luau code that return, or take from a callback, one value or several (`world.get(entity, A, B)` of jecs, `$tuple` in callbacks of charm, vide and sift) | an error on `master`; 3.0.0 compiles them | compiled as in 3.0.0. Functions written in TypeScript still have to choose one |
 | `add: function (n: number) {}` in an object that another project or a package exports | declared as `add: (n: number) => void`, so it is called without its `self` | declared as the method `add(n: number): void` |
 | `list[0]` of an `ArrayLike` | reads `list[0]`, which is always `nil` | reads the first item |
+| `list["label"]` of an array with a field of its own (`number[] & { label: string }`) | adds 1 to the name, which is an error | reads the field |
 | `value[0]` where `value` is an array or another object (<code>number[] \| { [n: number]: number }</code>) | reads the wrong item of the array | an error, because the two start at different keys |
 | `list.push(f()!)`, where `f` ends without a `return` | an error, because `table.insert` gets no value | gets `nil` |
 | `list.forEach(…)`, `map`, `filter` and the like with a callback that adds to `list` itself | visits the new values too, which may never end | visits the values that were there at the start, as in JavaScript |

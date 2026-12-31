@@ -679,7 +679,7 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
          \treturn probeSpill([(() => { const q = 2; return q; })(), q]);\n\
          })();\n\
          export const fine4 = probeSpill(() => ambientLater());\n\
-         export const bad9 = probeHoist(other);\n\
+         export const fine5 = probeHoist(other);\n\
          const later = () => 1;\n\
          declare function ambientLater(): number;\n\
          import { other } from \"./runtime\";\n",
@@ -722,11 +722,7 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
                 "{prefix} hoist_spillable: the value uses `q`, which is declared in the current statement (a \
                  parameter or a local of the code around its node){tail}"
             ),
-            // an import below the use
-            format!(
-                "{prefix} hoist: the value uses `other`, which a later statement of the file declares (a function, \
-                 class, enum or variable declared after the statement around its node){tail}"
-            ),
+            // (`other` is imported below its use, and so is loaded before it)
         ]
     );
     assert!(!project.out_exists());

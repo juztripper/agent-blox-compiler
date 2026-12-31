@@ -265,6 +265,23 @@ end
 local function usesGlobal()
 	return globalBelow(1)
 end
+-- JavaScript loads all imports first, also those below the code that uses them
+local atOnce, throughFunction, throughConstant
+local function usesLaterImports()
+	return { atOnce, throughFunction, throughConstant }
+end
+local firstOf
+local function read()
+	return firstOf.reads({ 7 }, 0)[1]
+end
+local reads = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "arrayLikes").reads
+atOnce = reads({ 8 }, 0)[1]
+local function describe(n)
+	return `first {reads({ n }, 0)[1]}`
+end
+throughFunction = describe(9)
+firstOf = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "arrayLikes")
+throughConstant = read()
 return {
 	atLoad = atLoad,
 	afterReturn = afterReturn,
@@ -276,4 +293,5 @@ return {
 	generated = generated,
 	unchanged = unchanged,
 	usesGlobal = usesGlobal,
+	usesLaterImports = usesLaterImports,
 }

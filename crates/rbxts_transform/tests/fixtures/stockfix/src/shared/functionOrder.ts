@@ -202,3 +202,17 @@ export function usesGlobal() {
 	return globalBelow(1);
 }
 declare function globalBelow(n: number): number;
+
+// JavaScript loads all imports first, also those below the code that uses them
+export function usesLaterImports() {
+	return [atOnce, throughFunction, throughConstant];
+}
+const read = () => firstOf.reads([7], 0)[0];
+const atOnce = reads([8], 0)[0];
+const throughFunction = describe(9);
+const throughConstant = read();
+function describe(n: number) {
+	return `first ${reads([n], 0)[0]}`;
+}
+import { reads } from "./arrayLikes";
+import * as firstOf from "./arrayLikes";

@@ -19,5 +19,6 @@ return {
 		{ call = "inConstructor", expect = { "3 36" } },
 		{ call = "usesGlobal", expect = 2 },
 		{ call = "unchanged", expect = { "below", "below" } },
+		{ call = "usesLaterImports", expect = { 8, "first 9", 7 } },
 	},
 }
