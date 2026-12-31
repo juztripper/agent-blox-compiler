@@ -13,7 +13,7 @@ use crate::shared::diagnostics::errors;
 use crate::util::ensure_transform_order::ensure_transform_order;
 use crate::util::is_blocked_by_try_statement::is_return_blocked_by_try_statement;
 use crate::util::traversal::skip_downwards;
-use crate::util::types::{get_first_defined_symbol, is_lua_tuple_type, is_possibly_undefined};
+use crate::util::types::{get_first_defined_symbol, is_lua_tuple_type, is_possibly_undefined, may_return_nothing};
 use crate::util::validate_lua_tuple::{
     get_declaration_signature, is_callback_with_both_returns, is_mixed_tuple_union, validate_tuple_assignment,
 };
@@ -106,11 +106,9 @@ pub fn transform_return_statement_inner(state: &mut TransformState<'_>, return_e
         if let (Some(arg), Some(&argument)) = (args.last_mut(), arguments.last())
             && arg.is_call()
             && argument.kind() != Kind::SpreadElement
+            && may_return_nothing(state, argument)
         {
-            let argument_type = state.get_type(argument);
-            if is_possibly_undefined(state, argument_type) {
-                *arg = create::paren(std::mem::replace(arg, Expr::None));
-            }
+            *arg = create::paren(std::mem::replace(arg, Expr::None));
         }
         create::array(args)
     } else {

@@ -12,7 +12,7 @@ use crate::macros::types::{CallMacro, Macro, PropertyCallMacro};
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::shared::diagnostics::errors;
 use crate::util::evaluation::plan::{EvaluationOperand, plan_evaluation};
-use crate::util::types::is_possibly_undefined;
+use crate::util::types::may_return_nothing;
 use crate::util::wrap_return_if_lua_tuple::wrap_macro_return_if_lua_tuple;
 
 /// Which table the macro came from.
@@ -44,8 +44,7 @@ pub fn transform_macro_call(
         let mut value = transform_expression(state, &mut value_prereqs, argument);
         if argument.kind() != Kind::SpreadElement {
             // scalar arguments must supply one nil even when an inlined call returns no values
-            let argument_type = state.get_type(argument);
-            if value.is_call() && is_possibly_undefined(state, argument_type) {
+            if value.is_call() && may_return_nothing(state, argument) {
                 value = create::paren(value);
             }
             missing_operand |= value.is_none();

@@ -20,7 +20,8 @@ use crate::util::evaluation::effects::{
     add_effects, effects_commute, get_effects, get_effects_of_statements, is_late_read, join_effects,
 };
 use crate::util::is_method::{is_method, is_method_from_type};
-use crate::util::types::{get_first_defined_symbol, is_possibly_type, is_possibly_undefined, is_roblox_type};
+use crate::util::traversal::skip_downwards;
+use crate::util::types::{get_first_defined_symbol, is_possibly_type, is_roblox_type, may_return_nothing};
 use crate::util::validate_lua_tuple::get_validated_signature;
 use crate::util::validate_not_any::validate_not_any_type;
 use crate::util::wrap_return_if_lua_tuple::wrap_return_if_lua_tuple;
@@ -36,11 +37,8 @@ pub(crate) fn fix_void_arguments_for_roblox_functions(
 ) {
     if is_possibly_type(state, t, &[&is_roblox_type]) {
         for (arg, &node_arg) in args.iter_mut().zip(node_arguments) {
-            if node_arg.kind() == Kind::CallExpression {
-                let arg_type = state.get_type(node_arg);
-                if is_possibly_undefined(state, arg_type) {
-                    *arg = create::paren(std::mem::replace(arg, Expr::None));
-                }
+            if skip_downwards(node_arg).kind() == Kind::CallExpression && may_return_nothing(state, node_arg) {
+                *arg = create::paren(std::mem::replace(arg, Expr::None));
             }
         }
     }

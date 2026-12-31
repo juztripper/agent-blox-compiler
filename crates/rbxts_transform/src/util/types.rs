@@ -11,6 +11,7 @@ use tsrs_core::P;
 use crate::classes::macro_manager::{NOMINAL_LUA_TUPLE_NAME, symbol_names};
 use crate::classes::transform_state::TransformState;
 use crate::shared::constants::RBXTS_SCOPE;
+use crate::util::traversal::skip_downwards;
 
 /// `checker.getIndexTypeOfType(type, kind)`, with TypeScript 7's key type for the kind: the value type of `t`'s index
 /// signature for `key_type`. tsrs 0.20.1 (#813) removed `get_index_type_of_type_exported`; this is its body over the
@@ -94,6 +95,17 @@ pub fn is_possibly_type(state: &mut TransformState<'_>, t: P<Type>, callbacks: &
 pub fn is_possibly_undefined(state: &mut TransformState<'_>, t: P<Type>) -> bool {
     let t = constraint_or_self(state, t);
     is_possibly_type_inner(state, t, &[&is_undefined_type], true)
+}
+
+/// rbxts-rs: the call `node` may return nothing at all, also behind an assertion that says otherwise (`f()!`, `f() as
+/// number`), which roblox-ts believes. A Luau function that counts its arguments needs one `nil` from it.
+pub fn may_return_nothing(state: &mut TransformState<'_>, node: P<Node>) -> bool {
+    let t = state.get_type(node);
+    is_possibly_undefined(state, t) || {
+        let inner = skip_downwards(node);
+        let t = state.checker.get_type_at_location(inner);
+        inner != node && is_possibly_undefined(state, t)
+    }
 }
 
 /// `isDefinedType`: the empty object type `{}`.
