@@ -1420,7 +1420,7 @@ return function()
 			if callCount == 1 then
 				return 10, 20, 30
 			end
-			return unpack(nil)
+			return nil
 		end)
 		local _restIterator = restIterator
 		while true do
@@ -1453,7 +1453,7 @@ return function()
 			if callCount == 1 then
 				return 10, 20, 30
 			end
-			return unpack(nil)
+			return nil
 		end)
 		local result = collectFirst(iter)
 		expect(result).to.be.ok()

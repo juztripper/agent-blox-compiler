@@ -82,7 +82,8 @@
 //!   variables, finalizers before `continue`), every for-of loop builder and `$range`, `while`, `do`-`while`, and
 //!   `continue` / `break` inside `try` in loops, roblox-ts's `loop.spec.ts` (destructured loop variables
 //!   included), and parenthesized `for` initializers and incrementors (value-less ones, which crash stock roblox-ts,
-//!   are dropped).
+//!   are dropped). Two iterators end with `return nil`, where stock roblox-ts writes `unpack(nil)` (the `stockfix`
+//!   fixture).
 //! - `luau_o2`: shapes of stock's output that Luau's `--!optimize 2` runs otherwise than JavaScript (a fast call's
 //!   local argument a later argument reassigns through a closure, by design; a numeric `for` from a `-0` start;
 //!   docs/tsrs.md, "Luau behaviour that roblox-ts output can meet"). rbxts-rs emits them as stock does: `expected/` is

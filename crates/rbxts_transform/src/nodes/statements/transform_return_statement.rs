@@ -1,7 +1,8 @@
 //! `nodes/statements/transformReturnStatement.ts`
 
-use rbxts_luau::{Expr, ReturnStatement, Stmt, create, globals};
+use rbxts_luau::{BinaryOperator, ElseBody, Expr, ReturnStatement, Stmt, create, globals};
 use tsrs_ast::{Kind, Node};
+use tsrs_checker::TypeFlags;
 use tsrs_core::P;
 
 use crate::classes::macro_manager::symbol_names;
@@ -31,6 +32,63 @@ fn create_return(state: &mut TransformState<'_>, node: P<Node>, expressions: Vec
     state.mark_try_uses(TryUse::Return);
     let try_return = state.ts(node, "TRY_RETURN");
     Stmt::Return(ReturnStatement { expressions: vec![try_return, create::call(globals::table::pack(), expressions)] })
+}
+
+/// rbxts-rs: what a value returned as a `LuaTuple` can be when the code runs, as far as its types tell.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Returned {
+    /// The table of a stored tuple.
+    Table,
+    /// `undefined`: one value.
+    Nothing,
+    /// Either of the two.
+    Maybe,
+    /// The call of a function that never returns.
+    Never,
+}
+
+impl Returned {
+    /// One value or the other.
+    fn or(self, other: Returned) -> Returned {
+        match (self, other) {
+            (a, b) if a == b => a,
+            (Returned::Never, known) | (known, Returned::Never) => known,
+            _ => Returned::Maybe,
+        }
+    }
+}
+
+/// rbxts-rs: TypeScript only lets `undefined` be returned as a `LuaTuple` with an assertion. `x!` and `x as LuaTuple<T>`
+/// say that there is a tuple. `x as never` and `x as any` say nothing, so the type below them counts.
+fn classify_returned(state: &mut TransformState<'_>, expression: P<Node>) -> Returned {
+    let inner = skip_downwards(expression);
+    if inner.kind() == Kind::ConditionalExpression {
+        let conditional = inner.as_conditional_expression();
+        let when_true = classify_returned(state, conditional.when_true);
+        return when_true.or(classify_returned(state, conditional.when_false));
+    }
+    if inner.kind() == Kind::BinaryExpression {
+        let binary = inner.as_binary_expression();
+        match binary.operator_token.kind() {
+            Kind::CommaToken => return classify_returned(state, binary.right()),
+            // the right side is what `undefined` on the left becomes
+            Kind::QuestionQuestionToken | Kind::BarBarToken => {
+                return Returned::Table.or(classify_returned(state, binary.right()));
+            }
+            _ => {}
+        }
+    }
+
+    // `state.get_type` is the type that the assertions give it
+    let t = state.checker.get_type_at_location(inner);
+    if t.flags().intersects(TypeFlags::Undefined | TypeFlags::Void | TypeFlags::Null) {
+        return Returned::Nothing;
+    }
+    if t.flags().intersects(TypeFlags::Never) {
+        return if inner.kind() == Kind::CallExpression { Returned::Never } else { Returned::Maybe };
+    }
+    let stated = state.get_type(expression);
+    if !is_lua_tuple_type(state, stated) && is_possibly_undefined(state, t) { Returned::Maybe } else { Returned::Table }
 }
 
 /// `transformReturnStatementInner`: `return expression`, with `LuaTuple` values spread.
@@ -65,7 +123,21 @@ pub fn transform_return_statement_inner(state: &mut TransformState<'_>, return_e
     let expressions = match value {
         value if !is_lua_tuple_type(state, return_type) => vec![value],
         Expr::Array(members) => members,
-        value => vec![create::call(globals::unpack(), vec![value])],
+        // rbxts-rs: roblox-ts unpacks `undefined` too, which throws
+        value => match classify_returned(state, return_exp) {
+            Returned::Table => vec![create::call(globals::unpack(), vec![value])],
+            Returned::Nothing | Returned::Never => vec![value],
+            Returned::Maybe => {
+                let value = prereqs.push_to_var_if_non_id(value, "value");
+                let nothing = create_return(state, return_exp, vec![Expr::Nil]);
+                prereqs.push(create::if_stmt(
+                    create::binary(value.clone(), BinaryOperator::Eq, Expr::Nil),
+                    vec![nothing],
+                    ElseBody::default(),
+                ));
+                vec![create::call(globals::unpack(), vec![value])]
+            }
+        },
     };
 
     let mut result = prereqs.statements;
