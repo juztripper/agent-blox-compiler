@@ -40,8 +40,7 @@ local function ends(kind, flag)
 			end
 		elseif kind == "throw" then
 			error("thrown")
-		elseif kind == "nothing" then
-		else
+		elseif kind ~= "nothing" then
 			table.insert(log, "default")
 			if flag then
 			end

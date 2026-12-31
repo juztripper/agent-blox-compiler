@@ -16,6 +16,7 @@ use crate::plugins::live::{Extra, LiveFrame};
 use crate::util::create_hoist_declaration::create_hoist_declaration;
 use crate::util::early_exits::always_exits;
 use crate::util::expression_might_mutate::expression_might_mutate;
+use crate::util::fold::negate_condition;
 use crate::util::function_order::order_case_functions;
 use crate::util::symbols::get_statements;
 use crate::util::traversal::skip_downwards;
@@ -227,7 +228,15 @@ fn transform_if_chain(
             }
             None => ElseBody::Block(rest),
         };
-        chain = Some(IfStatement { condition, statements, else_body });
+        chain = Some(match else_body {
+            // `case "none": break;` before a default
+            ElseBody::Block(other) if statements.is_empty() && !other.is_empty() => IfStatement {
+                condition: negate_condition(condition),
+                statements: other,
+                else_body: ElseBody::default(),
+            },
+            else_body => IfStatement { condition, statements, else_body },
+        });
         rest = prereqs;
     }
 

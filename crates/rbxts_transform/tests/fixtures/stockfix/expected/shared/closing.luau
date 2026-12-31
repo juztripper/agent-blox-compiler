@@ -34,8 +34,7 @@ local function byBreak()
 				break
 			end
 			local x = _result.value
-			if x == 1 then
-			else
+			if x ~= 1 then
 				table.insert(log, "two")
 			end
 			if x == 2 then
