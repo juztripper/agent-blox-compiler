@@ -10,6 +10,7 @@ use crate::classes::prereqs::as_any_identifier;
 use crate::classes::transform_state::TransformState;
 use crate::nodes::statements::transform_export_declaration::count_import_exp_uses;
 use crate::nodes::transform_property_name::property_name_key;
+use crate::util::luau_directives::{check_directives, is_directive};
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::constants::COMPILER_VERSION;
 use crate::shared::diagnostics::{errors, warnings};
@@ -248,7 +249,7 @@ pub fn transform_source_file(state: &mut TransformState<'_>, node: P<SourceFile>
     // rbxts-rs: each one that leads the file, also after a licence or another comment. Luau ignores a directive below
     // the first code, which `local TS` in the header is
     let leading = statements.iter().take_while(|s| s.is_comment()).count();
-    let is_directive = |s: &Stmt| matches!(s, Stmt::Comment(text) if text.starts_with('!'));
+    check_directives(state, &statements[..leading]);
     let (directives, comments): (Vec<Stmt>, Vec<Stmt>) = statements.drain(..leading).partition(is_directive);
 
     crate::plugins::dispatch::note_front_insert(state, directives.len(), header_statements.len());

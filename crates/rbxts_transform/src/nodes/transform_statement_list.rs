@@ -8,6 +8,7 @@ use tsrs_core::P;
 use crate::classes::transform_state::TransformState;
 use crate::nodes::statements::transform_statement::transform_statement;
 use crate::util::create_hoist_declaration::create_hoist_declaration;
+use crate::util::luau_directives::is_directive;
 use crate::util::symbols::local_identifier;
 use crate::util::traversal::{get_start, source_file_of};
 
@@ -96,7 +97,10 @@ pub fn transform_statement_list_with_exports(
         let before = result.len();
         crate::plugins::live::begin_statement(state, live, statement);
         let mut transformed_statements = transform_statement(state, statement);
-        let mut leading_comments = if remove_comments { Vec::new() } else { state.get_leading_comments(statement) };
+        let mut leading_comments = state.get_leading_comments(statement);
+        if remove_comments {
+            leading_comments.retain(is_directive);
+        }
         // rbxts-rs: plugin statements for before the statement (root insertions, `insert_before_statement`, a leading
         // plugin comment), and the file's header comment above them
         crate::plugins::dispatch::before_statement(

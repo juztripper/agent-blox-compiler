@@ -174,6 +174,10 @@ fn transform_static_declarations(
 ) -> Vec<Stmt> {
     let mut statements = Vec::new();
     for &declaration in static_declarations {
+        let is_block = declaration.kind() == Kind::ClassStaticBlockDeclaration;
+        if is_block || declaration.initializer().is_some() {
+            statements.extend(state.get_member_comments(declaration));
+        }
         if declaration.kind() == Kind::ClassStaticBlockDeclaration {
             let body = declaration.as_class_static_block_declaration().body;
             // rbxts-rs: the block is a statement a TS transformer sees (TypeScript's `isStatement`), lowered here rather
@@ -236,7 +240,10 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
     let mut statements_inner = create_boilerplate(state, node, &internal_name, is_class_expression);
 
     match find_constructor(node) {
-        Some(constructor) => statements_inner.extend(transform_class_constructor(state, constructor, &internal_name)),
+        Some(constructor) => {
+            statements_inner.extend(state.get_member_comments(constructor));
+            statements_inner.extend(transform_class_constructor(state, constructor, &internal_name));
+        }
         None => statements_inner.extend(transform_implicit_class_constructor(state, node, &internal_name)),
     }
 
@@ -304,6 +311,9 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
         let mut method_prereqs = Prereqs::new();
         let method_statements = transform_method_declaration(state, &mut method_prereqs, method, &mut ptr);
         statements_inner.extend(method_prereqs.statements);
+        if !method_statements.is_empty() {
+            statements_inner.extend(state.get_member_comments(method));
+        }
         statements_inner.extend(method_statements);
     }
 

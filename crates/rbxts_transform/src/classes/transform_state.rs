@@ -9,7 +9,7 @@ use rbxts_project::{ProjectServices, ProjectType, RelativeRbxPathPart, RojoResol
 use tsrs_ast::{Diagnostic, Kind, Node, SourceFile, Symbol};
 use tsrs_checker::{Checker, EmitResolver, Type};
 use tsrs_compiler::Program;
-use tsrs_core::{CompilerOptions, P};
+use tsrs_core::{CompilerOptions, P, TextRange};
 
 use crate::classes::diagnostic_service::DiagnosticService;
 use crate::classes::macro_manager::MacroManager;
@@ -68,6 +68,8 @@ pub struct TransformState<'a> {
     pub diagnostics: DiagnosticService,
 
     source_file_text: &'static str,
+    /// rbxts-rs: the `//` comments that were read for the output, to check those that look like Luau's directives.
+    pub directive_comments: Vec<(TextRange, &'static str)>,
     /// `hasExportEquals`: the file has `export =`.
     pub has_export_equals: bool,
     /// `hasExportFrom`: the file has `export … from`.
@@ -132,6 +134,7 @@ impl<'a> TransformState<'a> {
             resolver,
             diagnostics: DiagnosticService::default(),
             source_file_text: source_file.get().text(),
+            directive_comments: Vec::new(),
             has_export_equals: false,
             has_export_from: false,
             class_identifier_map: FxHashMap::default(),
@@ -200,29 +203,35 @@ impl<'a> TransformState<'a> {
     // --- comments, types ---
 
     /// `getLeadingComments`: the comments before `pos` (a node's full start), as Luau comments.
-    pub fn get_leading_comments_at(&self, pos: u32) -> Vec<Stmt> {
-        tsrs_scanner::get_leading_comment_ranges(self.source_file_text, pos)
-            .map(|range| {
-                let (start, end) = (
-                    range.text_range.pos().expect_source("comment") as usize,
-                    range.text_range.end().expect_source("comment") as usize,
-                );
-                let source = &self.source_file_text[start..end];
-                create::comment(if range.kind == Kind::SingleLineCommentTrivia {
-                    source[2..].to_owned()
-                } else {
-                    get_block_comment_text(source)
-                })
-            })
-            .collect()
+    pub fn get_leading_comments_at(&mut self, pos: u32) -> Vec<Stmt> {
+        let mut comments = Vec::new();
+        for range in tsrs_scanner::get_leading_comment_ranges(self.source_file_text, pos) {
+            let (start, end) = (
+                range.text_range.pos().expect_source("comment") as usize,
+                range.text_range.end().expect_source("comment") as usize,
+            );
+            let source = &self.source_file_text[start..end];
+            comments.push(create::comment(if range.kind == Kind::SingleLineCommentTrivia {
+                self.directive_comments.push((range.text_range, &source[2..]));
+                source[2..].to_owned()
+            } else {
+                get_block_comment_text(source)
+            }));
+        }
+        comments
     }
 
     /// `getLeadingComments`
-    pub fn get_leading_comments(&self, node: P<Node>) -> Vec<Stmt> {
+    pub fn get_leading_comments(&mut self, node: P<Node>) -> Vec<Stmt> {
         match node.pos().source_offset() {
             Some(pos) => self.get_leading_comments_at(pos),
             None => Vec::new(),
         }
+    }
+
+    /// rbxts-rs: the comments before a member of a class, which roblox-ts leaves out.
+    pub fn get_member_comments(&mut self, member: P<Node>) -> Vec<Stmt> {
+        if self.compiler_options.remove_comments.is_true() { Vec::new() } else { self.get_leading_comments(member) }
     }
 
     /// `getType`: the type at the outermost wrapper around `node` (`skipUpwards`), cached per node.

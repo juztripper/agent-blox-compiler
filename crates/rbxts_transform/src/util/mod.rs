@@ -34,6 +34,7 @@ pub mod has_multiple_definitions;
 pub mod is_blocked_by_try_statement;
 pub mod is_method;
 pub mod is_valid_method_index_without_call;
+pub mod luau_directives;
 pub mod offset;
 pub mod pointer;
 pub mod symbols;

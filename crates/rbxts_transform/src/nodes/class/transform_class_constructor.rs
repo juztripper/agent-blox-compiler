@@ -33,6 +33,7 @@ fn transform_property_initializers(state: &mut TransformState<'_>, node: P<Node>
         }
 
         let Some(initializer) = member.initializer() else { continue };
+        statements.extend(state.get_member_comments(member));
 
         let mut index_prereqs = Prereqs::new();
         let index = transform_property_name(state, &mut index_prereqs, name);

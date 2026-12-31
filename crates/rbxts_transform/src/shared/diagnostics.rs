@@ -393,6 +393,14 @@ pub mod warnings {
         at_node(node, new_ad_hoc_message(&lines.join("\n")), Category::Warning)
     }
 
+    /// rbxts-rs: a comment that looks like a directive of Luau and isn't one that works.
+    pub fn directive_ignored(file: P<SourceFile>, place: TextRange, reason: &str, advice: &str) -> P<Diagnostic> {
+        let message = new_ad_hoc_message(&format!("{reason}\n{}", suggestion(advice)));
+        let diagnostic = new_diagnostic(Some(file), place, message, &[]);
+        diagnostic.set_category(Category::Warning);
+        diagnostic
+    }
+
     /// `truthyChange`
     pub fn truthy_change(checks: &str, node: P<Node>) -> P<Diagnostic> {
         at_node(node, new_ad_hoc_message(&format!("Value will be checked against {checks}")), Category::Warning)

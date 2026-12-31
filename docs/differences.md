@@ -33,6 +33,12 @@ same, letter for letter.
 | Packages behind a link (pnpm, Bun, workspaces) | Roblox's types aren't recognised, which changes the output | the same output as without links |
 | Error for a `@ts-ignore` comment | underlines everything after it too | underlines the comment |
 
+## Comments and directives
+
+- The comments of class members are in the output, as those of statements are.
+- `removeComments` keeps directives such as `//!native`.
+- A directive that Luau would ignore gets a warning: a misspelled one, `// !native`, or one below the first code.
+
 ## Clearer errors
 
 Errors about the project say which file and folder they are about, and what to change. This is what a missing runtime

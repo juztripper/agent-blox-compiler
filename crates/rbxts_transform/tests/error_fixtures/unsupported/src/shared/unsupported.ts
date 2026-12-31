@@ -1,6 +1,14 @@
 // Code that is refused, or that gets a warning. A comment `^ text` stands under the place, and `text` is in the message.
 import { count, increment } from "./state";
 
+/* 1 */ //!native
+//      ^ Move it to the top of the file
+/* 2 */ //!nativ
+//      ^ Write `//!native`
+/* 3 */ // !optimize 2
+//      ^ Write `//!optimize`
+/* 4 */ //! Native is a word, and this is no directive
+
 // a variable can have any name, but this one says that a global of the name exists
 declare const end: number;
 print(end);
