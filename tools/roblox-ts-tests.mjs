@@ -73,6 +73,10 @@ const errorOf = new Map();
 for (const file of readdirSync(join(tests, "src", "diagnostics")).filter(file => /\.tsx?$/.test(file))) {
 	errorOf.set(file, file.split(".")[0]);
 }
+// these are built here (docs/differences.md): `list.push(...values)`
+for (const file of ["noVarArgsMacroSpread.ts"]) {
+	errorOf.set(file, undefined);
+}
 
 // roblox-ts keeps the code with a wrong LuaTuple in a table of its Jest tests. That file runs here with stand-ins for
 // Jest and the compiler, which write each piece of code down: to be refused with an error, or to be built.

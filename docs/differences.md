@@ -32,6 +32,15 @@ same, letter for letter.
 | Packages behind a link (pnpm, Bun, workspaces) | Roblox's types aren't recognised, which changes the output | the same output as without links |
 | Error for a `@ts-ignore` comment | underlines everything after it too | underlines the comment |
 
+## More of TypeScript
+
+- `list.push(...values)` and `list.unshift(...values)`, also with other arguments before and after the spread, which
+  roblox-ts refuses:
+
+  ```lua
+  table.move(values, 1, #values, #list + 1, list)
+  ```
+
 ## Clearer errors
 
 Errors about the project say which file and folder they are about, and what to change. This is what a missing runtime

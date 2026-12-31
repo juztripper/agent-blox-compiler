@@ -81,7 +81,11 @@ pub fn transform_array_literal_expression(
     prereqs: &mut Prereqs,
     node: P<Node>,
 ) -> Expr {
-    let elements = node.elements();
+    build_array(state, prereqs, node.elements())
+}
+
+/// The array of `elements`, which can be spreads.
+pub fn build_array(state: &mut TransformState<'_>, prereqs: &mut Prereqs, elements: &[P<Node>]) -> Expr {
     let is_spread = |element: &P<Node>| element.kind() == Kind::SpreadElement;
     if !elements.iter().any(is_spread) {
         return create::array(ensure_transform_order(state, prereqs, elements));

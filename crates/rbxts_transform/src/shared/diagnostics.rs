@@ -250,6 +250,7 @@ pub mod errors {
         ];
         no_var_args_macro_spread = [
             "Macros which use variadic arguments do not support spread expressions!",
+            suggestion("Write the arguments one by one, or call the Luau function: `string.format(text, ...values)`."),
             issue(1149),
         ];
         no_range_macro_outside_for_of = ["$range() macro is only valid as an expression of a for-of loop!"];

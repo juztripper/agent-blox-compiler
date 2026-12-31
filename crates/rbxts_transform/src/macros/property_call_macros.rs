@@ -14,6 +14,7 @@ use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::macros::types::PropertyCallMacro;
 use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
+use crate::util::create_spread_loop::move_values;
 use crate::util::offset::offset;
 use crate::util::symbols::is_used_as_statement;
 use crate::util::types::{is_definitely_type, is_number_type, is_possibly_undefined, is_string_type};
@@ -489,6 +490,51 @@ fn array_push(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, 
         prereqs.push(create::call_statement(create::call(globals::table::insert(), vec![expression.clone(), arg])));
     }
 
+    if !is_used_as_statement(node) { len(&expression) } else { Expr::None }
+}
+
+/// rbxts-rs: the macros that take the values of one list where their arguments have a spread, which roblox-ts refuses.
+pub fn list_macro(method_name: &str) -> Option<PropertyCallMacro> {
+    match method_name {
+        "Array.push" => Some(array_push_list),
+        "Array.unshift" => Some(array_unshift_list),
+        _ => None,
+    }
+}
+
+/// `list.push(...values)`: also right when `values` is `list`, because `table.move` reads it before it grows.
+fn array_push_list(
+    _: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    node: P<Node>,
+    expression: Expr,
+    args: Args,
+) -> Expr {
+    let values = args.into_iter().next().expect("the list of values");
+    let position = create::binary(len(&expression), BinaryOperator::Add, create::number(1.0));
+    let length = len(&values);
+    prereqs.push(create::call_statement(move_values(values, length, position, expression.clone())));
+    if !is_used_as_statement(node) { len(&expression) } else { Expr::None }
+}
+
+/// `list.unshift(...values)`: the list makes room first. If `values` is `list`, its first values are still in place.
+fn array_unshift_list(
+    _: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    node: P<Node>,
+    expression: Expr,
+    args: Args,
+) -> Expr {
+    let values = args.into_iter().next().expect("the list of values");
+    let length = prereqs.push_to_var(len(&values), "length");
+    let position = create::binary(length.clone(), BinaryOperator::Add, create::number(1.0));
+    prereqs.push(create::call_statement(move_values(
+        expression.clone(),
+        len(&expression),
+        position,
+        expression.clone(),
+    )));
+    prereqs.push(create::call_statement(move_values(values, length, create::number(1.0), expression.clone())));
     if !is_used_as_statement(node) { len(&expression) } else { Expr::None }
 }
 
