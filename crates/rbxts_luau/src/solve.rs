@@ -78,7 +78,12 @@ pub(crate) fn solve_temp_ids(root: Root) -> TempNames {
     }
     let mut iterated: FxHashMap<u32, ()> = FxHashMap::default();
     for e in &solver.unwalked {
-        walk_expr(e, &mut temporaries(|t: &TemporaryIdentifier| drop(iterated.insert(t.id, ()))));
+        walk_expr(
+            e,
+            &mut temporaries(|t: &TemporaryIdentifier| {
+                iterated.insert(t.id, ());
+            }),
+        );
     }
 
     let mut names = TempNames::default();

@@ -8,7 +8,7 @@ use rbxts_luau::{
     AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, Stmt, UnaryOperator, create, globals,
 };
 use tsrs_ast::{Kind, Node};
-use tsrs_checker::{SignatureKind, TypeFlags};
+use tsrs_checker::{SignatureKind, Type, TypeFlags};
 use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, temp_id};
@@ -354,26 +354,54 @@ fn array_filter_undefined(
     result_id
 }
 
-/// `call == true`, as roblox-ts tests what the callback of `filter`, `find` and `findIndex` returned. rbxts-rs: the call
-/// alone if its type is only `boolean` and `undefined`.
-fn is_true(state: &mut TransformState<'_>, node: P<Node>, call: Expr) -> Expr {
-    const BOOLEAN: TypeFlags = TypeFlags::Boolean
+/// Every value of type `t` is a boolean or `nil`.
+fn is_boolean_or_nothing(t: P<Type>) -> bool {
+    const FLAGS: TypeFlags = TypeFlags::Boolean
         .union(TypeFlags::BooleanLiteral)
         .union(TypeFlags::Undefined)
         .union(TypeFlags::Void)
         .union(TypeFlags::Never);
-    let returns_boolean = node.arguments().first().is_some_and(|&callback| {
-        let t = state.checker.get_type_at_location(skip_downwards(callback));
-        let signatures = state.checker.get_signatures_of_type_exported(t, SignatureKind::Call);
-        !signatures.is_empty()
-            && signatures.iter().all(|&signature| {
-                let result = state.checker.get_return_type_of_signature_exported(signature);
-                result.flags().intersects(BOOLEAN)
-                    || result.flags().intersects(TypeFlags::Union)
-                        && result.types().iter().all(|t| t.flags().intersects(BOOLEAN))
-            })
-    });
-    if returns_boolean { call } else { create::binary(call, BinaryOperator::Eq, Expr::True) }
+    t.flags().intersects(FLAGS)
+        || t.flags().intersects(TypeFlags::Union) && t.types().iter().all(|t| t.flags().intersects(FLAGS))
+}
+
+/// The callback `node` returns booleans or nothing, also below the assertions of the values that it returns.
+fn returns_boolean(state: &mut TransformState<'_>, node: P<Node>) -> bool {
+    fn returned_values(node: P<Node>, values: &mut Vec<P<Node>>) {
+        if node.kind() == Kind::ReturnStatement {
+            values.extend(node.expression());
+        } else if !tsrs_ast::is_function_like(node) {
+            node.for_each_child(&mut |child| {
+                returned_values(child, values);
+                false
+            });
+        }
+    }
+    let callback = skip_downwards(node);
+    let mut values = Vec::new();
+    if matches!(callback.kind(), Kind::ArrowFunction | Kind::FunctionExpression) {
+        match callback.body() {
+            Some(body) if body.kind() == Kind::Block => returned_values(body, &mut values),
+            body => values.extend(body),
+        }
+    }
+    let t = state.checker.get_type_at_location(callback);
+    let signatures = state.checker.get_signatures_of_type_exported(t, SignatureKind::Call);
+    !signatures.is_empty()
+        && signatures.iter().all(|&s| is_boolean_or_nothing(state.checker.get_return_type_of_signature_exported(s)))
+        && values
+            .into_iter()
+            .all(|value| is_boolean_or_nothing(state.checker.get_type_at_location(skip_downwards(value))))
+}
+
+/// `call == true`, as roblox-ts tests what the callback of `filter`, `find` and `findIndex` returned. rbxts-rs: the call
+/// alone if that can only be a boolean or `nil`.
+fn is_true(state: &mut TransformState<'_>, node: P<Node>, call: Expr) -> Expr {
+    if node.arguments().first().is_some_and(|&callback| returns_boolean(state, callback)) {
+        call
+    } else {
+        create::binary(call, BinaryOperator::Eq, Expr::True)
+    }
 }
 
 fn array_filter(

@@ -12,6 +12,6 @@ return {
 		{ call = "opposites", args = { {}, { 3 }, nan }, expect = { true, true, false, true, false, true, true } },
 		{ call = "drain", args = { { a = 1, b = 2 } }, expect = 2 },
 		-- a predicate that is not known to give a boolean is still compared with `true`
-		{ call = "predicates", args = { { 1, 2, 3 } }, expect = { 2, 2, 1, 0, false } },
+		{ call = "predicates", args = { { 1, 2, 3 } }, expect = { 2, 2, 1, 0, 0, false } },
 	},
 }

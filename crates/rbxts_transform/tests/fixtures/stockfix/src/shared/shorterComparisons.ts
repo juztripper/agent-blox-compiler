@@ -52,6 +52,7 @@ export function predicates(list: number[]) {
 		list.find(isLarge)!,
 		list.findIndex(isLarge),
 		list.filter(unsure as never).size(),
+		list.filter((value) => value as unknown as boolean).size(),
 		list.every((value) => value === 1),
 	];
 }

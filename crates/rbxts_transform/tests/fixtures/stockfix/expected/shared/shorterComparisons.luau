@@ -90,6 +90,17 @@ local function predicates(list)
 	end
 	-- ▲ ReadonlyArray.filter ▲
 	local _exp_1 = #_newValue_1
+	-- ▼ ReadonlyArray.filter ▼
+	local _newValue_2 = {}
+	local _length_2 = 0
+	for _, value in list do
+		if value == true then
+			_length_2 += 1
+			_newValue_2[_length_2] = value
+		end
+	end
+	-- ▲ ReadonlyArray.filter ▲
+	local _exp_2 = #_newValue_2
 	-- ▼ ReadonlyArray.every ▼
 	local _result_2 = true
 	for _, value in list do
@@ -99,7 +110,7 @@ local function predicates(list)
 		end
 	end
 	-- ▲ ReadonlyArray.every ▲
-	return { _exp, _result, _result_1, _exp_1, _result_2 }
+	return { _exp, _result, _result_1, _exp_1, _exp_2, _result_2 }
 end
 return {
 	sizes = sizes,
