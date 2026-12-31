@@ -98,6 +98,16 @@ pub fn transform_expression(state: &mut TransformState<'_>, prereqs: &mut Prereq
         Kind::Identifier => transform_identifier(state, node),
         Kind::JsxElement | Kind::JsxFragment | Kind::JsxSelfClosingElement => transform_jsx(state, prereqs, node),
         Kind::JsxExpression => transform_jsx_expression(state, prereqs, node),
+        Kind::MetaProperty => {
+            let meta = node.as_meta_property();
+            state.add_diagnostic(match (meta.keyword_token(), meta.name().text()) {
+                (Kind::NewKeyword, _) => errors::no_new_target(node),
+                (_, "meta") => errors::no_import_meta(node),
+                // `import.defer(…)`, `import.source(…)`
+                _ => errors::no_import_phase(node),
+            });
+            Expr::None
+        }
         Kind::NewExpression => transform_new_expression(state, prereqs, node),
         Kind::NoSubstitutionTemplateLiteral => transform_no_substitution_template_literal(node),
         Kind::NumericLiteral => transform_numeric_literal(state, node),

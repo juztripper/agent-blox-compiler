@@ -6,6 +6,7 @@ use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
+use crate::nodes::statements::transform_import_declaration::check_import_attributes;
 use crate::nodes::transform_property_name::transform_property_name;
 use crate::util::clean_module_name::clean_module_name;
 use crate::util::create_import_expression::create_import_expression;
@@ -133,7 +134,8 @@ pub fn transform_export_declaration(state: &mut TransformState<'_>, node: P<Node
     if declaration.is_type_only {
         return Vec::new();
     }
-    if declaration.module_specifier.is_some() {
+    if let Some(module_specifier) = declaration.module_specifier {
+        check_import_attributes(state, declaration.attributes(), module_specifier);
         return transform_export_from(state, node);
     }
     Vec::new()

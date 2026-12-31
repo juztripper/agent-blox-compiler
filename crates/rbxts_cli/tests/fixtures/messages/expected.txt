@@ -1,0 +1,16 @@
+src/modules.ts(1,8): error TS roblox-ts: `import defer` and `import source` are not supported!
+Suggestion: Use a normal import, or `await import("./module")` where the module is needed.
+src/modules.ts(2,8): error TS roblox-ts: `import defer` and `import source` are not supported!
+Suggestion: Use a normal import, or `await import("./module")` where the module is needed.
+src/modules.ts(4,33): error TS roblox-ts: Import attributes are not supported!
+Suggestion: Remove `with { ... }`.
+src/modules.ts(5,42): error TS roblox-ts: Import attributes are not supported!
+Suggestion: Remove `with { ... }`.
+src/modules.ts(9,7): error TS roblox-ts: `import.meta` is not supported!
+Suggestion: Use `script`, the ModuleScript or Script that this file becomes.
+src/modules.ts(10,7): error TS roblox-ts: `import defer` and `import source` are not supported!
+Suggestion: Use a normal import, or `await import("./module")` where the module is needed.
+src/modules.ts(11,25): error TS roblox-ts: Import attributes are not supported!
+Suggestion: Remove `with { ... }`.
+src/modules.ts(16,9): error TS roblox-ts: `new.target` is not supported!
+Suggestion: Give the constructor a parameter that says which class is made.

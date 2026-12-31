@@ -255,6 +255,24 @@ pub mod errors {
         no_range_macro_outside_for_of = ["$range() macro is only valid as an expression of a for-of loop!"];
         no_tuple_macro_outside_return = ["$tuple() macro is only valid as an expression of a return statement!"];
 
+        // rbxts-rs: module syntax that roblox-ts never meets, because it compiles with `module: commonjs`
+        no_import_phase = [
+            "`import defer` and `import source` are not supported!",
+            suggestion("Use a normal import, or `await import(\"./module\")` where the module is needed."),
+        ];
+        no_import_attributes = [
+            "Import attributes are not supported!",
+            suggestion("Remove `with { ... }`."),
+        ];
+        no_import_meta = [
+            "`import.meta` is not supported!",
+            suggestion("Use `script`, the ModuleScript or Script that this file becomes."),
+        ];
+        no_new_target = [
+            "`new.target` is not supported!",
+            suggestion("Give the constructor a parameter that says which class is made."),
+        ];
+
         // import/export
         no_module_specifier_file = ["Could not find file for import. Did you forget to `npm install`?"];
         no_invalid_scope = [

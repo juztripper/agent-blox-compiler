@@ -16,6 +16,12 @@ pub fn transform_import_expression(state: &mut TransformState<'_>, node: P<Node>
         state.add_diagnostic(errors::no_non_string_module_specifier(node));
         return Expr::None;
     };
+    // rbxts-rs: `import("./data.json", { with: { type: "json" } })`, whose options change nothing
+    if let Some(&options) = node.arguments().get(1)
+        && !module_specifier.text().ends_with(".json")
+    {
+        state.add_diagnostic(errors::no_import_attributes(options));
+    }
 
     let import_expression = create_import_expression(state, source_file_of(node), module_specifier);
     let resolve_id = create::any_id("resolve");
