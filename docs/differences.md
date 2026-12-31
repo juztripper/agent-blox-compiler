@@ -23,6 +23,7 @@ same, letter for letter.
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
 | JSX entity that is no character (`&#x110000;`) | the compiler crashes | an error at its place |
 | A Rojo project in a folder of the sources | the first build writes other import paths than the second, and a deleted one still counts | the same paths in every build |
+| Rojo projects without a `name`, with comments or named `*.project.jsonc` | refused; a nested one without a name gives a wrong path | read as Rojo reads them |
 | Packages behind a link (pnpm, Bun, workspaces) | Roblox's types aren't recognised, which changes the output | the same output as without links |
 | Runtime library (`include`) | the one of the roblox-ts that runs; a `.lua` file of an older release stays beside it | always the one that this compiler's Luau needs, whichever roblox-ts is in `node_modules`; the older file goes |
 | `rbxtsc -p` with a path that doesn't exist | builds the project in a folder above it | an error |

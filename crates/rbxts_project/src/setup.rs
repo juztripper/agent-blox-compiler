@@ -278,6 +278,13 @@ pub fn read_config_json(config_path: &str) -> Result<Value, ProjectError> {
     Ok(options_value_to_json(&value))
 }
 
+/// JSON with comments and trailing commas, read as a tsconfig is. None when it is not even that.
+pub(crate) fn parse_json_with_comments(text: &str) -> Option<Value> {
+    let path = tspath::to_path("/file.json", "", false);
+    let (value, errors) = parse_config_file_text_to_json("/file.json", path, text);
+    errors.is_empty().then(|| options_value_to_json(&value))
+}
+
 fn options_value_to_json(v: &CompilerOptionsValue) -> Value {
     match v {
         CompilerOptionsValue::Bool(b) => Value::Bool(*b),

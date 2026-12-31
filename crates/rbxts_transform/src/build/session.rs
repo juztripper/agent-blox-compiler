@@ -747,7 +747,7 @@ impl<'p> BuildSession<'p> {
         touched.iter().any(|path| {
             let k = key(path);
             k.contains("/node_modules/")
-                || k.ends_with(".project.json")
+                || rbxts_project::rojo::is_rojo_project_file_name(nodepath::basename(&k))
                 || exact.contains(&k)
                 || roots.iter().any(|root| under(&k, root))
                 || reads.iter().any(|(read, seen)| {

@@ -35,6 +35,7 @@ use std::path::{Path, PathBuf};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use rbxts_project::links::is_dead_end;
+use rbxts_project::rojo::is_rojo_project_file_name;
 use rbxts_project::setup::{ProjectType, resolve_project_path, validate_deployment_paths};
 use rbxts_project::{ProjectServices, nodepath};
 
@@ -245,9 +246,8 @@ pub fn get_project_outputs(inputs: &OutputInputs<'_>) -> Result<ProjectOutputs, 
             continue;
         }
         let base = nodepath::basename(&input);
-        let is_deployment_config = path_key(services, nodepath::dirname(&input)) == project_dir_key
-            && base.len() > ".project.json".len()
-            && base.ends_with(".project.json");
+        let is_deployment_config =
+            path_key(services, nodepath::dirname(&input)) == project_dir_key && is_rojo_project_file_name(base);
         if config_keys.contains(&key) || build_infos.contains(&key) || is_deployment_config {
             continue;
         }

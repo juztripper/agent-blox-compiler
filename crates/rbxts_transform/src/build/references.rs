@@ -28,8 +28,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use rbxts_project::ProjectData;
 use rbxts_project::graph::{GraphError, ProjectGraph, ProjectNode, reference_key};
+use rbxts_project::rojo::is_rojo_project_file_name;
+use rbxts_project::{ProjectData, nodepath};
 
 use super::outputs::GraphOutputs;
 use super::session::{BuildSession, BuildSummary, Replay};
@@ -60,7 +61,12 @@ fn graph_outputs(graph: &ProjectGraph) -> GraphOutputs {
         excluded_roots: graph.excluded_roots(),
         build_infos: graph.build_infos(),
         config_paths: graph.config_paths.clone(),
-        rojo_files: graph.config_paths.iter().filter(|p| p.ends_with(".project.json")).cloned().collect(),
+        rojo_files: graph
+            .config_paths
+            .iter()
+            .filter(|p| is_rojo_project_file_name(nodepath::basename(p)))
+            .cloned()
+            .collect(),
         include_paths: runtime.iter().map(|n| n.data.options.include_path.clone()).collect(),
     }
 }
