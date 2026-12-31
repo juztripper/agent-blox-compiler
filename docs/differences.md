@@ -21,6 +21,7 @@ same, letter for letter.
 | `export let a = 1; export { a as b }` | only `b` is exported | both; an error if a function assigns to it |
 | An import of an `export let`, exported again | is `nil` | exported |
 | `export * from "./other"` next to an `export let` or `export { x } from` of the same name | the other module's replaces it | the file's own export stays |
+| `//!native` after a licence or another comment | below `local TS`, where Luau ignores it | above the first code, like every directive that leads the file |
 | Variables, functions, classes and imports named `end`, `$value`, `größe`, `type` or `table`, which Luau reserves, can't have or needs for the output | an error; in `catch (error)` and some loops the wrong code or a crash | they have another name in the Luau (`_end`); exports, properties and class names keep it |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
 | JSX entity that is no character (`&#x110000;`) | the compiler crashes | an error at its place |

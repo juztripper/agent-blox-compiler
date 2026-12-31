@@ -245,13 +245,14 @@ pub fn transform_source_file(state: &mut TransformState<'_>, node: P<SourceFile>
     }
 
     // Luau directive comments like --!strict go before the header
-    let directive_count =
-        statements.iter().take_while(|s| matches!(s, Stmt::Comment(text) if text.starts_with('!'))).count();
-    let directives: Vec<Stmt> = statements.drain(..directive_count).collect();
+    // rbxts-rs: each one that leads the file, also after a licence or another comment. Luau ignores a directive below
+    // the first code, which `local TS` in the header is
+    let leading = statements.iter().take_while(|s| s.is_comment()).count();
+    let is_directive = |s: &Stmt| matches!(s, Stmt::Comment(text) if text.starts_with('!'));
+    let (directives, comments): (Vec<Stmt>, Vec<Stmt>) = statements.drain(..leading).partition(is_directive);
 
-    crate::plugins::dispatch::note_front_insert(state, directive_count, header_statements.len());
-    statements.splice(0..0, header_statements);
-    statements.splice(0..0, directives);
+    crate::plugins::dispatch::note_front_insert(state, directives.len(), header_statements.len());
+    statements.splice(0..0, directives.into_iter().chain(header_statements).chain(comments));
 
     // rbxts-rs: Luau's local limit on the complete main chunk, when a plugin added locals (docs/design.md, "Plugins")
     crate::plugins::dispatch::check_main_chunk(state, &mut statements);
