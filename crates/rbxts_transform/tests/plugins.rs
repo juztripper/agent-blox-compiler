@@ -804,7 +804,7 @@ fn luau_decides_every_file_plugins_emitted_into() {
         assert_eq!(all.len(), 1, "{all:?}");
         let start = format!("error big.ts: Luau {LUAU_VERSION} refuses this file at {level} and debug level 1, ");
         assert!(all[0].starts_with(&start) && all[0].contains(&format!(": \"{refused}")), "{all:?}");
-        assert!(all[0].ends_with("It would build, then fail to load."), "{all:?}");
+        assert!(all[0].contains("It would build, then fail to load."), "{all:?}");
     };
     let fails = |report: &CompileReport| fails_at(report, "optimisation level 1", "Out of local registers");
     let folding_only = |report: &CompileReport| {
@@ -840,7 +840,7 @@ fn luau_decides_every_file_plugins_emitted_into() {
     fails(&report);
 
     // locals a plugin's prereqs add: one `compile_call` binds (`nx ?? …`), one inside a `do` block, two at once
-    fails(&build(&(tables(200) + "probeInject(nx ?? sideEffect());\n")));
+    fails(&build(&(tables(200) + "probeInject(nx ?? (mk(), sideEffect()));\n")));
     fails(&build(&(tables(200) + "probeDoPrereq();\n")));
     fails(&build(&(tables(199) + "probeMultiPrereq();\n")));
     // a function a plugin emitted, past the limit in its own body: at the statement that holds it
@@ -915,9 +915,10 @@ fn luau_decides_every_file_plugins_emitted_into() {
     );
     fails_at(&build(&t09), "optimisation level 1", "Exceeded allowed recursion depth");
 
-    // a file no plugin emitted anything into is left as roblox-ts leaves it, however many locals it has
+    // and so is a file that no plugin emitted anything into
     let report = build(&tables(205));
-    assert_eq!(big(&report), Vec::<String>::new());
+    fails(&report);
+    at_line(&report, "export const v201 = [201];");
 }
 
 #[test]

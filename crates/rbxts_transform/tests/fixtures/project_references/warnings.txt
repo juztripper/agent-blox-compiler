@@ -1,0 +1,1 @@
+warning projects/shared/src/index.ts: `total` is copied when this module loads. Whoever imports it from here won't see it change.

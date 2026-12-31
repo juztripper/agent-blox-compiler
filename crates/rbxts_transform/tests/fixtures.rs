@@ -265,9 +265,22 @@ fn reported(report: &CompileReport, root: &Path) -> Vec<String> {
     lines
 }
 
+/// [`reported`], without the warnings that `warnings.txt` next to `expected` lists (the first line of each), and with
+/// those of them that the build didn't give.
+fn reported_but_warnings_of(expected: &Path, report: &CompileReport, root: &Path) -> Vec<String> {
+    let mut lines = reported(report, root);
+    for warning in std::fs::read_to_string(expected.with_file_name("warnings.txt")).unwrap_or_default().lines() {
+        match lines.iter().position(|line| line.lines().next() == Some(warning)) {
+            Some(i) => drop(lines.remove(i)),
+            None => lines.push(format!("missing: {warning}")),
+        }
+    }
+    lines
+}
+
 /// The build of `root` against `expected`: every failure, one entry each.
 fn compare(report: &CompileReport, root: &Path, expected: &Path) -> Vec<String> {
-    let mut failures = reported(report, root);
+    let mut failures = reported_but_warnings_of(expected, report, root);
     let mut produced = Vec::new();
     for file in &report.files {
         let relative = Path::new(&file.out_path)
@@ -321,7 +334,7 @@ fn is_build_info(path: &str) -> bool {
 /// project; `expected/` is the tree of the only root `out`, else holds one tree per root at the same relative path.
 /// Build infos are left out.
 fn compare_tree(report: &CompileReport, root: &Path, expected: &Path, roots: &[&str]) -> Vec<String> {
-    let mut failures = reported(report, root);
+    let mut failures = reported_but_warnings_of(expected, report, root);
     for &out_root in roots {
         let expected = if roots == ["out"] { expected.to_owned() } else { expected.join(out_root) };
         let prefix = if roots == ["out"] { String::new() } else { format!("{out_root}/") };

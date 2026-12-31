@@ -5,6 +5,7 @@ Suggestion: Use `typeIs(value, "Vector3")`, or `value.IsA("BasePart")` for an In
 [7m [0m [91m                         ~~~~~~[0m
 
 [96msrc/index.ts[0m:[93m7[0m:[93m10[0m - [91merror[0m[90m TS roblox-ts: [0mOperator `...` is not allowed on Roblox types!
+Suggestion: Write out the members that you need, such as `{ X: position.X }`.
 
 [7m7[0m  const { ...rest } = position;
 [7m [0m [91m         ~~~~~~~[0m
