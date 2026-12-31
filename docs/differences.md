@@ -269,7 +269,9 @@ Times are from a live game, or from Luau's own command line program where it say
 
 - A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every`,
   `mapFiltered` or `reduce`, and of `forEach` on a set or map, becomes the body of the loop. Such a loop over a list takes
-  3 to 28 % less time, most for `filter`, and that of `reduce` 20 to 40 % less (Luau alone). Longer ones, which gain nothing, are called with the arguments that they take instead of
+  3 to 28 % less time, most for `filter`, and that of `reduce` 20 to 40 % less (Luau alone). So does one that is nothing
+  but a value, however long, such as a JSX element. A `return` before the end becomes a `continue`, unless it is in a loop
+  of the callback. Other long ones, which gain nothing, are called with the arguments that they take instead of
   always three. One that calls `error` with a level, `debug.info` or `debug.traceback` stays a function, because these
   count the functions around them.
 
@@ -289,6 +291,16 @@ Times are from a live game, or from Luau's own command line program where it say
   local lefts = table.create(#list)
   for _k, item in list do
   	lefts[_k] = item.left
+  end
+
+  -- buffs.filter((buff) => { if (buff.endsAt > now) return true; print(buff.name, "ended"); return false; })
+  for _, buff in buffs do
+  	if buff.endsAt > now then
+  		_length += 1
+  		_newValue[_length] = buff
+  		continue
+  	end
+  	print(buff.name, "ended")
   end
   ```
 - `new Map(list.map((item) => [item.id, item]))` and `new Set(list.map(…))` are filled in that loop. Without a list of

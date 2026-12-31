@@ -34,7 +34,11 @@ end
 -- ▼ ReadonlyArray.mapFiltered ▼
 local called = {}
 local _length_1 = 0
+local _firstNew = #list + 1
 for _k, _v in list do
+	if _k == _firstNew then
+		break
+	end
 	local _result = named(_v, _k - 1, list)
 	if _result ~= nil then
 		_length_1 += 1
@@ -84,14 +88,22 @@ end
 -- ▼ ReadonlyArray.filter ▼
 local maybe = {}
 local _length_2 = 0
-for _, item in list do
+local _firstNew_1 = #list + 1
+for _k, item in list do
+	if _k == _firstNew_1 then
+		break
+	end
 	if isFine(item) then
 		_length_2 += 1
 		maybe[_length_2] = item
 	end
 end
 -- ▲ ReadonlyArray.filter ▲
-for _, item in list do
+local _firstNew_2 = #list + 1
+for _k, item in list do
+	if _k == _firstNew_2 then
+		break
+	end
 	use(item)
 end
 for _, item in list do
@@ -100,7 +112,11 @@ end
 for _, item in list do
 	local _ = item.left
 end
+local _firstNew_3 = #list + 1
 for _k, item in list do
+	if _k == _firstNew_3 then
+		break
+	end
 	local i = _k - 1
 	local double = item.left * 2
 	if double > 1 then
@@ -116,17 +132,18 @@ for _k, item in list do
 	end
 end
 -- ▲ ReadonlyArray.map ▲
--- a callback that has to stay a function: it leaves early, writes to its parameter, or takes the list
-local _arg0 = function(item)
+-- a callback that leaves early, and some that have to stay functions: they write to a parameter, or take the list
+local _firstNew_4 = #list + 1
+for _k, item in list do
+	if _k == _firstNew_4 then
+		break
+	end
 	if item.left > 1 then
-		return
+		continue
 	end
 	use(item)
 end
-for _k, _v in list do
-	_arg0(_v)
-end
-local _arg0_1 = function(item)
+local _arg0 = function(item)
 	item = {
 		left = 1,
 	}
@@ -135,23 +152,23 @@ end
 -- ▼ ReadonlyArray.map ▼
 local written = table.create(#list)
 for _k, _v in list do
-	written[_k] = _arg0_1(_v)
+	written[_k] = _arg0(_v)
 end
 -- ▲ ReadonlyArray.map ▲
-local _arg0_2 = function(item, i, all)
+local _arg0_1 = function(item, i, all)
 	return #all > i
 end
 -- ▼ ReadonlyArray.filter ▼
 local whole = {}
 local _length_3 = 0
 for _k, _v in list do
-	if _arg0_2(_v, _k - 1, list) then
+	if _arg0_1(_v, _k - 1, list) then
 		_length_3 += 1
 		whole[_length_3] = _v
 	end
 end
 -- ▲ ReadonlyArray.filter ▲
-local _arg0_3 = function(item, i)
+local _arg0_2 = function(item, i)
 	if i == nil then
 		i = 1
 	end
@@ -160,17 +177,21 @@ end
 -- ▼ ReadonlyArray.map ▼
 local defaults = table.create(#list)
 for _k, _v in list do
-	defaults[_k] = _arg0_3(_v, _k - 1)
+	defaults[_k] = _arg0_2(_v, _k - 1)
 end
 -- ▲ ReadonlyArray.map ▲
 -- a longer one, which gains nothing
-local _arg0_4 = function(item)
+local _arg0_3 = function(item)
 	use(item.left + 1, item.left + 2, item.left + 3, item.left + 4)
 	use(item.left + 5, item.left + 6, item.left + 7, item.left + 8)
 	use(item.left + 9, item.left + 10, item.left + 11, item.left + 12)
 end
+local _firstNew_5 = #list + 1
 for _k, _v in list do
-	_arg0_4(_v)
+	if _k == _firstNew_5 then
+		break
+	end
+	_arg0_3(_v)
 end
 -- the parameter has the name of the list
 local function shadow(items)

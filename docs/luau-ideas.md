@@ -13,7 +13,6 @@ take one of these.
 | **`Promise.all` that reads settled promises at once**, and `Promise.resolve` without an executor. | 5 to 10 times faster when hundreds of promises have settled already. Nothing beside a real request | Cancelling and unhandled errors |
 | **`list.filter(f).size()` that only counts.** | 2 to 3 times faster, and no list | The callback can have effects, so `isEmpty()` can't stop early |
 | **`...` for rest arguments that a callback in a loop passes on**, as in an event bus. | 8 % less time and no table | Known only after the callback is written into its loop |
-| **Callbacks with an early `return`**, or with one long expression such as a JSX element, in their loop. | 0 to 30 % of the loop | `continue` for the `return`, but not in a loop of the callback; the 200 locals |
 | **Names of async functions in stack traces**: `local function load() … end`, then `load = TS.async(load)`. | stack traces | One more line for each, and the local is no constant any more |
 | **`_item` for `{ id }: Item`** instead of `_param`, and `local id, count = _item.id, _item.count` on one line. | looks only | A type without a name |
 | **The name of the source file in the first line** instead of the version of roblox-ts. | looks only | Tools that compare with roblox-ts skip the line |

@@ -111,6 +111,9 @@ pub struct TransformState<'a> {
     pub reach_by_function: FxHashMap<P<Node>, Rc<Reach>>,
     /// rbxts-rs: the uses of the local lists that were asked about.
     pub list_uses: FxHashMap<P<Symbol>, Rc<Vec<ListUse>>>,
+    /// rbxts-rs: which functions have too many variables for callbacks to be written into their loops
+    /// (`callbacks::is_in_long_function`).
+    pub is_long_function: FxHashMap<P<Node>, bool>,
     /// `usesRuntimeLib`: the file needs the `TS` import.
     pub uses_runtime_lib: bool,
     /// rbxts-rs: how many times `TS` was used, so that an import elided for a plugin at the end of the file can take
@@ -175,6 +178,7 @@ impl<'a> TransformState<'a> {
             after_super: None,
             reach_by_function: FxHashMap::default(),
             list_uses: FxHashMap::default(),
+            is_long_function: FxHashMap::default(),
             switch_continue_flags: FxHashMap::default(),
             if_chain_switches: FxHashSet::default(),
             dropped_breaks: FxHashSet::default(),

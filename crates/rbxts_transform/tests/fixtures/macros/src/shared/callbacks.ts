@@ -32,7 +32,7 @@ list.forEach((item, i) => {
 // each item has its own locals
 export const later = list.map((item) => () => item.left);
 
-// a callback that has to stay a function: it leaves early, writes to its parameter, or takes the list
+// a callback that leaves early, and some that have to stay functions: they write to a parameter, or take the list
 list.forEach((item) => {
 	if (item.left > 1) return;
 	use(item);

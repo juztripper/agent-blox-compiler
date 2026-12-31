@@ -279,6 +279,234 @@ local function filled(list)
 	-- ▲ ReadonlySet.size ▲
 	return { _exp, _exp_1, _exp_2, _size, byFunction[4] }
 end
+-- a `return` before the end goes on with the next item
+local function earlyReturns(list)
+	local seen = {}
+	for _, x in list do
+		if x < 3 then
+			continue
+		end
+		if x == 4 then
+			table.insert(seen, -x)
+			continue
+		end
+		table.insert(seen, x)
+	end
+	-- ▼ ReadonlyArray.map ▼
+	local sizes = table.create(#list)
+	for _k, x in list do
+		if x < 3 then
+			sizes[_k] = "small"
+			continue
+		elseif x < 5 then
+			sizes[_k] = "medium"
+			continue
+		end
+		sizes[_k] = "large"
+	end
+	-- ▲ ReadonlyArray.map ▲
+	-- ▼ ReadonlyArray.filter ▼
+	local kept = {}
+	local _length = 0
+	for _, x in list do
+		if x < 3 then
+			_length += 1
+			kept[_length] = x
+			continue
+		end
+		table.insert(seen, x * 10)
+		if x > 4 then
+			_length += 1
+			kept[_length] = x
+		end
+	end
+	-- ▲ ReadonlyArray.filter ▲
+	-- ▼ ReadonlyArray.find ▼
+	local found
+	for _, x in list do
+		if x < 3 then
+			continue
+		end
+		if x % 2 == 0 then
+			found = x
+			break
+		end
+	end
+	-- ▲ ReadonlyArray.find ▲
+	-- ▼ ReadonlyArray.findIndex ▼
+	local index = -1
+	for _i, x in list do
+		if x > 3 then
+			index = _i - 1
+			break
+		end
+	end
+	-- ▲ ReadonlyArray.findIndex ▲
+	-- ▼ ReadonlyArray.some ▼
+	local some = false
+	for _, x in list do
+		if x < 3 then
+			continue
+		end
+		if x > 9 then
+			some = true
+			break
+		end
+	end
+	-- ▲ ReadonlyArray.some ▲
+	-- ▼ ReadonlyArray.every ▼
+	local every = true
+	for _, x in list do
+		if x < 3 then
+			continue
+		end
+		if not (x > 3) then
+			every = false
+			break
+		end
+	end
+	-- ▲ ReadonlyArray.every ▲
+	-- ▼ ReadonlyArray.mapFiltered ▼
+	local halves = {}
+	local _length_1 = 0
+	for _, x in list do
+		if x % 2 == 1 then
+			continue
+		end
+		local _result = x / 2
+		if _result ~= nil then
+			_length_1 += 1
+			halves[_length_1] = _result
+		end
+	end
+	-- ▲ ReadonlyArray.mapFiltered ▲
+	-- ▼ ReadonlyArray.reduce ▼
+	local total = 0
+	for _i = 1, #list do
+		local x = list[_i]
+		if x == 2 then
+			continue
+		end
+		if x == 3 then
+			total *= 10
+			continue
+		end
+		total += x
+	end
+	-- ▲ ReadonlyArray.reduce ▲
+	for name, count in {
+		a = 1,
+		b = 2,
+	} do
+		if name == "a" then
+			continue
+		end
+		table.insert(seen, count)
+	end
+	local _length_2 = #seen
+	local _array = table.move(seen, 1, _length_2, 1, table.create(_length_2 + 1))
+	_array[_length_2 + 1] = table.concat(sizes, ", ")
+	local _listLength = #kept
+	table.move(kept, 1, _listLength, _length_2 + 2, _array)
+	_length_2 += _listLength
+	_array[_length_2 + 2] = found
+	_array[_length_2 + 3] = index
+	_array[_length_2 + 4] = some
+	_array[_length_2 + 5] = every
+	local _listLength_1 = #halves
+	table.move(halves, 1, _listLength_1, _length_2 + 6, _array)
+	_length_2 += _listLength_1
+	_array[_length_2 + 6] = total
+	return _array
+end
+-- callbacks that return from a loop, or hide the item where they return, stay functions
+local function returnsFromInside(list)
+	local _arg0 = function(x)
+		for _, y in list do
+			if y > x then
+				return y
+			end
+		end
+		return 0
+	end
+	-- ▼ ReadonlyArray.map ▼
+	local _next = table.create(#list)
+	for _k, _v in list do
+		_next[_k] = _arg0(_v)
+	end
+	-- ▲ ReadonlyArray.map ▲
+	local _arg0_1 = function(x)
+		if x > 1 then
+			local x = 5
+			return x > 2
+		end
+		return false
+	end
+	-- ▼ ReadonlyArray.filter ▼
+	local hidden = {}
+	local _length = 0
+	for _k, _v in list do
+		if _arg0_1(_v) then
+			_length += 1
+			hidden[_length] = _v
+		end
+	end
+	-- ▲ ReadonlyArray.filter ▲
+	local _length_1 = #_next
+	local _array = table.move(_next, 1, _length_1, 1, {})
+	table.move(hidden, 1, #hidden, _length_1 + 1, _array)
+	return _array
+end
+-- one value is written into its loop however long it is
+local function longValues(list)
+	local clicks = {}
+	-- ▼ ReadonlyArray.map ▼
+	local rows = table.create(#list)
+	for _k, x in list do
+		local i = _k - 1
+		table.insert(clicks, function()
+			return x + i
+		end)
+		rows[_k] = {
+			id = `row-{x}`,
+			position = {
+				x = x * 10,
+				y = i * 20,
+				width = 100 + x,
+				height = 20,
+				isWide = x > 2,
+			},
+			style = {
+				font = "Title",
+				size = 12 + x,
+				color = {
+					r = x / 255,
+					g = 0,
+					b = 1,
+				},
+				padding = { 1, 2, 3, x },
+			},
+			children = { {
+				id = `label-{x}`,
+				text = `{x}`,
+			}, {
+				id = `icon-{x}`,
+				text = if x > 2 then "big" else "small",
+			} },
+			onClick = #clicks,
+		}
+	end
+	-- ▲ ReadonlyArray.map ▲
+	local _array = { rows[2].id, rows[2].position.y, rows[3].children[2].text }
+	-- ▼ ReadonlyArray.map ▼
+	local _newValue = table.create(#clicks)
+	for _k, click in clicks do
+		_newValue[_k] = click()
+	end
+	-- ▲ ReadonlyArray.map ▲
+	table.move(_newValue, 1, #_newValue, 4, _array)
+	return _array
+end
 return {
 	outerUnderscore = outerUnderscore,
 	writtenUnderscore = writtenUnderscore,
@@ -288,4 +516,7 @@ return {
 	reduced = reduced,
 	firstTwo = firstTwo,
 	filled = filled,
+	earlyReturns = earlyReturns,
+	returnsFromInside = returnsFromInside,
+	longValues = longValues,
 }

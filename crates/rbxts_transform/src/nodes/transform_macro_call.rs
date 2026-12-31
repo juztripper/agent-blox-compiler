@@ -156,8 +156,8 @@ pub fn transform_macro_call(
     // rbxts-rs: a callback written here gets the arguments it takes, and a small one is written into the loop
     let count = operands.get(1).and_then(|callback| callbacks::argument_count(name, &callback.expression));
     let small = count
-        .filter(|_| state.plugin_file.live_asked == live_asked)
-        .and_then(|_| callbacks::take_small(name, &mut operands[1].expression));
+        .filter(|_| state.plugin_file.live_asked == live_asked && !callbacks::is_in_long_function(state, node))
+        .and_then(|_| callbacks::take_small(name, &mut operands[1].expression, callbacks::is_one_value(node_arguments[0])));
     let start = prereqs.statements.len();
     let result = plan_evaluation(prereqs, operands, |expansion_prereqs, references| {
         let mut references = references.into_iter();
