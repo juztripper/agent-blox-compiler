@@ -1,5 +1,18 @@
 --[[
 	An implementation of Promises similar to Promise/A+.
+
+	This is roblox-lua-promise 4.0.0 (https://github.com/evaera/roblox-lua-promise) with these changes, which
+	`tests/runtime/promise_spec.luau` tests:
+	1. An error in a `finally` handler rejects the promise that `finally` returned. It went to whoever settled the first
+	   promise, which skipped the other handlers and awaiting threads. (As in roblox-lua-promise since 4.0.0.)
+	2. A promise can be cancelled by its own thread, and by what that thread calls. coroutine.close threw.
+	3. A thread that awaits is not resumed after it was cancelled.
+	4. `all`, `some` and `any` count a cancelled promise as a rejected one (AlreadyCancelled), and `race` rejects when
+	   all are cancelled. They never settled.
+	5. A cancelled `defer` doesn't start, and one that has started stops.
+	6. An error in an `onCancel` hook is reported, and the cancellation goes on.
+	7. `retry` and `retryWithDelay` try again when the callback throws before it returns a promise.
+	8. The error of `timeout` has the exact seconds.
 ]]
 
 local ERROR_NON_PROMISE_IN_LIST = "Non-promise value passed into %s at index %s"
@@ -373,21 +386,20 @@ end
 	@return Promise
 ]=]
 function Promise.defer(executor)
-	local traceback = debug.traceback(nil, 2)
-	local promise
-	promise = Promise._new(traceback, function(resolve, reject, onCancel)
+	return Promise._new(debug.traceback(nil, 2), function(resolve, reject, onCancel)
+		-- The executor runs in the promise's own thread, so that cancelling closes it.
+		local thread = coroutine.running()
 		local connection
 		connection = Promise._timeEvent:Connect(function()
 			connection:Disconnect()
-			local ok, _, result = runExecutor(traceback, executor, resolve, reject, onCancel)
-
-			if not ok then
-				reject(result[1])
+			if coroutine.status(thread) == "suspended" then
+				task.spawn(thread)
 			end
 		end)
-	end)
+		coroutine.yield()
 
-	return promise
+		executor(resolve, reject, onCancel)
+	end)
 end
 
 -- Backwards compatibility
@@ -479,6 +491,27 @@ function Promise.try(callback, ...)
 end
 
 --[[
+	Calls the callback when a promise in a list is cancelled, now if it already is.
+]]
+local function onInputCancelled(promise, index, callback)
+	local function onSettled(status)
+		if status == Promise.Status.Cancelled then
+			callback(Error.new({
+				error = "Promise is cancelled",
+				kind = Error.Kind.AlreadyCancelled,
+				context = `The Promise at index {index} was cancelled.\n\nThat Promise was created at:\n\n{promise._source}`,
+			}))
+		end
+	end
+
+	if promise._status == Promise.Status.Started and promise._queuedFinally then
+		table.insert(promise._queuedFinally, onSettled)
+	else
+		onSettled(promise._status)
+	end
+end
+
+--[[
 	Returns a new promise that:
 		* is resolved when all input promises resolve
 		* is rejected if ANY input promises reject
@@ -513,6 +546,8 @@ function Promise._all(traceback, promises, amount)
 		local done = false
 
 		local function cancel()
+			-- Before the inputs, whose cancellation must not count as a rejection.
+			done = true
 			for _, promise in ipairs(newPromises) do
 				promise:cancel()
 			end
@@ -539,6 +574,19 @@ function Promise._all(traceback, promises, amount)
 			end
 		end
 
+		local function rejectOne(...)
+			if done then
+				return
+			end
+
+			rejectedCount = rejectedCount + 1
+
+			if amount == nil or #promises - rejectedCount < amount then
+				cancel()
+				reject(...)
+			end
+		end
+
 		onCancel(cancel)
 
 		-- We can assume the values inside `promises` are all promises since we
@@ -546,16 +594,8 @@ function Promise._all(traceback, promises, amount)
 		for i, promise in ipairs(promises) do
 			newPromises[i] = promise:andThen(function(...)
 				resolveOne(i, ...)
-			end, function(...)
-				rejectedCount = rejectedCount + 1
-
-				if amount == nil or #promises - rejectedCount < amount then
-					cancel()
-					done = true
-
-					reject(...)
-				end
-			end)
+			end, rejectOne)
+			onInputCancelled(promise, i, rejectOne)
 		end
 
 		if done then
@@ -783,6 +823,7 @@ function Promise.race(promises)
 
 	return Promise._new(debug.traceback(nil, 2), function(resolve, reject, onCancel)
 		local newPromises = {}
+		local cancelledCount = 0
 		local finished = false
 
 		local function cancel()
@@ -793,8 +834,8 @@ function Promise.race(promises)
 
 		local function finalize(callback)
 			return function(...)
-				cancel()
 				finished = true
+				cancel()
 				return callback(...)
 			end
 		end
@@ -805,6 +846,12 @@ function Promise.race(promises)
 
 		for i, promise in ipairs(promises) do
 			newPromises[i] = promise:andThen(finalize(resolve), finalize(reject))
+			onInputCancelled(promise, i, function(reason)
+				cancelledCount += 1
+				if not finished and cancelledCount == #promises then
+					reject(reason)
+				end
+			end)
 		end
 
 		if finished then
@@ -1186,11 +1233,7 @@ function Promise.prototype:timeout(seconds, rejectionValue)
 			return Promise.reject(rejectionValue == nil and Error.new({
 				kind = Error.Kind.TimedOut,
 				error = "Timed out",
-				context = string.format(
-					"Timeout of %d seconds exceeded.\n:timeout() called at:\n\n%s",
-					seconds,
-					traceback
-				),
+				context = `Timeout of {seconds} seconds exceeded.\n:timeout() called at:\n\n{traceback}`,
 			}) or rejectionValue)
 		end),
 		self,
@@ -1420,10 +1463,17 @@ function Promise.prototype:cancel()
 	self._status = Promise.Status.Cancelled
 
 	if self._cancellationHook then
-		self._cancellationHook()
+		local ok, message = pcall(self._cancellationHook)
+		if not ok then
+			task.spawn(error, message, 0)
+		end
 	end
 
-	coroutine.close(self._thread)
+	-- When the promise's own thread cancels it, directly or through something that it calls, the thread can't be
+	-- closed yet. `_finalize` does that as soon as it waits.
+	if coroutine.status(self._thread) == "suspended" then
+		coroutine.close(self._thread)
+	end
 
 	if self._parent then
 		self._parent:_consumerCancelled(self)
@@ -1476,7 +1526,12 @@ function Promise.prototype:_finally(traceback, finallyHandler)
 		local finallyCallback = resolve
 		if finallyHandler then
 			finallyCallback = function(...)
-				local callbackReturn = finallyHandler(...)
+				local ok, _, results = runExecutor(traceback, finallyHandler, ...)
+				local callbackReturn = results[1]
+				if not ok then
+					reject(callbackReturn)
+					return
+				end
 
 				if Promise.is(callbackReturn) then
 					handlerPromise = callbackReturn
@@ -1619,7 +1674,9 @@ function Promise.prototype:awaitStatus()
 
 		self
 			:finally(function()
-				task.spawn(thread)
+				if coroutine.status(thread) == "suspended" then
+					task.spawn(thread)
+				end
 			end)
 			-- The finally promise can propagate rejections, so we attach a catch handler to prevent the unhandled
 			-- rejection warning from appearing
@@ -1939,7 +1996,7 @@ function Promise.retry(callback, times, ...)
 
 	local args, length = { ... }, select("#", ...)
 
-	return Promise.resolve(callback(...)):catch(function(...)
+	return Promise._try(debug.traceback(nil, 2), callback, ...):catch(function(...)
 		if times > 0 then
 			return Promise.retry(callback, times - 1, unpack(args, 1, length))
 		else
@@ -1968,7 +2025,7 @@ function Promise.retryWithDelay(callback, times, seconds, ...)
 
 	local args, length = { ... }, select("#", ...)
 
-	return Promise.resolve(callback(...)):catch(function(...)
+	return Promise._try(debug.traceback(nil, 2), callback, ...):catch(function(...)
 		if times > 0 then
 			Promise.delay(seconds):await()
 

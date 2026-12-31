@@ -9,6 +9,8 @@ local runtime = require("./load")
 
 local suites = {
 	import = require("./import_spec"),
+	Promise = require("./promise_spec"),
+	["roblox-lua-promise"] = require("./upstream_spec"),
 }
 
 local function show(value: any): string
@@ -47,7 +49,13 @@ end
 
 local failures, count = {}, 0
 for suiteName, suite in suites do
-	for name, test in suite do
+	local names = {}
+	for name in suite do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	for _, name in names do
+		local test = suite[name]
 		local label = `{suiteName}: {name}`
 		if string.find(label, process.args[1] or "", 1, true) then
 			count += 1
