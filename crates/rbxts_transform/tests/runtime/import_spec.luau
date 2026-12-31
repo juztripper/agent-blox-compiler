@@ -116,13 +116,43 @@ return {
 		expect.equal(TS.import(d, e), "e")
 	end,
 
-	["keeps the error of the module"] = function(expect, load)
+	["a failed import says what and where"] = function(expect, load)
 		local module, requireModule = modules()
 		local TS = load({ require = requireModule })
-		expect.throws(function()
-			TS.import(module("main"), module("a", function()
+		local main = module("main")
+		local parent = module("parent", function(script)
+			TS.import(script, module("broken", function()
 				error("x")
 			end))
-		end, "Requested module experienced an error while loading")
+		end)
+		local message = expect.throws(function()
+			TS.import(main, parent)
+		end, "roblox-ts: Failed to import ReplicatedStorage.parent: Requested module experienced an error while loading")
+		expect.equal(string.find(message, "Imported by ReplicatedStorage.main", 1, true) ~= nil, true)
+
+		local folder = module("folder")
+		folder.ClassName = "Folder"
+		expect.throws(function()
+			TS.import(main, folder)
+		end, "Expected ModuleScript, got Folder: ReplicatedStorage.folder\nImported by ReplicatedStorage.main")
+	end,
+
+	["a missing package says which and where"] = function(expect, load)
+		local module = modules()
+		local TS = load()
+		local main = module("main")
+		function main:FindFirstChild()
+			return nil
+		end
+		expect.throws(function()
+			TS.getModule(main, "@rbxts", "signal")
+		end, "Could not find module: @rbxts/signal\nImported by ReplicatedStorage.main")
+	end,
+
+	["a helper that this library does not have"] = function(expect, load)
+		local TS = load()
+		expect.throws(function()
+			TS.Object_keys({})
+		end, 'This runtime library has no "Object_keys"')
 	end,
 }

@@ -46,6 +46,9 @@ return {
 		TS.async(function()
 			error({ message = "not found" })
 		end)()
+		while #warnings == 0 do
+			task.wait()
+		end
 		TS.async(function()
 			error(setmetatable({}, {
 				__tostring = function()
@@ -91,6 +94,16 @@ return {
 		expect.equal(caught == reason, true)
 		task.wait(0.03)
 		expect.equal(#warnings, 0)
+	end,
+
+	["awaiting a cancelled promise says which one"] = function(expect, load)
+		local TS = load()
+		local promise = TS.Promise.new(function() end)
+		promise:cancel()
+		local message = expect.throws(function()
+			TS.await(promise)
+		end, "The awaited Promise was cancelled")
+		hasInOrder(message, { "async_spec", "created at:", "async_spec" })
 	end,
 
 	["passes all arguments"] = function(expect, load)

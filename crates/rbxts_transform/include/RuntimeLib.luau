@@ -48,7 +48,7 @@ function TS.getModule(context, scope, moduleName)
 		object = object.Parent
 	until object == nil
 
-	error(OUTPUT_PREFIX .. "Could not find module: " .. moduleName, 2)
+	error(`{OUTPUT_PREFIX}Could not find module: {scope}/{moduleName}\nImported by {context:GetFullName()}`, 2)
 end
 
 -- the module that each script is importing right now
@@ -62,7 +62,11 @@ function TS.import(context, module, ...)
 	end
 
 	if module.ClassName ~= "ModuleScript" then
-		error(OUTPUT_PREFIX .. "Failed to import! Expected ModuleScript, got " .. module.ClassName, 2)
+		error(
+			`{OUTPUT_PREFIX}Failed to import! Expected ModuleScript, got {module.ClassName}: {module:GetFullName()}`
+				.. `\nImported by {context:GetFullName()}`,
+			2
+		)
 	end
 
 	-- nothing that a loaded module imports, now or later, can be a circular import of it
@@ -107,6 +111,10 @@ function TS.import(context, module, ...)
 	end
 
 	if not success then
+		-- the engine says only "Requested module experienced an error while loading", here and in each module above
+		if type(data) == "string" and string.sub(data, 1, #OUTPUT_PREFIX) ~= OUTPUT_PREFIX then
+			data = `{OUTPUT_PREFIX}Failed to import {module:GetFullName()}: {data}\nImported by {context:GetFullName()}`
+		end
 		error(data, 0)
 	end
 
@@ -156,7 +164,7 @@ function TS.await(promise)
 	elseif status == Promise.Status.Rejected then
 		return Promise._throwRejection(promise, value)
 	else
-		error("The awaited Promise was cancelled", 2)
+		error(`The awaited Promise was cancelled. It was created at:\n\n{promise._source}`, 2)
 	end
 end
 
@@ -171,6 +179,7 @@ local function bit_sign(num)
 	end
 end
 
+-- for packages compiled by old versions of roblox-ts; `>>` is `bit32.arshift` now
 function TS.bit_lrsh(a, b)
 	return bit_sign(bit32.arshift(a, b))
 end
@@ -406,5 +415,16 @@ function TS.generator(callback)
 		end,
 	}
 end
+
+setmetatable(TS, {
+	__index = function(_, name)
+		error(
+			`{OUTPUT_PREFIX}This runtime library has no "{name}", which the code that asks for it needs.\n`
+				.. "Suggestion: Build the project again. If this is in a package, it was built by another version of the "
+				.. "compiler: update it.",
+			2
+		)
+	end,
+})
 
 return TS
