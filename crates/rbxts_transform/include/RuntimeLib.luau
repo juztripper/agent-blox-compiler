@@ -141,16 +141,7 @@ end
 
 function TS.async(callback)
 	return function(...)
-		local n = select("#", ...)
-		local args = { ... }
-		return Promise.new(function(resolve, reject)
-			local ok, result = pcall(callback, unpack(args, 1, n))
-			if ok then
-				resolve(result)
-			else
-				reject(result)
-			end
-		end)
+		return Promise._async(callback, ...)
 	end
 end
 
@@ -163,7 +154,7 @@ function TS.await(promise)
 	if status == Promise.Status.Resolved then
 		return value
 	elseif status == Promise.Status.Rejected then
-		error(value, 0)
+		return Promise._throwRejection(promise, value)
 	else
 		error("The awaited Promise was cancelled", 2)
 	end

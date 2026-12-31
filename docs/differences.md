@@ -54,6 +54,10 @@ Suggestion: Add "include": { "$path": "include" } to ReplicatedStorage, or chang
 Errors about unsupported syntax, such as `#name`, getters or regular expressions, say what to write instead. Errors about
 a name say which name it is.
 
+An unhandled error in an `async` function comes with the stack trace of the place that threw it and of each `await` that
+it went through, and a table shows its fields. roblox-ts prints the text, or the address of the table, and where the
+promise was made.
+
 ## Less work at runtime
 
 - A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every` or
@@ -90,6 +94,10 @@ a name say which name it is.
   when a later argument could have a side effect, although nothing replaces them.
 - Roblox's constructors and constants (`UDim2.fromScale`, `Vector2.zero`, `Enum` items) don't put JSX attributes in
   temporary variables, because they have no side effects.
+
+- A call of an `async` function takes half the time, an `await` that waits a fifth, and `Promise.delay` no longer gets
+  slower with the number of delays (measured with Luau alone, not in Roblox). A settled promise of an `async` function
+  holds 0.6 KB instead of 2.5 KB.
 
 ## TypeScript 7
 

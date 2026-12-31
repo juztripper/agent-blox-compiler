@@ -14,7 +14,11 @@
 	7. `retry` and `retryWithDelay` try again when the callback throws before it returns a promise.
 	8. The error of `timeout` has the exact seconds.
 	9. RuntimeLib replaces `_closeThread`, so that closing a thread runs the `finally` blocks that it is inside of.
-	10. `expect` throws the rejection value as it is, without this file's position before a string.
+	10. `_async` makes the promise of an async function (`TS.async`), with less work than `new`, and keeps the stack
+	   trace of its error. The warning about an unhandled rejection has that trace, and shows what is in a table.
+	11. A thread that awaits waits in the promise's own queue, not in two more promises.
+	12. `delay` uses `task.delay`. The list of its own took longer the more delays there were.
+	13. `expect` throws the rejection value as it is, without this file's position before a string.
 ]]
 
 local ERROR_NON_PROMISE_IN_LIST = "Non-promise value passed into %s at index %s"
@@ -181,6 +185,44 @@ local function makeErrorHandler(traceback)
 end
 
 --[[
+	What a rejection looks like in a warning: `{ code = 404 }` for a table that tostring only gives an address of.
+]]
+local function describe(value)
+	local text = tostring(value)
+	if type(value) ~= "table" or not string.find(text, "^table: ") then
+		return text
+	end
+
+	local fields = {}
+	for key, field in next, value do
+		if #fields == 10 then
+			table.insert(fields, "...")
+			break
+		end
+		local shown = if type(field) == "string" then string.format("%q", field) else tostring(field)
+		table.insert(fields, `{key} = {shown}`)
+	end
+	return `\{ {table.concat(fields, ", ")} }`
+end
+
+--[[
+	The error handler of async functions. It leaves the error as it is, for the one who catches it, and keeps the
+	stack trace here: `_async` reads it as soon as xpcall returns.
+]]
+local lastTrace
+-- The rejection that `_throwRejection` is throwing, and where it came from.
+local thrownRejection, thrownFrom
+
+local function keepTrace(err)
+	local awaited = thrownFrom ~= nil and rawequal(thrownRejection, err)
+	-- without the lines of this library: this function, `_throwRejection` and `await` at the top, `runAsync` at the end
+	local trace = string.gsub(debug.traceback(nil, if awaited then 5 else 2), "\n[^\n]* function runAsync\n?$", "")
+	lastTrace = if awaited then `{thrownFrom}\n\nAwaited at:\n\n{trace}` else trace
+	thrownRejection, thrownFrom = nil, nil
+	return err
+end
+
+--[[
 	Calls a Promise executor with error handling.
 ]]
 local function runExecutor(traceback, callback, ...)
@@ -322,6 +364,55 @@ function Promise._new(traceback, callback, parent)
 	task.spawn(self._thread)
 
 	return self
+end
+
+--[[
+	The promise of a call of an async function. It resolves with the first value that the callback returns, or rejects
+	with its error as it is.
+]]
+local function runAsync(self, callback, ...)
+	local ok, result = xpcall(callback, keepTrace, ...)
+
+	-- This thread is about to end, so nothing has to close it.
+	self._thread = nil
+
+	if ok then
+		self:_resolve(result)
+	else
+		self._trace = lastTrace
+		self:_reject(result)
+	end
+end
+
+function Promise._async(callback, ...)
+	local thread = coroutine.create(runAsync)
+
+	-- The same fields as in `_new`.
+	local self = setmetatable({
+		_thread = thread,
+		_source = debug.traceback(nil, 3),
+		_status = Promise.Status.Started,
+		_valuesLength = -1,
+		_unhandledRejection = true,
+		_queuedResolve = {},
+		_queuedReject = {},
+		_queuedFinally = {},
+		_consumers = setmetatable({}, MODE_KEY_METATABLE),
+	}, Promise)
+
+	task.spawn(thread, self, callback, ...)
+
+	return self
+end
+
+--[[
+	Throws the value that a promise rejected with, for `await`. If nobody catches it, the warning says where it was
+	first thrown.
+]]
+function Promise._throwRejection(promise, value)
+	thrownRejection = value
+	thrownFrom = promise._trace or `Promise created at:\n\n{promise._source}`
+	error(value, 0)
 end
 
 --[=[
@@ -1077,7 +1168,7 @@ end
 --[=[
 	Returns a Promise that resolves after `seconds` seconds have passed. The Promise resolves with the actual amount of time that was waited.
 
-	This function is **not** a wrapper around `wait`. `Promise.delay` uses a custom scheduler which provides more accurate timing. As an optimization, cancelling this Promise instantly removes the task from the scheduler.
+	This function uses `task.delay`. Cancelling this Promise cancels the task.
 
 	:::warning
 	Passing `NaN`, infinity, or a number less than 1/60 is equivalent to passing 1/60.
@@ -1092,102 +1183,23 @@ end
 	@param seconds number
 	@return Promise<number>
 ]=]
-do
-	-- uses a sorted doubly linked list (queue) to achieve O(1) remove operations and O(n) for insert
-
-	-- the initial node in the linked list
-	local first
-	local connection
-
-	function Promise.delay(seconds)
-		assert(type(seconds) == "number", "Bad argument #1 to Promise.delay, must be a number.")
-		-- If seconds is -INF, INF, NaN, or less than 1 / 60, assume seconds is 1 / 60.
-		-- This mirrors the behavior of wait()
-		if not (seconds >= 1 / 60) or seconds == math.huge then
-			seconds = 1 / 60
-		end
-
-		return Promise._new(debug.traceback(nil, 2), function(resolve, _, onCancel)
-			local startTime = Promise._getTime()
-			local endTime = startTime + seconds
-
-			local node = {
-				resolve = resolve,
-				startTime = startTime,
-				endTime = endTime,
-			}
-
-			if connection == nil then -- first is nil when connection is nil
-				first = node
-				connection = Promise._timeEvent:Connect(function()
-					local threadStart = Promise._getTime()
-
-					while first ~= nil and first.endTime < threadStart do
-						local current = first
-						first = current.next
-
-						if first == nil then
-							connection:Disconnect()
-							connection = nil
-						else
-							first.previous = nil
-						end
-
-						current.resolve(Promise._getTime() - current.startTime)
-					end
-				end)
-			else -- first is non-nil
-				if first.endTime < endTime then -- if `node` should be placed after `first`
-					-- we will insert `node` between `current` and `next`
-					-- (i.e. after `current` if `next` is nil)
-					local current = first
-					local next = current.next
-
-					while next ~= nil and next.endTime < endTime do
-						current = next
-						next = current.next
-					end
-
-					-- `current` must be non-nil, but `next` could be `nil` (i.e. last item in list)
-					current.next = node
-					node.previous = current
-
-					if next ~= nil then
-						node.next = next
-						next.previous = node
-					end
-				else
-					-- set `node` to `first`
-					node.next = first
-					first.previous = node
-					first = node
-				end
-			end
-
-			onCancel(function()
-				-- remove node from queue
-				local next = node.next
-
-				if first == node then
-					if next == nil then -- if `node` is the first and last
-						connection:Disconnect()
-						connection = nil
-					else -- if `node` is `first` and not the last
-						next.previous = nil
-					end
-					first = next
-				else
-					local previous = node.previous
-					-- since `node` is not `first`, then we know `previous` is non-nil
-					previous.next = next
-
-					if next ~= nil then
-						next.previous = previous
-					end
-				end
-			end)
-		end)
+function Promise.delay(seconds)
+	assert(type(seconds) == "number", "Bad argument #1 to Promise.delay, must be a number.")
+	-- If seconds is -INF, INF, NaN, or less than 1 / 60, assume seconds is 1 / 60.
+	-- This mirrors the behavior of wait()
+	if not (seconds >= 1 / 60) or seconds == math.huge then
+		seconds = 1 / 60
 	end
+
+	return Promise._new(debug.traceback(nil, 2), function(resolve, _, onCancel)
+		local startTime = Promise._getTime()
+		local thread = task.delay(seconds, function()
+			resolve(Promise._getTime() - startTime)
+		end)
+		onCancel(function()
+			task.cancel(thread)
+		end)
+	end)
 end
 
 --[=[
@@ -1474,7 +1486,7 @@ function Promise.prototype:cancel()
 
 	-- When the promise's own thread cancels it, directly or through something that it calls, the thread can't be
 	-- closed yet. `_finalize` does that as soon as it waits.
-	if coroutine.status(self._thread) == "suspended" then
+	if self._thread and coroutine.status(self._thread) == "suspended" then
 		Promise._closeThread(self._thread)
 	end
 
@@ -1673,20 +1685,7 @@ function Promise.prototype:awaitStatus()
 	self._unhandledRejection = false
 
 	if self._status == Promise.Status.Started then
-		local thread = coroutine.running()
-
-		self
-			:finally(function()
-				if coroutine.status(thread) == "suspended" then
-					task.spawn(thread)
-				end
-			end)
-			-- The finally promise can propagate rejections, so we attach a catch handler to prevent the unhandled
-			-- rejection warning from appearing
-			:catch(
-				function() end
-			)
-
+		table.insert(self._queuedFinally, coroutine.running())
 		coroutine.yield()
 	end
 
@@ -1880,7 +1879,7 @@ function Promise.prototype:_reject(...)
 		-- synchronously. We'll wait one tick, and if there are still no
 		-- observers, then we should put a message in the console.
 
-		local err = tostring((...))
+		local err = describe((...))
 
 		coroutine.wrap(function()
 			Promise._timeEvent:Wait()
@@ -1891,7 +1890,8 @@ function Promise.prototype:_reject(...)
 			end
 
 			-- Build a reasonable message
-			local message = string.format("Unhandled Promise rejection:\n\n%s\n\n%s", err, self._source)
+			local source = if self._trace then `{self._trace}\n\nPromise created at:\n\n{self._source}` else self._source
+			local message = `Unhandled Promise rejection:\n\n{err}\n\n{source}`
 
 			for _, callback in ipairs(Promise._unhandledRejectionCallbacks) do
 				task.spawn(callback, self, unpack(self._values, 1, self._valuesLength))
@@ -1916,10 +1916,17 @@ end
 ]]
 function Promise.prototype:_finalize()
 	for _, callback in ipairs(self._queuedFinally) do
-		-- Purposefully not passing values to callbacks here, as it could be the
-		-- resolved values, or rejected errors. If the developer needs the values,
-		-- they should use :andThen or :catch explicitly.
-		coroutine.wrap(callback)(self._status)
+		if type(callback) == "thread" then
+			-- It awaits this promise, unless it was cancelled since.
+			if coroutine.status(callback) == "suspended" then
+				task.spawn(callback)
+			end
+		else
+			-- Purposefully not passing values to callbacks here, as it could be the
+			-- resolved values, or rejected errors. If the developer needs the values,
+			-- they should use :andThen or :catch explicitly.
+			coroutine.wrap(callback)(self._status)
+		end
 	end
 
 	self._queuedFinally = nil
@@ -1932,7 +1939,9 @@ function Promise.prototype:_finalize()
 		self._consumers = nil
 	end
 
-	task.defer(Promise._closeThread, self._thread)
+	if self._thread then
+		task.defer(Promise._closeThread, self._thread)
+	end
 end
 
 --[=[
