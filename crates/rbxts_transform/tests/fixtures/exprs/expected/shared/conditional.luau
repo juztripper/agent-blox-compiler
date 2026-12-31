@@ -34,10 +34,8 @@ local function asStatement(flag)
 	end
 	local count = 0
 	if flag then
-		local _original = count
 		count += 1
 	else
-		local _original = count
 		count -= 1
 	end
 	return count

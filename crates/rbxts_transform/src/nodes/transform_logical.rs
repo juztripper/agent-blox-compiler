@@ -7,9 +7,11 @@ use tsrs_core::P;
 use crate::classes::prereqs::{Prereqs, temp_id_expr};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
+use crate::nodes::statements::transform_expression_statement::transform_expression_statement_inner;
 use crate::util::create_truthiness_checks::{create_truthiness_checks, will_create_truthiness_checks};
 use crate::util::expression_chain::binary_expression_chain;
 use crate::util::types::{is_boolean_literal_type, is_possibly_type};
+use crate::util::wrap_expression_statement::create_effect_if;
 
 struct LogicalChainItem {
     node: P<Node>,
@@ -157,6 +159,21 @@ pub fn transform_logical(state: &mut TransformState<'_>, prereqs: &mut Prereqs, 
     };
     let operands = flatten_by_operator(node, operator);
     transform_logical_operands(state, prereqs, operator, operands, coalesce_possibly_false)
+}
+
+/// rbxts-rs: `a && b()` whose value is unused, as `if a then b() end`. roblox-ts stores the value: `local _ = a and b()`.
+pub fn transform_logical_statement(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>) -> Expr {
+    let binary = node.as_binary_expression();
+    let left = transform_expression(state, prereqs, binary.left);
+    let condition = match binary.operator_token.kind() {
+        Kind::AmpersandAmpersandToken => Condition::And,
+        Kind::BarBarToken => Condition::Or,
+        _ => Condition::Coalesce,
+    };
+    let condition = build_condition(state, prereqs, condition, &left, binary.left);
+    let statements = transform_expression_statement_inner(state, binary.right());
+    prereqs.push_list(create_effect_if(condition, statements, Vec::new()));
+    Expr::None
 }
 
 /// `transformLogical` on operands already flattened (`a && b && c` is `[a, b, c]`). For `??`,

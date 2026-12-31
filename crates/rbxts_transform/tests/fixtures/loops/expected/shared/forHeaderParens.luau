@@ -60,7 +60,7 @@ end
 -- with a value, stock keeps it, as `local _ = …`
 local function valueInParentheses()
 	do
-		local _ = (g())
+		g()
 		while true do
 			break
 		end
@@ -70,7 +70,6 @@ local function assignmentInParentheses()
 	local x = 0
 	do
 		x = 1
-		local _ = x
 		while true do
 			break
 		end

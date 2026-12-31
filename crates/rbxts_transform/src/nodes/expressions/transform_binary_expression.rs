@@ -10,8 +10,9 @@ use crate::nodes::binding::transform_array_assignment_pattern::transform_array_a
 use crate::nodes::binding::transform_object_assignment_pattern::transform_object_assignment_pattern;
 use crate::nodes::binding::transform_optimized_array_assignment_pattern::transform_optimized_array_assignment_pattern;
 use crate::nodes::expressions::transform_expression::transform_expression;
+use crate::nodes::statements::transform_expression_statement::transform_expression_statement_inner;
 use crate::nodes::transform_initializer::transform_initializer;
-use crate::nodes::transform_logical::transform_logical;
+use crate::nodes::transform_logical::{transform_logical, transform_logical_statement};
 use crate::nodes::transform_logical_or_coalescing_assignment_expression::transform_logical_or_coalescing_assignment_expression;
 use crate::nodes::transform_writable::{transform_writable_assignment, transform_writable_expression};
 use crate::shared::diagnostics::errors;
@@ -105,7 +106,23 @@ pub fn transform_binary_expression(state: &mut TransformState<'_>, prereqs: &mut
 
     // logical
     if matches!(operator_kind, Kind::AmpersandAmpersandToken | Kind::BarBarToken | Kind::QuestionQuestionToken) {
-        return transform_logical(state, prereqs, node);
+        return if is_used_as_statement(node) {
+            transform_logical_statement(state, prereqs, node)
+        } else {
+            transform_logical(state, prereqs, node)
+        };
+    }
+
+    // rbxts-rs: roblox-ts takes the value of the left side, `local _original = i` for the `i++` of `i++, j++`
+    if operator_kind == Kind::CommaToken {
+        let left = transform_expression_statement_inner(state, left_node);
+        prereqs.push_list(left);
+        if is_used_as_statement(node) {
+            let right = transform_expression_statement_inner(state, right_node);
+            prereqs.push_list(right);
+            return Expr::None;
+        }
+        return transform_expression(state, prereqs, right_node);
     }
 
     // rbxts-rs: an assignment to `receiver.key` a plugin claims (docs/design.md, "Plugins")

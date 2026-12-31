@@ -46,10 +46,10 @@ do
 		end
 		-- claimed inside parentheses of a `for` head: the parentheses wrap the value
 		do
-			local _ = (self:setAttribute("count", 0))
+			self:setAttribute("count", 0)
 			while self.attrs.count < 1 do
 				print(a)
-				local _1 = (self:setAttribute("count", self.attrs.count + 1))
+				self:setAttribute("count", self.attrs.count + 1)
 			end
 		end
 		return { a, b, c }

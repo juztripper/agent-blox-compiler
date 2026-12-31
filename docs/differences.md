@@ -132,6 +132,8 @@ This runs as fast as roblox-ts's output, and is easier to read in a stack trace 
   	three()
   end
   ```
+- `ready && start()` as a statement is `if ready then start() end`, and so are `||`, `??`, `?:` and `,`. roblox-ts
+  stores each value in a local (`local _ = ready and start()`), of which a function can only have 200.
 
 ## TypeScript 7
 

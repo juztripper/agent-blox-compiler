@@ -132,7 +132,6 @@ local function recursiveInitializer()
 			table.insert(log, _arg0)
 			table.insert(log, _arg1)
 			-- ▲ Array.push ▲
-			local _original = i
 			i += 1
 			_a = function(n)
 				return n * 10
@@ -362,9 +361,7 @@ local function heads()
 		local j = #queue - 1
 		while i < j do
 			table.insert(log, i * 10 + j)
-			local _original = i
 			i += 1
-			local _original_1 = j
 			j -= 1
 		end
 	end

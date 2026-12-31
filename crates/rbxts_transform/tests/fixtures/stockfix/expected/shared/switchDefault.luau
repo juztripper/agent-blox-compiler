@@ -54,7 +54,6 @@ local function testedOnce(x)
 		table.insert(log, "two")
 	else
 		table.insert(log, "prereq")
-		local _ = #log
 		if _exp == 3 then
 			table.insert(log, "three")
 		else

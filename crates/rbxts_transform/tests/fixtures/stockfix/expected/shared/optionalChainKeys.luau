@@ -7,7 +7,6 @@ local function keyPrerequisites(x)
 	local _r = x
 	if _r ~= nil then
 		kv = 1
-		local _ = kv
 		_r = _r.m
 		if _r ~= nil then
 			_r = _r()
@@ -34,7 +33,6 @@ local function keyAfterReceiver()
 	}
 	local _exp = holder
 	holder = second
-	local _ = holder
 	local _r = _exp.m
 	if _r ~= nil then
 		_r = _r()

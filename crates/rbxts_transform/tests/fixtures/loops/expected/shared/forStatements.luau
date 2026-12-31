@@ -101,9 +101,7 @@ local function fallbackLoops(n)
 		local j = 10
 		while i < j do
 			print(i, j)
-			local _original = i
 			i += 1
-			local _original_1 = j
 			j -= 1
 		end
 	end

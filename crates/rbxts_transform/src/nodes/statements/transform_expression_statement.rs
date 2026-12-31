@@ -48,6 +48,7 @@ pub(crate) fn is_statement_lowered(expression: P<Node>) -> bool {
 
 /// `transformExpressionStatementInner`: an expression whose value is discarded.
 pub fn transform_expression_statement_inner(state: &mut TransformState<'_>, expression: P<Node>) -> Vec<Stmt> {
+    let expression = skip_downwards(expression);
     let mut prereqs = Prereqs::new();
 
     // rbxts-rs: the forms lowered as statements here skip `transform_expression`, so plugins are asked here
@@ -129,6 +130,6 @@ pub fn transform_expression_statement_inner(state: &mut TransformState<'_>, expr
 
 /// `transformExpressionStatement`
 pub fn transform_expression_statement(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
-    let expression = skip_downwards(node.expression().expect("an expression statement has an expression"));
+    let expression = node.expression().expect("an expression statement has an expression");
     transform_expression_statement_inner(state, expression)
 }

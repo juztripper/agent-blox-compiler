@@ -65,7 +65,6 @@ local function tagBeforeAttributes()
 	local _condition = _result
 	if _condition == nil then
 		Tag = Second
-		local _ = Tag
 		_condition = 1
 	end
 	local element = React.createElement(_exp, {

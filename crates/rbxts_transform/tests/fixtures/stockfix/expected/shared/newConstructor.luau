@@ -39,7 +39,6 @@ local function reassigned()
 	local C = A
 	local _exp = C
 	C = B
-	local _ = C
 	local made = _exp.new("arg")
 	return { made.name, made.tag, C.new("again").name }
 end
