@@ -2,20 +2,21 @@
 
 use rbxts_luau::{AnyIdentifier, AssignmentOperator, Stmt, create};
 use rustc_hash::FxHashMap;
-use tsrs_ast::{Kind, Node};
+use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
 use crate::nodes::statements::transform_statement::transform_statement;
 use crate::util::create_hoist_declaration::create_hoist_declaration;
+use crate::util::symbols::local_identifier;
 use crate::util::traversal::{get_start, source_file_of};
 
 /// Namespace export handling: the container and the names each statement exports.
 pub struct ExportInfo<'m> {
     /// The namespace's container.
     pub id: AnyIdentifier,
-    /// Per statement, the names it exports.
-    pub mapping: &'m FxHashMap<P<Node>, Vec<String>>,
+    /// Per statement, what it exports.
+    pub mapping: &'m FxHashMap<P<Node>, Vec<P<Symbol>>>,
 }
 
 /// The full start of a node's last token, when that token is not part of `last_statement`
@@ -131,13 +132,14 @@ pub fn transform_statement_list_with_exports(
 
         // namespace export handling
         if let Some(export_info) = export_info
-            && let Some(names) = export_info.mapping.get(&statement)
+            && let Some(symbols) = export_info.mapping.get(&statement)
         {
-            for name in names {
+            for &symbol in symbols {
+                let value = local_identifier(state, symbol, symbol.name());
                 result.push(create::assignment(
-                    create::property(export_info.id.clone().into(), name.clone()),
+                    create::property(export_info.id.clone().into(), symbol.name()),
                     AssignmentOperator::Assign,
-                    create::id(name.clone()),
+                    value,
                 ));
             }
         }

@@ -19,7 +19,7 @@ use crate::util::get_constant_integer::get_constant_integer;
 use crate::util::get_declared_variables::get_declared_variables;
 use crate::util::get_literal_number_value::get_literal_number_value;
 use crate::util::offset::offset;
-use crate::util::symbols::check_unvalidated_loop_name;
+use crate::util::symbols::readable_name;
 use crate::util::traversal::{get_ancestor, is_ancestor_of, skip_downwards, source_file_of};
 
 /// `ts.FindAllReferences.Core.eachSymbolReferenceInFile(definition, …, searchContainer)`: the references to the
@@ -86,9 +86,10 @@ fn transform_loop_variables(
             continue;
         }
         let symbol = symbol_of(state, id);
-        let carried_id = temp_id(id.text());
+        let name = readable_name(id.text());
+        let carried_id = temp_id(name.as_str());
         let copy_id =
-            (!symbol_references_in(state, id, initializer).is_empty()).then(|| temp_id(format!("{}Copy", id.text())));
+            (!symbol_references_in(state, id, initializer).is_empty()).then(|| temp_id(format!("{name}Copy")));
         state.symbol_to_id_map.insert(symbol, copy_id.as_ref().unwrap_or(&carried_id).clone());
         loop_variables.push(LoopVariable { id, symbol, carried_id, copy_id });
     }
@@ -371,8 +372,6 @@ fn transform_for_statement_optimized(state: &mut TransformState<'_>, node: P<Nod
 
     // commit to the optimization and start transforming..
 
-    // rbxts-rs: roblox-ts only checks the name of a loop that it doesn't optimize
-    check_unvalidated_loop_name(state, dec_name);
     let id = as_any_identifier(transform_identifier_defined(state, dec_name));
 
     let mut start_prereqs = Prereqs::new();

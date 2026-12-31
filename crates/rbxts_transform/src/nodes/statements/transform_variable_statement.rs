@@ -22,7 +22,7 @@ use crate::util::binding::transform_binding_pattern::transform_binding_pattern;
 use crate::util::check_variable_hoist::check_variable_hoist;
 use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
 use crate::util::evaluation::facts::{copy_value_facts, get_call_effects, is_constant_reference};
-use crate::util::symbols::{is_symbol_mutable, validate_identifier};
+use crate::util::symbols::is_symbol_mutable;
 use crate::util::validate_not_any::validate_not_any_type;
 use crate::util::wrap_expression_statement::wrap_expression_statement;
 
@@ -34,8 +34,6 @@ pub fn transform_variable(
     identifier: P<Node>,
     right: Option<Expr>,
 ) -> Expr {
-    validate_identifier(state, identifier);
-
     let symbol = state.checker.get_symbol_at_location_exported(identifier).expect("a variable has a symbol");
 
     // export let
@@ -88,7 +86,6 @@ fn transform_optimized_array_binding_pattern(
         let binding_element = element.as_binding_element();
         let name = binding_element.name().expect("a binding element has a name");
         if name.kind() == Kind::Identifier {
-            validate_identifier(state, name);
             let id = transform_identifier_defined(state, name);
             ids.push(as_any_identifier(id.clone()));
             if let Some(initializer) = binding_element.initializer() {

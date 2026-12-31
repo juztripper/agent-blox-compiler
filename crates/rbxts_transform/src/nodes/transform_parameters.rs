@@ -14,7 +14,6 @@ use crate::nodes::expressions::transform_identifier::transform_identifier_define
 use crate::nodes::transform_initializer::transform_initializer;
 use crate::util::array_binding_pattern_contains_hoists::array_like_expression_contains_spread;
 use crate::util::is_method::is_method;
-use crate::util::symbols::validate_identifier;
 use crate::util::validate_lua_tuple::validate_tuple_declaration;
 
 /// The parameters of a lowered function.
@@ -43,7 +42,6 @@ fn optimize_array_spread_parameter(
         let name = binding_element.name().expect("a binding element has a name");
         if name.kind() == Kind::Identifier {
             let param_id = transform_identifier_defined(state, name);
-            validate_identifier(state, name);
             parameters.push(as_any_identifier(param_id.clone()));
             if let Some(initializer) = binding_element.initializer() {
                 let statement = transform_initializer(state, param_id, initializer);
@@ -95,9 +93,7 @@ pub fn transform_parameters(state: &mut TransformState<'_>, node: P<Node>) -> Tr
         }
 
         let param_id: Expr = if name.kind() == Kind::Identifier {
-            let id = transform_identifier_defined(state, name);
-            validate_identifier(state, name);
-            id
+            transform_identifier_defined(state, name)
         } else {
             Expr::TemporaryIdentifier(temp_id("param"))
         };

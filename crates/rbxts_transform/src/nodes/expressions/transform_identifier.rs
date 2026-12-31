@@ -10,7 +10,7 @@ use crate::shared::diagnostics::errors;
 use crate::util::evaluation::bindings::get_binding_key;
 use crate::util::evaluation::builtins::try_mark_builtin_library;
 use crate::util::evaluation::facts::{mark_binding, set_call_effects};
-use crate::util::symbols::{get_extends_node, is_block_like, is_namespace, is_symbol_mutable};
+use crate::util::symbols::{get_extends_node, is_block_like, is_namespace, is_symbol_mutable, local_identifier};
 use crate::util::traversal::{get_ancestor, has_syntactic_modifier, is_ancestor_of, skip_downwards, skip_upwards};
 use crate::util::types::get_first_construct_symbol;
 
@@ -28,14 +28,7 @@ pub fn identifier_symbol(state: &mut TransformState<'_>, node: P<Node>) -> Optio
 pub fn transform_identifier_defined(state: &mut TransformState<'_>, node: P<Node>) -> Expr {
     let symbol = identifier_symbol(state, node).expect("a defined identifier has a symbol");
 
-    if let Some(replacement_id) = state.symbol_to_id_map.get(&symbol).cloned() {
-        let mut identifier = Expr::TemporaryIdentifier(replacement_id);
-        let key = get_binding_key(state, symbol, node);
-        mark_binding(&mut identifier, symbol, key);
-        return identifier;
-    }
-
-    let mut identifier = create::id(node.text());
+    let mut identifier = local_identifier(state, symbol, node.text());
     let key = get_binding_key(state, symbol, node);
     mark_binding(&mut identifier, symbol, key);
     try_mark_builtin_library(state, node, &mut identifier);
@@ -173,7 +166,8 @@ pub fn transform_identifier(state: &mut TransformState<'_>, node: P<Node>) -> Ex
     let parent = skip_upwards(node).parent().expect("an identifier has a parent");
     let is_callee =
         parent.kind() == Kind::CallExpression && parent.expression().is_some_and(|e| skip_downwards(e) == node);
-    if !is_callee && state.macro_manager.get_call_macro(state.checker, symbol).is_some() {
+    let is_call_macro = state.macro_manager.get_call_macro(state.checker, symbol).is_some();
+    if !is_callee && is_call_macro {
         state.add_diagnostic(errors::no_index_without_call(node));
         return Expr::None;
     }
@@ -190,5 +184,10 @@ pub fn transform_identifier(state: &mut TransformState<'_>, node: P<Node>) -> Ex
 
     check_identifier_hoist(state, node, symbol);
 
-    transform_identifier_defined(state, node)
+    let identifier = transform_identifier_defined(state, node);
+    if !is_call_macro && matches!(&identifier, Expr::Identifier(id) if !rbxts_luau::is_valid_identifier(&id.name)) {
+        // rbxts-rs: a `declare`d global, as every variable has a valid name by now (roblox-ts crashes)
+        state.add_diagnostic(errors::no_invalid_identifier(node));
+    }
+    identifier
 }

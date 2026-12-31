@@ -11,7 +11,7 @@ local modules = {}
 local environments = {}
 local ambients = {}
 
--- What the modules use of the runtime library: `TS.import` (below) and the try statement.
+-- What the modules use of the runtime library: `TS.import` (below), the try statement, and short versions of others.
 local TS = {
 	TRY_RETURN = 1,
 	TRY_BREAK = 2,
@@ -70,6 +70,25 @@ function TS.try(try, catch, finally)
 	end
 
 	return exitType, returns
+end
+
+function TS.instanceof(object, class)
+	local metatable = getmetatable(object)
+	while metatable and metatable ~= class do
+		metatable = getmetatable(metatable) and getmetatable(metatable).__index
+	end
+	return metatable == class
+end
+
+function TS.generator(callback)
+	local thread = coroutine.create(callback)
+	return {
+		next = function(...)
+			local ok, value = coroutine.resume(thread, ...)
+			assert(ok, value)
+			return { value = value, done = coroutine.status(thread) == "dead" }
+		end,
+	}
 end
 
 local function loadModule(name: string)

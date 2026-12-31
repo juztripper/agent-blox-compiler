@@ -363,7 +363,12 @@ impl<'a> Solver<'a> {
                 self.statements(&node.statements, true);
                 self.pop();
             }
-            Stmt::FunctionDeclaration(node) => self.function(Some(&node.name), &node.parameters, &node.statements),
+            Stmt::FunctionDeclaration(node) => {
+                // rbxts-rs: in the scope that it is declared in, where TypeScript meets it in the function's own: a
+                // function's name can be a temporary here (`local function _end()`)
+                self.expr(&node.name);
+                self.function(None, &node.parameters, &node.statements);
+            }
             Stmt::MethodDeclaration(node) => self.function(Some(&node.expression), &node.parameters, &node.statements),
             Stmt::VariableDeclaration(node) => {
                 self.register(&node.left);

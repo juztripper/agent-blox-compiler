@@ -8,12 +8,11 @@ use tsrs_core::P;
 
 use crate::classes::prereqs::as_any_identifier;
 use crate::classes::transform_state::TransformState;
-use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::statements::transform_export_declaration::count_import_exp_uses;
 use crate::nodes::transform_property_name::property_name_key;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::constants::COMPILER_VERSION;
-use crate::util::symbols::{get_original_symbol_of_node, is_symbol_mutable, is_symbol_of_value};
+use crate::util::symbols::{get_original_symbol_of_node, is_symbol_mutable, is_symbol_of_value, local_identifier};
 use crate::util::traversal::{get_ancestor, has_declare_modifier};
 
 fn get_export_declarations(export_symbol: P<Symbol>) -> &'static [P<Node>] {
@@ -30,7 +29,10 @@ fn get_export_pair(state: &mut TransformState<'_>, export_symbol: P<Symbol>) -> 
         // the name is only a string literal for re-exports, which handleExports filters out
         assert!(export_name.kind() == Kind::Identifier, "a local export names an identifier");
         let name = property_name_key(specifier.name);
-        (name, transform_identifier_defined(state, export_name))
+        // the variable rather than the export, because it can have another name in the output (`local_identifier`)
+        let variable = state.checker.get_export_specifier_local_target_symbol(declaration);
+        let variable = variable.expect("a local export names a variable");
+        (name, local_identifier(state, variable, export_name.text()))
     } else {
         let mut name = export_symbol.name();
         if export_symbol.name() == "default"
@@ -40,7 +42,8 @@ fn get_export_pair(state: &mut TransformState<'_>, export_symbol: P<Symbol>) -> 
             name = declaration_name.text();
         }
         // rbxts-rs: an export named by a string (`export { x as "a\b" }`) has its decoded value as its name
-        (crate::util::create_string_from_literal::create_string_from_value(export_symbol.name()), create::id(name))
+        let key = crate::util::create_string_from_literal::create_string_from_value(export_symbol.name());
+        (key, local_identifier(state, export_symbol, name))
     }
 }
 

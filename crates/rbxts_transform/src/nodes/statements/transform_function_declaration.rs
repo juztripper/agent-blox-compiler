@@ -13,7 +13,6 @@ use crate::nodes::transform_parameters::{TransformedParameters, transform_parame
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::diagnostics::errors;
 use crate::util::evaluation::effects::get_function_effects;
-use crate::util::symbols::validate_identifier;
 use crate::util::traversal::has_syntactic_modifier;
 use crate::util::wrap_statements_as_generator::wrap_statements_as_generator;
 
@@ -24,10 +23,6 @@ pub fn transform_function_declaration(state: &mut TransformState<'_>, node: P<No
     let is_export_default = has_syntactic_modifier(node, ModifierFlags::ExportDefault);
     let name_node = node.name();
     assert!(name_node.is_some() || is_export_default, "a function declaration has a name");
-
-    if let Some(name) = name_node {
-        validate_identifier(state, name);
-    }
 
     let name: Expr = match name_node {
         Some(name) => transform_identifier_defined(state, name),

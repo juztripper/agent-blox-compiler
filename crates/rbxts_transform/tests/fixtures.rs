@@ -105,8 +105,8 @@
 //!   which differs from stock roblox-ts's exactly by those fixes, and `runtime/check.luau` runs it with Lune (when
 //!   `lune` is on the PATH) against JavaScript's results for the same calls (`runtime/<file>.luau`).
 //!   `tests/error_fixtures/jsx_entity` holds an input stock roblox-ts crashes on, which rbxts-rs reports as errors
-//!   (outside `tests/fixtures`, whose builds must succeed), and `tests/error_fixtures/binding_names` the names of loop
-//!   variables that roblox-ts crashes on.
+//!   (outside `tests/fixtures`, whose builds must succeed), and `tests/error_fixtures/unsupported` code that is
+//!   refused, with the errors.
 //! - `transform_order`: imports, a triple-slash reference, a module augmentation, an ambient module import, a
 //!   module file augmenting that ambient module, pattern ambient modules and an ambient module shadowing a file, whose files roblox-ts transforms in another order than the program's; [`transform_order`] also checks that order
 //!   (`order.txt`, stock roblox-ts's `getChangedSourceFiles`).
@@ -605,40 +605,43 @@ fn stockfix_jsx_entity() {
     assert!(!entity.is_clean() && !entity.written);
 }
 
-/// Names that Luau can't have, in every place that binds a loop variable (roblox-ts crashes on some): an error at the
-/// name, which says it.
+/// Each error of `tests/error_fixtures/unsupported` is where its comment `^ text` points, says so, and is the only one
+/// there.
 #[test]
-fn stockfix_binding_names() {
+fn unsupported() {
     let node_modules = match node_modules() {
         Ok(path) => path,
-        Err(why) => return skip("stockfix_binding_names", &why),
+        Err(why) => return skip("unsupported", &why),
     };
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/error_fixtures/binding_names");
-    let mut project = TempProject::copy_of(&fixture, "stockfix_binding_names");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/error_fixtures/unsupported");
+    let mut project = TempProject::copy_of(&fixture, "unsupported");
     project.link("node_modules", &node_modules);
     let report = build(&project.root, false, &[]);
-    let file = report.files.iter().find(|f| f.file_name.ends_with("loops.ts")).expect("loops.ts is reported");
+    let file = report.files.iter().find(|f| f.file_name.ends_with("unsupported.ts")).expect("the file is reported");
     assert!(file.internal_errors.is_empty() && !file.written, "{:?}", file.internal_errors);
-    let source = std::fs::read_to_string(fixture.join("src/shared/loops.ts")).unwrap();
-    let mut found = Vec::new();
-    for d in &file.diagnostics {
-        let (pos, end) = (d.pos().unwrap() as usize, d.end().unwrap() as usize);
-        let line = source[..pos].matches('\n').count() + 1;
-        let message = flatten_diagnostic_message(*d, "\n");
-        let (first, last) = (message.lines().next().unwrap(), message.lines().last().unwrap());
-        found.push(format!("{line} {}: {first} {last}", &source[pos..end]));
+
+    let source = std::fs::read_to_string(fixture.join("src/shared/unsupported.ts")).unwrap();
+    let mut expected = Vec::new();
+    let mut code_line = 0;
+    for (i, line) in source.lines().enumerate() {
+        match line.trim_start().strip_prefix("//").map(str::trim_start).and_then(|c| c.strip_prefix("^ ")) {
+            Some(text) => expected.push((code_line, line.chars().take_while(|&c| c != '^').count(), text)),
+            None => code_line = i,
+        }
     }
-    found.sort_by_key(|line| line.split(' ').next().unwrap().parse::<u32>().unwrap());
-    let expected =
-        [(3, "$i"), (6, "$k"), (6, "end"), (9, "until"), (17, "next"), (20, "type"), (23, "$x"), (26, "nil")];
-    let expected = expected.map(|(line, name)| {
-        let message = match name {
-            "next" | "type" => "Cannot use identifier reserved for compiler internal usage.",
-            _ => "Invalid Luau identifier!",
-        };
-        format!("{line} {name}: {message} Suggestion: Give `{name}` another name.")
-    });
-    assert_eq!(found, expected);
+    let mut failures = Vec::new();
+    for d in &file.diagnostics {
+        let before = &source[..d.pos().unwrap() as usize];
+        let line = before.matches('\n').count();
+        let column = before.lines().last().filter(|_| !before.ends_with('\n')).map_or(0, |l| l.chars().count());
+        let message = flatten_diagnostic_message(*d, "\n");
+        match expected.iter().position(|&(l, c, text)| l == line && c == column && message.contains(text)) {
+            Some(i) => drop(expected.remove(i)),
+            None => failures.push(format!("not expected: {}:{} {message}", line + 1, column + 1)),
+        }
+    }
+    failures.extend(expected.iter().map(|(line, column, text)| format!("missing: {}:{} {text}", line + 1, column + 1)));
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// The JSX ordering's pure datatype constructors (`stockfix/src/shared/jsxConstructors.tsx`) recognised through the

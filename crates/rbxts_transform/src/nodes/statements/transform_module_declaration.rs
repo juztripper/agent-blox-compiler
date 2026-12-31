@@ -13,7 +13,7 @@ use crate::nodes::transform_statement_list::{ExportInfo, transform_statement_lis
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
 use crate::util::has_multiple_definitions::has_multiple_definitions;
-use crate::util::symbols::{is_symbol_mutable, is_symbol_of_value, validate_identifier};
+use crate::util::symbols::{is_symbol_mutable, is_symbol_of_value};
 use crate::util::traversal::{get_ancestor, has_declare_modifier};
 
 fn is_declaration_of_namespace(declaration: P<Node>) -> bool {
@@ -56,8 +56,6 @@ fn get_value_declaration_statement(symbol: P<Symbol>) -> Option<P<Node>> {
 fn transform_namespace(state: &mut TransformState<'_>, name: P<Node>, body: P<Node>) -> Vec<Stmt> {
     let symbol = state.checker.get_symbol_at_location_exported(name).expect("a namespace has a symbol");
 
-    validate_identifier(state, name);
-
     let name_exp = transform_identifier_defined(state, name);
 
     let mut statements = Vec::new();
@@ -78,14 +76,14 @@ fn transform_namespace(state: &mut TransformState<'_>, name: P<Node>, body: P<No
     }
 
     if body.kind() == Kind::ModuleBlock {
-        let mut exports_map: FxHashMap<P<Node>, Vec<String>> = FxHashMap::default();
+        let mut exports_map: FxHashMap<P<Node>, Vec<P<Symbol>>> = FxHashMap::default();
         for &export_symbol in module_exports.iter() {
             let original_symbol = state.checker.skip_alias(export_symbol);
             if is_symbol_of_value(original_symbol)
                 && !is_symbol_mutable(state, original_symbol)
                 && let Some(statement) = get_value_declaration_statement(export_symbol)
             {
-                exports_map.entry(statement).or_default().push(export_symbol.name().to_owned());
+                exports_map.entry(statement).or_default().push(export_symbol);
             }
         }
         let export_info = ExportInfo { id: container_id.into(), mapping: &exports_map };

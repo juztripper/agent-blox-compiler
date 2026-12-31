@@ -83,34 +83,16 @@ macro_rules! factories {
     };
 }
 
-/// rbxts-rs: factories for errors about a name (`node`), which end with it.
-macro_rules! name_factories {
-    ($($name:ident = [$($line:expr),+ $(,)?];)*) => {
-        $(
-            #[doc = concat!("roblox-ts's error `", stringify!($name), "` at the identifier `node`, with its name.")]
-            pub fn $name(node: P<Node>) -> P<Diagnostic> {
-                let rename = suggestion(&format!("Give `{}` another name.", node.text()));
-                let lines: Vec<String> = vec![$(String::from($line)),+, rename];
-                at_node(node, new_ad_hoc_message(&lines.join("\n")), Category::Error)
-            }
-        )*
-    };
-}
-
 /// `errors`
 pub mod errors {
     use super::*;
 
-    name_factories!(
+    factories!(Error:
         no_invalid_identifier = [
             "Invalid Luau identifier!",
-            "Luau identifiers must start with a letter and only contain letters, numbers, and underscores.",
-            "Reserved Luau keywords cannot be used as identifiers.",
+            "This `declare`s a global with a name that no global can have in Luau.",
+            suggestion("Declare the name that the global has at run time."),
         ];
-        no_reserved_identifier = ["Cannot use identifier reserved for compiler internal usage."];
-    );
-
-    factories!(Error:
         no_reserved_class_fields = ["Cannot use class field reserved for compiler internal usage."];
         no_class_metamethods = ["Metamethods cannot be used in class definitions!"];
         no_length_index_in_tuples = ["Cannot index member `length` in a tuple!", suggestion("Use .size() instead.")];

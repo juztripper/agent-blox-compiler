@@ -15,7 +15,6 @@ use crate::shared::diagnostics::errors;
 use crate::util::create_string_from_literal::create_string_from_value;
 use crate::util::expression_might_mutate::expression_might_mutate;
 use crate::util::has_multiple_definitions::has_multiple_definitions;
-use crate::util::symbols::validate_identifier;
 use crate::util::traversal::has_syntactic_modifier;
 
 /// `state.typeChecker.getConstantValue(member)`.
@@ -50,8 +49,6 @@ pub fn transform_enum_declaration(state: &mut TransformState<'_>, node: P<Node>)
         }
         return Vec::new();
     }
-
-    validate_identifier(state, declaration.name);
 
     let left = transform_identifier_defined(state, declaration.name);
     let is_hoisted = symbol.is_some_and(|s| state.is_hoisted.get(&s) == Some(&true));

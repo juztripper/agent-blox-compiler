@@ -26,7 +26,7 @@ use crate::nodes::statements::transform_import_declaration::transform_import_dec
 use crate::nodes::statements::transform_import_equals_declaration::transform_import_equals_declaration;
 use crate::nodes::transform_optional_chain::{ChainItem, ChainItemKind, transform_chain_item};
 use crate::util::create_import_expression::{create_import_expression_of, program_file};
-use crate::util::symbols::is_used_as_statement;
+use crate::util::symbols::{is_used_as_statement, local_identifier};
 use crate::util::traversal::{has_syntactic_modifier, skip_downwards, skip_upwards};
 use crate::util::wrap_expression_statement::wrap_expression_statement;
 
@@ -1982,7 +1982,7 @@ fn shadowed_in_constructor(site: P<Node>, name: &str) -> bool {
 /// `import type`) of the file's leading run of import declarations, whose module specifier is `specifier` as
 /// written (not another spelling of the same module). A default import and a namespace import are not reused: with
 /// `import * as M from specifier`, the plugin's import is a `local export = …` of its own, not `M.export`.
-fn find_user_import(state: &TransformState<'_>, specifier: &str, export: &str) -> Option<(P<Node>, Expr)> {
+fn find_user_import(state: &mut TransformState<'_>, specifier: &str, export: &str) -> Option<(P<Node>, Expr)> {
     for &statement in state.source_file.get().statements.nodes() {
         // the leading run of import declarations only
         if statement.kind() != Kind::ImportDeclaration {
@@ -2005,7 +2005,8 @@ fn find_user_import(state: &TransformState<'_>, specifier: &str, export: &str) -
             let name = element.name().expect("an import specifier has a name");
             let exported = element.property_name().unwrap_or(name);
             if exported.text() == export {
-                return Some((element, create::id(name.text())));
+                let symbol = element.symbol().expect("an import specifier has a symbol");
+                return Some((element, local_identifier(state, symbol, name.text())));
             }
         }
     }

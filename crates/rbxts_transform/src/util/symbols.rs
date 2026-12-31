@@ -2,13 +2,13 @@
 //! `getOriginalSymbolOfNode.ts`, `validateIdentifier.ts`, `getExtendsNode.ts`, `isUsedAsStatement.ts`,
 //! `getStatements.ts`, and `typeGuards.ts`.
 
+use rbxts_luau::{Expr, TemporaryIdentifier, create};
 use tsrs_ast::{Kind, Node, NodeFlags, Symbol, SymbolFlags};
 use tsrs_checker::Checker;
 use tsrs_core::P;
 
 use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::TransformState;
-use crate::shared::diagnostics::errors;
 use crate::util::traversal::{get_ancestor, skip_upwards};
 
 /// `isSymbolMutable`: a parameter or a `let` variable.
@@ -39,42 +39,67 @@ pub fn get_original_symbol_of_node(checker: &mut Checker, node: P<Node>) -> Opti
     Some(checker.skip_alias(symbol))
 }
 
-/// `validateIdentifier`
-pub fn validate_identifier(state: &mut TransformState<'_>, node: P<Node>) {
-    let text = node.text();
-    if !rbxts_luau::is_valid_identifier(text) {
-        state.add_diagnostic(errors::no_invalid_identifier(node));
-    } else if rbxts_luau::is_reserved_identifier(text) {
-        state.add_diagnostic(errors::no_reserved_identifier(node));
-    }
-}
-
 /// rbxts-rs: a local of this name would not be valid Luau, or would hide a global that the compiled code uses.
 fn is_usable_identifier(name: &str) -> bool {
     // roblox-ts writes `tonumber` too, but does not reserve it
     rbxts_luau::is_valid_identifier(name) && !rbxts_luau::is_reserved_identifier(name) && name != "tonumber"
 }
 
-/// rbxts-rs: when the variable that `name` declares can't have its name in Luau, the output binds a temporary instead.
-/// Call it before anything that reads the variable is transformed.
-pub fn rename_unusable_identifier(state: &mut TransformState<'_>, name: P<Node>) {
-    if name.kind() != Kind::Identifier || is_usable_identifier(name.text()) {
-        return;
-    }
-    let symbol = state.checker.get_symbol_at_location_exported(name).expect("a declared name has a symbol");
-    // a temporary's name starts with `_`, so a keyword is fine; only a catch variable can be all symbols, like `$`
-    let hint: String = name.text().chars().filter(|&c| c.is_ascii_alphanumeric() || c == '_').collect();
-    state.symbol_to_id_map.insert(symbol, temp_id(if hint.is_empty() { "error" } else { &hint }));
+/// Whether `declaration` makes a variable in the Luau of its file, which can therefore have any name there. A
+/// `declare`d one exists at run time under the name it has.
+fn declares_local(declaration: P<Node>) -> bool {
+    matches!(
+        declaration.kind(),
+        Kind::VariableDeclaration
+            | Kind::BindingElement
+            | Kind::Parameter
+            | Kind::FunctionDeclaration
+            | Kind::FunctionExpression
+            | Kind::ClassDeclaration
+            | Kind::ClassExpression
+            | Kind::EnumDeclaration
+            | Kind::ModuleDeclaration
+            | Kind::ImportClause
+            | Kind::ImportSpecifier
+            | Kind::NamespaceImport
+            | Kind::ImportEqualsDeclaration
+    ) && !declaration.flags().intersects(NodeFlags::Ambient)
 }
 
-/// rbxts-rs: the name of a loop variable that roblox-ts doesn't validate. One that Luau can't have, which crashes
-/// roblox-ts, is an error as elsewhere. One such as `type` compiles there, so it stays allowed, under another name.
-pub fn check_unvalidated_loop_name(state: &mut TransformState<'_>, name: P<Node>) {
-    if !rbxts_luau::is_valid_identifier(name.text()) {
-        validate_identifier(state, name);
-    } else {
-        rename_unusable_identifier(state, name);
+/// The variable of `symbol`, which is called `name`, in the output.
+pub fn local_identifier(state: &mut TransformState<'_>, symbol: P<Symbol>, name: &str) -> Expr {
+    match renamed_identifier(state, symbol, name) {
+        Some(id) => Expr::TemporaryIdentifier(id),
+        None => create::id(name),
     }
+}
+
+/// The temporary that stands for `symbol` in the output, if it isn't called `name` there.
+///
+/// rbxts-rs: that includes a variable whose name Luau can't have (`end`, `$value`, `größe`) or that would hide a
+/// global that the output uses (`type`, `table`, `script`). roblox-ts refuses those names (`validateIdentifier`). Here
+/// every variable with such a name is a temporary, whether the file uses the global or not, so that an edit elsewhere
+/// doesn't rename it. What others see keeps the name: exports, properties, a class's `tostring`.
+fn renamed_identifier(
+    state: &mut TransformState<'_>,
+    symbol: P<Symbol>,
+    name: &str,
+) -> Option<TemporaryIdentifier> {
+    if let Some(id) = state.symbol_to_id_map.get(&symbol) {
+        return Some(id.clone());
+    }
+    if is_usable_identifier(name) || !symbol.declarations().iter().copied().any(declares_local) {
+        return None;
+    }
+    let id = temp_id(readable_name(name));
+    state.symbol_to_id_map.insert(symbol, id.clone());
+    Some(id)
+}
+
+/// What is left of a name in the characters that Luau allows. A temporary starts with `_`, so keywords are fine.
+pub fn readable_name(name: &str) -> String {
+    let readable: String = name.chars().filter(|&c| c.is_ascii_alphanumeric() || c == '_').collect();
+    if readable.is_empty() { "name".to_owned() } else { readable }
 }
 
 /// `getExtendsNode`: the class's `extends` clause type.
