@@ -7,7 +7,7 @@ local c2 = maybeExprs and exprWrap(maybeExprs:probeExprM(2)).value
 probeTarget.x = 1
 probeTarget.x += 1
 probeTarget.x = 2
-local c3 = (exprWrap(probeTarget.x))
+local c3 = exprWrap(probeTarget.x)
 -- asked once: declined by the expression hook, then the call hook compiles the call itself
 local c4 = wrap(probeAskOnce(4))
 return {

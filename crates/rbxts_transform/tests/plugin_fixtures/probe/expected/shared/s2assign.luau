@@ -28,7 +28,7 @@ do
 		self:setAttribute("count", self.attrs.count + 1)
 		local a = self:setAttribute("count", self.attrs.count + 1, true)
 		local b = self:setAttribute("count", self.attrs.count + 1)
-		local c = (self:setAttribute("count", 5))
+		local c = self:setAttribute("count", 5)
 		local _condition = self.attrs.flag
 		self:setAttribute("flag", if _condition == nil then true else _condition)
 		self:setAttribute("count", self.attrs.count - sideEffect())

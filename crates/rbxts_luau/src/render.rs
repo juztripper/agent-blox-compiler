@@ -354,8 +354,11 @@ impl Renderer<'_> {
             }
             Stmt::Return(node) => {
                 self.write_indent();
-                self.out.push_str("return ");
-                self.list(&node.expressions);
+                self.out.push_str("return");
+                if !node.expressions.is_empty() {
+                    self.out.push(' ');
+                    self.list(&node.expressions);
+                }
                 self.out.push('\n');
             }
             Stmt::Comment(text) => self.comment(text),
@@ -558,7 +561,10 @@ impl Renderer<'_> {
                 if parens {
                     self.out.push('(');
                 }
-                self.expr(&node.left, Ctx::Binary { precedence, right: false });
+                // rbxts-rs: `(a ^ b) ^ c`, as Luau reads `a ^ b ^ c` from the right (roblox-ts drops the parentheses that
+                // no source has)
+                let associates_right = node.operator == BinaryOperator::Pow;
+                self.expr(&node.left, Ctx::Binary { precedence, right: associates_right });
                 self.out.push(' ');
                 self.out.push_str(node.operator.as_str());
                 self.out.push(' ');

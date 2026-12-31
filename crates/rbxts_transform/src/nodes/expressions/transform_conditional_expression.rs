@@ -33,6 +33,8 @@ pub fn transform_conditional_expression(state: &mut TransformState<'_>, prereqs:
     }
 
     if when_true_prereqs.statements.is_empty() && when_false_prereqs.statements.is_empty() {
+        // rbxts-rs: `if a then (if b then c else d) else e`
+        let when_true = if matches!(when_true, Expr::If(_)) { create::paren(when_true) } else { when_true };
         return create::if_expr(condition, when_true, when_false);
     }
 

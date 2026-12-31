@@ -52,7 +52,9 @@ pub fn transform_condition(state: &mut TransformState<'_>, prereqs: &mut Prereqs
     let node = skip_parentheses(node);
     let Some(operator) = condition_operator(node) else {
         let expression = transform_expression(state, prereqs, node);
-        return create_truthiness_checks(state, prereqs, expression, node);
+        let condition = create_truthiness_checks(state, prereqs, expression, node);
+        // `if (if a then b else c) then`
+        return if matches!(condition, Expr::If(_)) { create::paren(condition) } else { condition };
     };
     // the plugins' by-kind fallback, as in `transform_expression` (docs/design.md, "Plugins")
     if let Some(claimed) = crate::plugins::dispatch::claim_expression(state, prereqs, node) {

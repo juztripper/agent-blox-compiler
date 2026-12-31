@@ -40,7 +40,7 @@ local function numericLoops(n)
 	for i = 0, -19, NEGATIVE do
 		print(i)
 	end
-	for i = 0, (COUNT - 1) - 1 do
+	for i = 0, COUNT - 2 do
 		print(i)
 	end
 	do

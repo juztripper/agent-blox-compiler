@@ -1,0 +1,117 @@
+-- Compiled with roblox-ts v3.0.0
+local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
+-- Parentheses, `tostring` and tables that Luau doesn't need.
+local Early = setmetatable({
+	A = 7,
+	B = 8,
+}, {
+	__index = {
+		[7] = "A",
+		[8] = "B",
+	},
+})
+local Values = setmetatable({
+	["two words"] = 1,
+	["end"] = 1,
+	Below = -1,
+	Half = 0.5,
+	Shifted = 8,
+}, {
+	__index = {
+		[1] = "end",
+		[-1] = "Below",
+		[0.5] = "Half",
+		[8] = "Shifted",
+	},
+})
+local Mixed
+do
+	local _inverse = {}
+	Mixed = setmetatable({}, {
+		__index = _inverse,
+	})
+	Mixed.Text = "text"
+	Mixed.Number = 2
+	_inverse[2] = "Number"
+	local _value = #"abc"
+	Mixed.Computed = _value
+	_inverse[_value] = "Computed"
+end
+local function enums()
+	return { Early.B, Early[7], Values["two words"], Values[1], Values[-1], Values[0.5], Values[8], Mixed.Text, Mixed[2], Mixed[3] }
+end
+local function parentheses(a, b, c)
+	local get = function()
+		return {
+			value = a,
+			next = function()
+				return {
+					value = b,
+				}
+			end,
+		}
+	end
+	local pair = function()
+		return 1, 2
+	end
+	local none = function(value)
+		return value
+	end
+	local only = #{ (select(2, pair())), none() or 0 }
+	local numbers = { get().value, get().next().value, (a + b) * c, a + (b - c), a - b - c, (a ^ b) ^ c, a ^ (b ^ c), (-a) ^ 2, - -a, (if a > b then a else b) + 1 }
+	local truths = { (a < b) == (b < c), a ~= b, if a > b then (if b > c then 1 else 2) else 3 }
+	local _array = table.clone(numbers)
+	local _length = #_array
+	_array[_length + 1] = only
+	table.move(truths, 1, #truths, _length + 2, _array)
+	return _array
+end
+local function concatenation(count, list)
+	local text = "n" .. count + 1 .. tostring(count) .. 5 .. #list .. -count
+	text ..= count * 2
+	local missing = list[11]
+	return text .. tostring(missing)
+end
+local function returns()
+	local log = {}
+	local early = function(value)
+		if value > 1 then
+			return
+		end
+		table.insert(log, `{value}`)
+	end
+	local value = function(count)
+		if count > 1 then
+			return nil
+		end
+		return count
+	end
+	local _exp = { 1, 2, 0 }
+	for _k, _v in _exp do
+		early(_v, _k - 1, _exp)
+	end
+	for _, item in { 5, 6 } do
+		table.insert(log, `{item}`)
+	end
+	local guarded = function()
+		local _exitType, _returns = TS.try(function()
+			if #log > 0 then
+				return TS.TRY_RETURN, table.pack(nil)
+			end
+		end, nil, function()
+			table.insert(log, "finally")
+		end)
+		if _exitType then
+			return unpack(_returns, 1, _returns.n)
+		end
+		table.insert(log, "never")
+	end
+	guarded()
+	return { table.concat(log, " "), value(1), value(2) == nil, early(9) == nil }
+end
+return {
+	enums = enums,
+	parentheses = parentheses,
+	concatenation = concatenation,
+	returns = returns,
+}

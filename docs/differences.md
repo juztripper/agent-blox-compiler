@@ -63,6 +63,11 @@ Errors about unsupported syntax, such as `#name`, getters or regular expressions
 - `part?.Name` is `part and part.Name`, and `part?.Destroy()` is `if part then part:Destroy() end`. A receiver that is no
   variable gets one, named after what it holds: `local _humanoid = character and character.humanoid`. Where it can be
   `false`, it is compared with `nil`. roblox-ts nests `if` statements around one variable that holds each value in turn.
+- Parentheses are written where Luau needs them, not wherever the TypeScript has them: `part:FindFirstChild("A"):Destroy()`.
+  Those around a call that make one value of several stay.
+- An enum with known values is one table: `setmetatable({ Red = 0 }, { __index = { [0] = "Red" } })`.
+- `return;` in a function that returns nothing is `return`, and `"a" + (n + 1)` is `"a" .. n + 1`. A variable still gets
+  its `tostring`, because it can be `nil`.
 - `const ids = list.map(…)` builds `ids`, instead of `_newValue` with `local ids = _newValue` after it, unless something
   in between has that name.
 - `{ name, ids: list.map(…) }` stays one table: the loop goes before it. Only where that could change the fields before

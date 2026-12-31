@@ -92,7 +92,7 @@ local function conditional(some)
 		end
 		return unpack(_value)
 	end), count(function()
-		local _value = (some and { pair() }) or nil
+		local _value = some and { pair() } or nil
 		if _value == nil then
 			return nil
 		end
@@ -149,13 +149,13 @@ end
 -- how an iterator of several values ends
 local function iterator()
 	local i = 0
-	local read = (function()
+	local read = function()
 		i += 1
 		if i > 3 then
 			return nil
 		end
 		return i, `v{i}`
-	end)
+	end
 	local log = {}
 	for index, value in read do
 		table.insert(log, `{index} {value}`)

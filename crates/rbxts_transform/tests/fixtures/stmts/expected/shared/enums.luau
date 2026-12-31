@@ -1,37 +1,33 @@
 -- Compiled with roblox-ts v3.0.0
 -- Enums: roblox-ts tests' enum.spec.ts (without its object literal case), plus hand-written cases.
 -- Basic enum test
-local Fruits
-do
-	local _inverse = {}
-	Fruits = setmetatable({}, {
-		__index = _inverse,
-	})
-	Fruits.Apple = 0
-	_inverse[0] = "Apple"
-	Fruits.Orange = 1
-	_inverse[1] = "Orange"
-	Fruits.Pear = 2
-	_inverse[2] = "Pear"
-	Fruits["$"] = 3
-	_inverse[3] = "$"
-end
+local Fruits = setmetatable({
+	Apple = 0,
+	Orange = 1,
+	Pear = 2,
+	["$"] = 3,
+}, {
+	__index = {
+		[0] = "Apple",
+		[1] = "Orange",
+		[2] = "Pear",
+		[3] = "$",
+	},
+})
 -- Numeric enum test
-local Breads
-do
-	local _inverse = {}
-	Breads = setmetatable({}, {
-		__index = _inverse,
-	})
-	Breads.White = 5
-	_inverse[5] = "White"
-	Breads.Wheat = 6
-	_inverse[6] = "Wheat"
-	Breads.Pumpernickel = 7
-	_inverse[7] = "Pumpernickel"
-	Breads["$"] = 8
-	_inverse[8] = "$"
-end
+local Breads = setmetatable({
+	White = 5,
+	Wheat = 6,
+	Pumpernickel = 7,
+	["$"] = 8,
+}, {
+	__index = {
+		[5] = "White",
+		[6] = "Wheat",
+		[7] = "Pumpernickel",
+		[8] = "$",
+	},
+})
 -- String enums
 local Soups = {
 	Tomato = "TOMATO",
@@ -56,55 +52,49 @@ do
 	_inverse[_value] = "value"
 end
 -- hand-written: mixed values, references between members, negative and fractional values, quoted names
-local Mixed
-do
-	local _inverse = {}
-	Mixed = setmetatable({}, {
-		__index = _inverse,
-	})
-	Mixed.A = 1
-	_inverse[1] = "A"
-	Mixed.B = 2
-	_inverse[2] = "B"
-	Mixed.C = "c"
-	Mixed.D = -3
-	_inverse[-3] = "D"
-	Mixed.E = 0.5
-	_inverse[0.5] = "E"
-	Mixed["quoted name"] = 7
-	_inverse[7] = "quoted name"
-	Mixed.F = 2
-	_inverse[2] = "F"
-	Mixed.G = 14
-	_inverse[14] = "G"
-	Mixed.H = -2
-	_inverse[-2] = "H"
-end
-local Exported
-do
-	local _inverse = {}
-	Exported = setmetatable({}, {
-		__index = _inverse,
-	})
-	Exported.One = 1
-	_inverse[1] = "One"
-	Exported.Two = 2
-	_inverse[2] = "Two"
-end
+local Mixed = setmetatable({
+	A = 1,
+	B = 2,
+	C = "c",
+	D = -3,
+	E = 0.5,
+	["quoted name"] = 7,
+	F = 2,
+	G = 14,
+	H = -2,
+}, {
+	__index = {
+		[1] = "A",
+		[-3] = "D",
+		[0.5] = "E",
+		[7] = "quoted name",
+		[2] = "F",
+		[14] = "G",
+		[-2] = "H",
+	},
+})
+local Exported = setmetatable({
+	One = 1,
+	Two = 2,
+}, {
+	__index = {
+		[1] = "One",
+		[2] = "Two",
+	},
+})
 local Later
 local function readLater()
 	return Later.First + Later.Second
 end
-do
-	local _inverse = {}
-	Later = setmetatable({}, {
-		__index = _inverse,
-	})
-	Later.First = 10
-	_inverse[10] = "First"
-	Later.Second = 11
-	_inverse[11] = "Second"
-end
+Later = setmetatable({
+	First = 10,
+	Second = 11,
+}, {
+	__index = {
+		[10] = "First",
+		[11] = "Second",
+	},
+})
 local function useConstNumbers()
 	return 1 + 2
 end

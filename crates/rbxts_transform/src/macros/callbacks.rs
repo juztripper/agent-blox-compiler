@@ -120,7 +120,7 @@ fn is_small(function: &FunctionExpression) -> bool {
     for value in last.iter().flat_map(|last| &last.expressions) {
         walk(LuauNode::Expr(value), &mut state, false);
     }
-    state.fits && state.nodes <= SMALL && last.is_none_or(|last| last.expressions.len() == 1)
+    state.fits && state.nodes <= SMALL && last.is_none_or(|last| last.expressions.len() <= 1)
 }
 
 fn is_reference(expression: &Expr, id: &AnyIdentifier) -> bool {

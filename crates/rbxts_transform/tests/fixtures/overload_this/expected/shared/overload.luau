@@ -6,7 +6,7 @@ local function over(cb)
 end
 over(function() end)
 over(function() end)
-over((function() end))
+over(function() end)
 -- the first overload takes it: `this: Foo`
 local function first(cb)
 end
@@ -35,7 +35,6 @@ end
 gen(1, function() end)
 -- a spread argument
 local function spr(cb, ...)
-	local rest = { ... }
 end
 local nums = { 1, 2 }
 spr(function() end, unpack(nums))

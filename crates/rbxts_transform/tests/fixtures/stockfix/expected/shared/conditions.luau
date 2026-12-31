@@ -47,7 +47,7 @@ local function truth(count, name, flag)
 	if not flag then
 		see("m")
 	end
-	local _value_3 = if flag == nil then (if count ~= 0 and count == count and count then name else count) else flag
+	local _value_3 = if flag == nil then if count ~= 0 and count == count and count then name else count else flag
 	if _value_3 ~= 0 and _value_3 == _value_3 and _value_3 ~= "" and _value_3 then
 		see("n")
 	end

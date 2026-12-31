@@ -21,7 +21,7 @@ local o2 = {
 	x = _field,
 	y = 2,
 }
-local b1 = "x" .. tostring(1)
+local b1 = "x" .. 1
 local b2 = 1 + sideEffect()
 return {
 	o1 = o1,

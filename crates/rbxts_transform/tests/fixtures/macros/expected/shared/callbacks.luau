@@ -120,7 +120,7 @@ end
 -- a callback that has to stay a function: it leaves early, writes to its parameter, or takes the list
 local _arg0 = function(item)
 	if item.left > 1 then
-		return nil
+		return
 	end
 	use(item)
 end

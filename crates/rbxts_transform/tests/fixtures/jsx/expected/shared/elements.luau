@@ -60,19 +60,19 @@ local host = React.createElement("textlabel", {
 local component = React.createElement(Button, {
 	Text = "press",
 })
-local componentWithChildren = (React.createElement(Button, {
+local componentWithChildren = React.createElement(Button, {
 	Text = "outer",
 }, React.createElement("textlabel", {
 	Text = "inner",
-})))
+}))
 local dotted = React.createElement(Components.Panel, {
 	Title = "panel",
 })
-local nested = (React.createElement("screengui", nil, React.createElement("frame", {
+local nested = React.createElement("screengui", nil, React.createElement("frame", {
 	Size = 1,
 }, React.createElement("textlabel", {
 	Text = "deep",
-}))))
+})))
 -- attributes
 local booleanAttribute = React.createElement("textbutton", {
 	AutoButtonColor = true,
@@ -146,9 +146,9 @@ local spreadMaybeCall = React.createElement("frame", _attributes_3)
 local _attributes_4 = {
 	ZIndex = 2,
 }
-local _attribute_1 = (enabled and {
+local _attribute_1 = enabled and {
 	LayoutOrder = 3,
-})
+}
 if _attribute_1 then
 	for _k, _v in _attribute_1 do
 		_attributes_4[_k] = _v
@@ -168,13 +168,13 @@ local spreadObject = React.createElement("frame", setmetatable(table.clone({
 	Size = 1,
 }), nil))
 -- children
-local keyedChildren = (React.createElement("frame", nil, React.createElement("textlabel", {
+local keyedChildren = React.createElement("frame", nil, React.createElement("textlabel", {
 	Key = "First",
 	Text = "1",
 }), React.createElement("textlabel", {
 	Key = "Second",
 	Text = "2",
-})))
+}))
 local arrayChild = React.createElement("frame", nil, elements)
 local spreadChild = React.createElement("frame", nil, unpack(elements))
 local _exp = React.createElement("textlabel", {
@@ -189,8 +189,8 @@ for _k, item in items do
 	})
 end
 -- ▲ ReadonlyArray.map ▲
-local mixedChildren = (React.createElement("frame", nil, _exp, _newValue, unpack(elements)))
-local emptyExpressions = (React.createElement("frame", nil, React.createElement("textlabel")))
+local mixedChildren = React.createElement("frame", nil, _exp, _newValue, unpack(elements))
+local emptyExpressions = React.createElement("frame", nil, React.createElement("textlabel"))
 local _original_2 = counter
 counter += 1
 local _exp_1 = React.createElement("textlabel", {
@@ -199,25 +199,25 @@ local _exp_1 = React.createElement("textlabel", {
 local _exp_2 = getName()
 local _original_3 = counter
 counter += 1
-local childPrereqs = (React.createElement("frame", {
+local childPrereqs = React.createElement("frame", {
 	Size = 1,
 }, _exp_1, _exp_2, React.createElement("textlabel", {
 	LayoutOrder = _original_3,
-})))
+}))
 local childValue = React.createElement("frame", nil, label)
 -- fragments
 local emptyFragment = React.createElement(React.Fragment)
-local fragment = (React.createElement(React.Fragment, nil, React.createElement("frame"), React.createElement("textlabel", {
+local fragment = React.createElement(React.Fragment, nil, React.createElement("frame"), React.createElement("textlabel", {
 	Text = "two",
-})))
+}))
 local _original_4 = counter
 counter += 1
-local fragmentPrereqs = (React.createElement(React.Fragment, nil, React.createElement("frame", {
+local fragmentPrereqs = React.createElement(React.Fragment, nil, React.createElement("frame", {
 	LayoutOrder = _original_4,
-})))
-local keyedFragment = (React.createElement(React.Fragment, {
+}))
+local keyedFragment = React.createElement(React.Fragment, {
 	Key = "keyed",
-}, React.createElement("frame")))
+}, React.createElement("frame"))
 return {
 	Button = Button,
 	List = List,

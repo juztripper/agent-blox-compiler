@@ -99,7 +99,7 @@ local function assignments()
 	y = result2.y
 	local result3 = obj
 	x = result3.x
-	local empty = (obj.list)
+	local empty = obj.list
 	local emptyObject = obj
 	-- nested patterns and defaults
 	local n0 = 0

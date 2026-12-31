@@ -53,7 +53,7 @@ local function notChain()
 end
 local function wrapped()
 	local _result = get("a")
-	local target = (_result and _result.b)
+	local target = _result and _result.b
 	local r1 = target
 	local _result_1 = get("b")
 	local other = _result_1 and _result_1.b

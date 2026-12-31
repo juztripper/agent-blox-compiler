@@ -23,15 +23,13 @@ do
 		return "table's"
 	end
 end
-local _error
-do
-	local _inverse = {}
-	_error = setmetatable({}, {
-		__index = _inverse,
-	})
-	_error["while"] = 4
-	_inverse[4] = "while"
-end
+local _error = setmetatable({
+	["while"] = 4,
+}, {
+	__index = {
+		[4] = "while",
+	},
+})
 exports.next = 5
 local bump = function()
 	exports.next += 1

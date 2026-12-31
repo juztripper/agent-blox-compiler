@@ -13,7 +13,7 @@ for _v in names do
 end
 local _arg0_1 = function(name)
 	if name == "a" then
-		return nil
+		return
 	end
 	print(name)
 end

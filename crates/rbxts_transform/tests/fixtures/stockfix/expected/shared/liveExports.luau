@@ -15,7 +15,7 @@ local function live()
 	local before = { _liveModule.count, _liveModule.default, _liveModule.read() }
 	local _exp = _liveModule.count
 	change()
-	local text = `{_exp}{(_liveModule.count)}`
+	local text = `{_exp}{_liveModule.count}`
 	local _array = table.clone(before)
 	local _length = #_array
 	_array[_length + 1] = text

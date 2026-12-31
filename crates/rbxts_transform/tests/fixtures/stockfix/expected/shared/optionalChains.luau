@@ -82,7 +82,7 @@ local function statements(isThere)
 	if _whisper_1 then
 		_whisper_1()
 	end
-	local _result = (if isThere then log else nil)
+	local _result = if isThere then log else nil
 	if _result then
 		-- ▼ Array.push ▼
 		table.insert(_result, "a")
@@ -122,9 +122,9 @@ local function assignedInBetween()
 	end
 	local _list = list
 	local second = _list and _list[drop() + 1]
-	local call = (function(n)
+	local call = function(n)
 		return n
-	end)
+	end
 	local clear = function()
 		call = nil
 		return 5
