@@ -77,6 +77,6 @@ pub fn object_accessor(
         return ObjectAccess { key, value };
     }
 
-    let key = add_one_if_array_type(state, receiver_type, key);
+    let key = add_one_if_array_type(state, name, receiver_type, key);
     ObjectAccess { value: create::computed_index(parent_id, key.clone()), key }
 }

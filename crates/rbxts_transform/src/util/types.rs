@@ -204,9 +204,22 @@ pub fn is_array_type(state: &mut TransformState<'_>, t: P<Type>) -> bool {
         symbol_names::ARRAY,
         symbol_names::READ_VOXELS_ARRAY,
         symbol_names::TEMPLATE_STRINGS_ARRAY,
+        // rbxts-rs: roblox-ts reads `list[0]` of an `ArrayLike` at 0
+        symbol_names::ARRAY_LIKE,
     ]
     .iter()
     .any(|name| symbol == Some(mm.get_symbol_or_throw(name)))
+}
+
+/// rbxts-rs: a union of arrays and types that are none.
+pub fn is_mixed_array_type(state: &mut TransformState<'_>, t: P<Type>) -> bool {
+    let t = constraint_or_self(state, t);
+    if !t.flags().intersects(TypeFlags::Union) {
+        return false;
+    }
+    let types = types_of(t);
+    types.iter().any(|&t| is_definitely_type(state, t, &[&is_array_type]))
+        && types.iter().any(|&t| !is_possibly_type(state, t, &[&is_array_type, &is_undefined_type]))
 }
 
 fn symbol_is_one_of(state: &TransformState<'_>, t: P<Type>, names: &[&str]) -> bool {

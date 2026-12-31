@@ -93,7 +93,7 @@ pub fn transform_element_access_expression_inner(
     }
 
     if delete {
-        let index = add_one_if_array_type(state, receiver_type, index);
+        let index = add_one_if_array_type(state, node, receiver_type, index);
         prereqs.push(create::assignment(
             create::computed_index(convert_to_indexable_expression(expression), index),
             AssignmentOperator::Assign,
@@ -118,7 +118,7 @@ pub fn transform_element_access_expression_inner(
         });
     }
 
-    let index = add_one_if_array_type(state, receiver_type, index);
+    let index = add_one_if_array_type(state, node, receiver_type, index);
     let mut access = create::computed_index(convert_to_indexable_expression(expression), index);
     try_mark_builtin_member(state, node, &mut access);
     access

@@ -107,7 +107,8 @@
 //!   `tests/error_fixtures/jsx_entity` holds an input stock roblox-ts crashes on, which rbxts-rs reports as errors
 //!   (outside `tests/fixtures`, whose builds must succeed), and `tests/error_fixtures/binding_names` the names of loop
 //!   variables that roblox-ts crashes on.
-//!   `tests/error_fixtures/tuple_mistakes` the mistakes with a `LuaTuple` that stay errors.
+//!   `tests/error_fixtures/tuple_mistakes` the mistakes with a `LuaTuple` that stay errors,
+//!   and `mixed_array_index` reads of what may be an array or not, which roblox-ts compiles for one of the two.
 //! - `transform_order`: imports, a triple-slash reference, a module augmentation, an ambient module import, a
 //!   module file augmenting that ambient module, pattern ambient modules and an ambient module shadowing a file, whose files roblox-ts transforms in another order than the program's; [`transform_order`] also checks that order
 //!   (`order.txt`, stock roblox-ts's `getChangedSourceFiles`).
@@ -675,6 +676,19 @@ fn stockfix_tuple_mistakes() {
             format!("27 $tuple(1, 2): {macro_place}"),
             format!("27 $tuple(3, 4): {macro_place}"),
         ]
+    );
+}
+
+/// Reading, writing, deleting and destructuring what may be an array (from 1) or another object (keys as they are).
+#[test]
+fn stockfix_mixed_array_index() {
+    let Some(found) = reported_errors("mixed_array_index", "indexes.ts") else { return };
+    let found: Vec<&str> = found.iter().map(|error| error.split(" Suggestion: ").next().unwrap()).collect();
+    let error = "Cannot index a value that is either an array or another object!";
+    assert_eq!(
+        found,
+        ["4 value[1]", "5 value[1]", "6 value[2]", "7 0", "8 (value as typeof value | undefined)?.[0]"]
+            .map(|e| format!("{e}: {error}"))
     );
 }
 

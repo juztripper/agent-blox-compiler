@@ -288,7 +288,7 @@ pub(crate) fn transform_element_call_access(
         None => {
             let receiver_type = state.get_type(access.expression);
             let receiver_type = state.checker.get_non_optional_type(receiver_type);
-            PropertyKey::Index(add_one_if_array_type(state, receiver_type, argument_exp))
+            PropertyKey::Index(add_one_if_array_type(state, expression, receiver_type, argument_exp))
         }
     };
     (base_expression, key)

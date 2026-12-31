@@ -316,6 +316,12 @@ pub mod errors {
                 "Use an ordinary tuple for stored data, e.g. [number, number] | undefined, or put the union inside LuaTuple for multiple returns.",
             ),
         ];
+        no_mixed_array_index = [
+            "Cannot index a value that is either an array or another object!",
+            suggestion(
+                "Arrays start at 1 in Luau, objects have the key as it is, so the type has to say which one it is: `(value as Array<T>)[i]`.",
+            ),
+        ];
         no_mixed_string_index = [
             "Cannot index a type containing both strings and other types!",
             suggestion("Narrow the value to a string or a non-string type before indexing."),
