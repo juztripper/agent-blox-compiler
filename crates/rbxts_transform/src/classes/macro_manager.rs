@@ -14,7 +14,7 @@ use crate::macros::types::{CallMacro, ConstructorMacro, IdentifierMacro, Macro, 
 use crate::macros::{CALL_MACROS, CONSTRUCTOR_MACROS, IDENTIFIER_MACROS, PROPERTY_CALL_MACROS};
 use crate::util::traversal::skip_upwards;
 
-const TYPES_NOTICE: &str = "\nYou may need to update your @rbxts/compiler-types!";
+const TYPES_NOTICE: &str = "\nYou may need to update your @rbxts/compiler-types or @rbxts/types!";
 
 /// `SYMBOL_NAMES`
 pub mod symbol_names {
@@ -130,6 +130,10 @@ const MACRO_ONLY_CLASSES: &[&str] = &[
     symbol_names::STRING,
 ];
 
+/// The interfaces of @rbxts/types and Luau whose operators are methods here (`position.add(offset)`).
+const OPERATOR_CLASSES: &[&str] =
+    &["CFrame", "UDim", "UDim2", "Vector2", "Vector2int16", "Vector3", "Vector3int16", "vector", "Number"];
+
 fn project_error(message: String) -> ProjectError {
     ProjectError::new(message + TYPES_NOTICE)
 }
@@ -211,7 +215,13 @@ impl MacroManager {
         }
 
         for &(class_name, methods) in PROPERTY_CALL_MACROS {
-            let symbol = get_global_symbol_by_name_or_throw(checker, class_name, SymbolFlags::Interface)?;
+            // rbxts-rs: an older @rbxts/types has fewer of these methods. Nothing can call one that it doesn't declare, so
+            // its macro is left out instead of refusing the project.
+            let can_be_missing = OPERATOR_CLASSES.contains(&class_name);
+            let symbol = match get_global_symbol_by_name_or_throw(checker, class_name, SymbolFlags::Interface) {
+                Err(_) if can_be_missing => continue,
+                symbol => symbol?,
+            };
             let mut method_map: FxHashMap<&'static str, P<Symbol>> = FxHashMap::default();
             for &declaration in symbol.declarations() {
                 if declaration.kind() != Kind::InterfaceDeclaration {
@@ -229,9 +239,13 @@ impl MacroManager {
                 }
             }
             for &(method_name, transform) in methods {
-                let method_symbol = method_map.get(method_name).copied().ok_or_else(|| {
-                    project_error(format!("MacroManager could not find method for {class_name}.{method_name}"))
-                })?;
+                let Some(&method_symbol) = method_map.get(method_name) else {
+                    if can_be_missing {
+                        continue;
+                    }
+                    let message = format!("MacroManager could not find method for {class_name}.{method_name}");
+                    return Err(project_error(message));
+                };
                 // rbxts-rs: the name is kept for plugins (`Array.push`); roblox-ts only stores the function
                 let name = property_call_macro_name(class_name, method_name);
                 manager.property_call_macros.insert(method_symbol, Macro { name, transform });

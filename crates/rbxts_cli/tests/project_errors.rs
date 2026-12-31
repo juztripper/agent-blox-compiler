@@ -189,3 +189,22 @@ fn a_project_path_that_does_not_exist() {
         project.fails(&["-p", path], &expected);
     }
 }
+
+/// Types from before `vector` had methods. Nothing can call what they don't declare, so there is nothing to refuse.
+#[test]
+fn an_older_rbxts_types_builds() {
+    let Some(node_modules) = node_modules_or_skip("project_errors::an_older_rbxts_types_builds") else { return };
+    let root = TempDir::new("project-errors-older-types");
+    copy_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/include_game"), root.path());
+    copy_dir(&node_modules.join("@rbxts/types"), &root.path().join("node_modules/@rbxts/types"));
+    copy_dir(&node_modules.join("@rbxts/compiler-types"), &root.path().join("node_modules/@rbxts/compiler-types"));
+    let project = Project { root };
+    let methods = "node_modules/@rbxts/types/include/macro_math.d.ts";
+    let text = std::fs::read_to_string(project.at(methods)).unwrap();
+    let vector = text.find("interface vector {").expect("the methods of `vector`");
+    project.write(methods, text[..vector].trim_end_matches("declare "));
+    project.write("src/math.ts", "export const sum = (a: Vector3, b: Vector3) => a.add(b);\n");
+    assert_eq!(project.run(&[]), (0, String::new()));
+    let luau = std::fs::read_to_string(project.at("out/math.luau")).unwrap();
+    assert!(luau.contains("return a + b"), "{luau}");
+}
