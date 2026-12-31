@@ -261,6 +261,9 @@ struct Builder {
     config_stack: Vec<String>,
     /// The same files as written, for error messages.
     config_paths: Vec<String>,
+    /// rbxts-rs: the folder read is one of packages. A project file in it that can't be read is a warning: Rojo reads
+    /// it only when the project mounts the package, and then the project's own resolver reports it.
+    is_packages: bool,
 }
 
 /// Whether a directory entry is a file or a directory, following links as `fs.statSync(fs.realpathSync(p))` does.
@@ -310,7 +313,10 @@ impl RojoResolver {
     pub fn synthetic(base_path: &str) -> Result<RojoResolver, RojoError> {
         let mut tree = Map::new();
         tree.insert("$path".into(), Value::String(base_path.into()));
-        Self::from_tree(base_path, &Value::Object(tree), &[])
+        let mut b = Builder::new(&[]);
+        b.is_packages = true;
+        b.parse_tree(base_path, "", &Value::Object(tree), true)?;
+        Ok(b.finish())
     }
 
     /// [`RojoResolver::synthetic`] for the output folder of the project itself.
@@ -544,6 +550,7 @@ impl Builder {
             search_stack: Vec::new(),
             config_stack: Vec::new(),
             config_paths: Vec::new(),
+            is_packages: false,
         }
     }
 
@@ -585,8 +592,17 @@ impl Builder {
             self.warnings.push(format!("RojoResolver: Path does not exist \"{rojo_config_file_path}\""));
             return Ok(());
         };
-        let text = recorded::read_to_string(&file).map_err(|e| io_error("cannot read", &file, &e))?;
-        let config = parse_jsonc(&text).map_err(|e| RojoError(format!("invalid JSON in \"{file}\": {e}")))?;
+        let config = recorded::read_to_string(&file)
+            .map_err(|e| io_error("cannot read", &file, &e))
+            .and_then(|text| parse_jsonc(&text).map_err(|e| RojoError(format!("invalid JSON in \"{file}\": {e}"))));
+        let config = match config {
+            Ok(config) => config,
+            Err(error) if self.is_packages => {
+                self.warnings.push(format!("RojoResolver: {error}"));
+                return Ok(());
+            }
+            Err(error) => return Err(error),
+        };
         match validate_rojo_config(&config) {
             Ok(()) => {
                 let key = rojo_config_file_path.to_lowercase();
@@ -942,6 +958,22 @@ mod tests {
             assert!(validate_rojo_config(&config).is_ok());
             assert!(RojoResolver::from_tree("/p", &config["tree"], &[]).is_ok());
         }
+    }
+
+    /// Such as one in a package's own tests. A project that mounts the package reports it.
+    #[test]
+    fn a_broken_project_file_in_a_package_stops_nothing() {
+        let dir = std::env::temp_dir().join(format!("rbxts-rs-rojo-broken-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let at = |path: &str| nodepath::resolve(&[&dir.to_string_lossy(), path]);
+        fs::create_dir_all(at("@rbxts/package/tests")).unwrap();
+        fs::write(at("@rbxts/package/tests/default.project.json"), "{ \"name\": ").unwrap();
+        fs::write(at("default.project.json"), r#"{ "name": "x", "tree": { "$path": "@rbxts" } }"#).unwrap();
+        let resolver = RojoResolver::synthetic(&at("@rbxts")).unwrap();
+        assert_eq!(resolver.get_rbx_path_from_file_path(&at("@rbxts/package/a.luau")).unwrap(), ["package", "a"]);
+        assert_eq!(resolver.warnings().len(), 1);
+        assert!(RojoResolver::from_path(&at("default.project.json"), &[]).is_err());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
