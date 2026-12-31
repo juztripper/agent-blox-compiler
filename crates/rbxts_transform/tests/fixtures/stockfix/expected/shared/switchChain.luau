@@ -93,6 +93,8 @@ local function conditions(n, text)
 		return "far"
 	elseif (text or "x") == "x" then
 		return "x"
+	elseif n ~= 0 and n == n and n and not (text ~= "" and text) then
+		return "empty"
 	end
 	return "none"
 end

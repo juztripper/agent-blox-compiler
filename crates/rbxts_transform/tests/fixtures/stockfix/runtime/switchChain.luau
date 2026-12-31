@@ -22,6 +22,8 @@ return {
 		{ call = "conditions", args = { -1 }, label = "(-1)", expect = "far" },
 		{ call = "conditions", args = { 1 }, label = "(1)", expect = "x" },
 		{ call = "conditions", args = { 1, "a" }, label = "(1, a)", expect = "none" },
+		{ call = "conditions", args = { 1, "" }, label = "(1, empty)", expect = "empty" },
+		{ call = "conditions", args = { 0, "" }, label = "(0, empty)", expect = "none" },
 		{ call = "shared", args = { 1 }, label = "(1)", expect = { "one 2" } },
 		{ call = "shared", args = { 2 }, label = "(2)", expect = { "two 2" } },
 		{ call = "shared", args = { 3 }, label = "(3)", expect = { "three" } },

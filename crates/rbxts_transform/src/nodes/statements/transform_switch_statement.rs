@@ -11,6 +11,7 @@ use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::statements::transform_continue_statement::create_continue;
+use crate::nodes::transform_condition::transform_condition;
 use crate::nodes::transform_statement_list::{transform_body, transform_ordered_statements, transform_statement_list};
 use crate::plugins::live::{Extra, LiveFrame};
 use crate::util::create_hoist_declaration::create_hoist_declaration;
@@ -330,22 +331,23 @@ fn transform_case_clause_expression(
     fall_through_flag_id: &TemporaryIdentifier,
     can_fall_through_to: bool,
 ) -> CaseClauseExpression {
-    let mut case_prereqs = Prereqs::new();
-    let label = transform_expression(state, &mut case_prereqs, case_clause_expression);
-    let mut prereq_statements = case_prereqs.statements;
-
-    // rbxts-rs: roblox-ts stores a label that could have an effect in `_caseValue` first. The operand is a copy, or can't
-    // be changed by a label, so it can be compared in place
+    // switch (true) { case x > 5: … }
     let is_condition = matches!(switch_expression, Expr::True) && {
         let label_type = state.get_type(case_clause_expression);
         is_definitely_type(state, label_type, &[&is_boolean_type])
     };
-    let mut condition = if is_condition {
-        // switch (true) { case x > 5: … }
-        label
+    let mut case_prereqs = Prereqs::new();
+    let label = if is_condition {
+        transform_condition(state, &mut case_prereqs, case_clause_expression)
     } else {
-        create::binary(switch_expression.clone(), BinaryOperator::Eq, label)
+        transform_expression(state, &mut case_prereqs, case_clause_expression)
     };
+    let mut prereq_statements = case_prereqs.statements;
+
+    // rbxts-rs: roblox-ts stores a label that could have an effect in `_caseValue` first. The operand is a copy, or can't
+    // be changed by a label, so it can be compared in place
+    let mut condition =
+        if is_condition { label } else { create::binary(switch_expression.clone(), BinaryOperator::Eq, label) };
 
     if can_fall_through_to {
         let fall_through_flag = Expr::TemporaryIdentifier(fall_through_flag_id.clone());

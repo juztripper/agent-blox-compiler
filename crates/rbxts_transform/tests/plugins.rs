@@ -1263,7 +1263,8 @@ fn declining_or_lowering_as_roblox_ts_changes_no_output() {
         ["decline-all", "identity-expr", "identity-call", "identity-key", "identity-assign", "identity-fallback"];
     // a plugin that lowers the `a && b` of a condition itself gets the value of it, and the compiler checks that; without
     // one, `a` and `b` are checked by themselves
-    let has_logical_conditions = ["loops/forStatements", "stockfix/conditions", "stockfix/logical"];
+    let has_logical_conditions =
+        ["loops/forStatements", "stockfix/conditions", "stockfix/logical", "stockfix/switchChain"];
     for area in areas {
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(area);
         let names: Vec<String> = std::fs::read_dir(&fixture)

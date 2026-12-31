@@ -98,6 +98,8 @@ export function conditions(n: number, text?: string) {
 			return "far";
 		case (text ?? "x") === "x":
 			return "x";
+		case !!n && !text:
+			return "empty";
 	}
 	return "none";
 }
