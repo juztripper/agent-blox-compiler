@@ -14,13 +14,12 @@ local function block(flag)
 	return { u, u }
 end
 local function caught()
-	local _exitType, _returns = TS.try(function()
+	local _success, _error = pcall(function()
 		error("x")
-	end, function(u)
-		return TS.TRY_RETURN, table.pack({ u, u_1 })
 	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
+	if not _success then
+		local u = _error
+		return { u, u_1 }
 	end
 	return nil
 end

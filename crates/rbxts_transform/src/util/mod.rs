@@ -17,6 +17,7 @@ pub mod create_spread_loop;
 pub mod create_string_from_literal;
 pub mod create_string_index_expression;
 pub mod create_truthiness_checks;
+pub mod early_exits;
 pub mod ensure_transform_order;
 pub mod evaluation;
 pub mod expression_chain;

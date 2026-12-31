@@ -6,49 +6,11 @@
 //! leaves the loop does not close it.
 
 use rbxts_luau::{Expr, TemporaryIdentifier, create};
-use tsrs_ast::{Kind, Node};
+use tsrs_ast::Node;
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
-
-/// Whether the body of a loop has statements that leave the loop.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct EarlyExits {
-    /// A `break` of this loop.
-    pub breaks: bool,
-    /// A `return` of the function around it.
-    pub returns: bool,
-}
-
-impl EarlyExits {
-    /// The exits in `body`, the statement of a loop.
-    pub fn of(body: P<Node>) -> EarlyExits {
-        let mut exits = EarlyExits::default();
-        exits.visit(body, true);
-        exits
-    }
-
-    fn visit(&mut self, node: P<Node>, breaks_loop: bool) {
-        let mut breaks_loop = breaks_loop;
-        match node.kind() {
-            Kind::BreakStatement => self.breaks |= breaks_loop,
-            Kind::ReturnStatement => self.returns = true,
-            Kind::SwitchStatement => breaks_loop = false,
-            _ if tsrs_ast::is_iteration_statement(node, false) => breaks_loop = false,
-            _ if tsrs_ast::is_function_like(Some(node)) => return,
-            _ => {}
-        }
-        node.for_each_child(&mut |child| {
-            self.visit(child, breaks_loop);
-            false
-        });
-    }
-
-    /// The loop needs its iterator to close it.
-    pub fn any(self) -> bool {
-        self.breaks || self.returns
-    }
-}
+use crate::util::is_blocked_by_try_statement::try_around_return;
 
 /// `TS.close(_iterator)`
 pub fn close_generator(state: &mut TransformState<'_>, node: P<Node>, iterator: TemporaryIdentifier) -> Expr {
@@ -56,12 +18,16 @@ pub fn close_generator(state: &mut TransformState<'_>, node: P<Node>, iterator: 
 }
 
 /// What a `return` at `node` returns, when it leaves loops over generators that `node` is in: the values, passed
-/// through a `TS.close` for each loop, from the inner to the outer. A try statement's block is a function, so there the
-/// loops inside it are left, and the ones around it when the try statement itself returns.
+/// through a `TS.close` for each loop, from the inner to the outer. In a block of a try statement that is a function, only
+/// the loops inside the block: the ones around the try statement are left when it returns itself.
 pub fn close_loops_around(state: &mut TransformState<'_>, node: P<Node>, mut values: Vec<Expr>) -> Vec<Expr> {
+    if state.generator_loops.is_empty() {
+        return values;
+    }
+    let end = try_around_return(node);
     let mut current = Some(node);
     while let Some(ancestor) = current
-        && ancestor.kind() != Kind::TryStatement
+        && Some(ancestor) != end
         && !tsrs_ast::is_function_like(Some(ancestor))
     {
         if let Some(iterator) = state.generator_loops.get(&ancestor).cloned() {

@@ -93,13 +93,13 @@ local function inTry()
 						break
 					end
 					local y = _result_1.value
-					return TS.TRY_RETURN, table.pack(TS.close(_iterator_1, x + y))
+					return TS.TRY_RETURN, TS.close(_iterator_1, x + y)
 				end
 			end, nil, function()
 				table.insert(log, "finally")
 			end)
 			if _exitType then
-				return TS.close(_iterator, unpack(_returns, 1, _returns.n))
+				return TS.close(_iterator, _returns)
 			end
 		end
 	end
@@ -112,12 +112,12 @@ local function inTry()
 				break
 			end
 			local x = _result.value
-			local _exitType, _returns = TS.try(function()
+			local _success, _exitType = pcall(function()
 				if x == 2 then
 					return TS.TRY_BREAK
 				end
-			end, function() end)
-			if _exitType then
+			end)
+			if _success and _exitType then
 				break
 			end
 		end
@@ -195,16 +195,17 @@ local function delegated()
 	local function outer()
 		return TS.makeGenerator(function(_yield)
 			TS.try(function()
-				TS.try(function()
+				local _success = pcall(function()
 					TS.yieldAll(_yield, (function()
 						return TS.makeGenerator(function(_yield_1)
 							_yield_1(0)
 							error("failed")
 						end)
 					end)())
-				end, function()
-					table.insert(log, "caught")
 				end)
+				if not _success then
+					table.insert(log, "caught")
+				end
 				TS.yieldAll(_yield, numbers("inner"))
 			end, nil, function()
 				table.insert(log, "close outer")
@@ -239,7 +240,7 @@ local function throwing()
 			end)
 		end)
 	end
-	local _exitType, _returns = TS.try(function()
+	local _success, e = pcall(function()
 		local _iterator = failing()
 		local _next = _iterator.next
 		while true do
@@ -251,11 +252,9 @@ local function throwing()
 			break
 		end
 		TS.close(_iterator)
-	end, function(e)
-		return TS.TRY_RETURN, table.pack(e.code)
 	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
+	if not _success then
+		return e.code
 	end
 end
 local function cancelled()

@@ -6,55 +6,55 @@ local function numbers()
 	local caught = {}
 	local count = 4
 	for _, value in { 1, 2.5 } do
-		TS.try(function()
+		local _success, e = pcall(function()
 			error(value, 0)
-		end, function(e)
-			table.insert(caught, e)
 		end)
+		if not _success then
+			table.insert(caught, e)
+		end
 	end
-	TS.try(function()
+	local _success, e = pcall(function()
 		error(count, 0)
-	end, function(e)
-		table.insert(caught, e)
 	end)
+	if not _success then
+		table.insert(caught, e)
+	end
 	return caught
 end
 local function again()
 	local first
-	local _exitType, _returns = TS.try(function()
+	local _success, e = pcall(function()
 		TS.try(function()
-			TS.try(function()
+			local _success_1, e = pcall(function()
 				error("boom")
-			end, function(e)
+			end)
+			if not _success_1 then
 				first = e
 				error(e, 0)
-			end)
+			end
 		end, nil, function()
 			first = first
 		end)
-	end, function(e)
-		return TS.TRY_RETURN, table.pack(e == first)
 	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
+	if not _success then
+		return e == first
 	end
 end
 -- one that is known to be a text here is still the caught value
 local raiseText
 local function narrowed()
-	local _exitType, _returns = TS.try(function()
-		TS.try(function()
+	local _success, e = pcall(function()
+		local _success_1, e = pcall(function()
 			raiseText("text")
-		end, function(e)
+		end)
+		if not _success_1 then
 			if type(e) == "string" then
 				error(e, 0)
 			end
-		end)
-	end, function(e)
-		return TS.TRY_RETURN, table.pack(e)
+		end
 	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
+	if not _success then
+		return e
 	end
 end
 raiseText = function(value)
@@ -64,35 +64,36 @@ local function unknownValue()
 	local raise = function(value)
 		error(value, 0)
 	end
-	local _exitType, _returns = TS.try(function()
+	local _success, e = pcall(function()
 		raise("text")
-	end, function(e)
-		return TS.TRY_RETURN, table.pack(e)
 	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
+	if not _success then
+		return e
 	end
 end
 local awaited = TS.async(function()
 	local caught = {}
 	for _, reason in { "not found", 5 } do
-		TS.try(function()
+		local _success, e = pcall(function()
 			TS.await(TS.Promise.reject(reason))
-		end, function(e)
-			table.insert(caught, e)
 		end)
-		TS.try(function()
+		if not _success then
+			table.insert(caught, e)
+		end
+		local _success_1, e = pcall(function()
 			TS.await(TS.async(function()
 				TS.await(TS.Promise.reject(reason))
 			end)())
-		end, function(e)
-			table.insert(caught, e)
 		end)
-		TS.try(function()
+		if not _success_1 then
+			table.insert(caught, e)
+		end
+		local _success_2, e = pcall(function()
 			TS.Promise.reject(reason):expect()
-		end, function(e)
-			table.insert(caught, e)
 		end)
+		if not _success_2 then
+			table.insert(caught, e)
+		end
 	end
 	return caught
 end)
@@ -105,13 +106,11 @@ local function generator()
 	end
 	local iterator = failing("text")
 	iterator.next()
-	local _exitType, _returns = TS.try(function()
+	local _success, e = pcall(function()
 		iterator.next()
-	end, function(e)
-		return TS.TRY_RETURN, table.pack(e)
 	end)
-	if _exitType then
-		return unpack(_returns, 1, _returns.n)
+	if not _success then
+		return e
 	end
 end
 return {

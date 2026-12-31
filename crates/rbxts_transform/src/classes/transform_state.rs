@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use rbxts_luau::{AnyIdentifier, Expr, Stmt, TemporaryIdentifier, create, globals};
 use rbxts_project::{ProjectServices, ProjectType, RelativeRbxPathPart, RojoResolver};
@@ -76,6 +76,9 @@ pub struct TransformState<'a> {
     pub class_identifier_map: FxHashMap<P<Node>, AnyIdentifier>,
     /// `tryUsesStack`: the exits of the enclosing try statements, innermost last.
     pub try_uses_stack: Vec<TryUses>,
+    /// rbxts-rs: the try statements whose block only ends by returning, so its function returns just the value
+    /// (`transform_try_catch`).
+    pub untagged_tries: FxHashSet<P<Node>>,
     /// rbxts-rs: the parameter that yields a value, of each generator being lowered.
     pub yield_ids: Vec<TemporaryIdentifier>,
     /// rbxts-rs: the iterator of each loop over a generator that is left early (`util/generator_loops.rs`).
@@ -136,6 +139,7 @@ impl<'a> TransformState<'a> {
             has_export_from: false,
             class_identifier_map: FxHashMap::default(),
             try_uses_stack: Vec::new(),
+            untagged_tries: FxHashSet::default(),
             yield_ids: Vec::new(),
             generator_loops: FxHashMap::default(),
             hoists_by_statement: FxHashMap::default(),

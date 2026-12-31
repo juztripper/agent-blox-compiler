@@ -4,10 +4,11 @@ local alpha = TS.import(script, game:GetService("ReplicatedStorage"), "shared", 
 local objectParameter = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "parameters").objectParameter
 local swap = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "assignments").swap
 local strings = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "iterables").strings
-TS.try(function()
+local _success, e = pcall(function()
 	print(alpha, objectParameter({
 		a = 1,
 	}), swap(), strings())
-end, function(e)
-	print(e)
 end)
+if not _success then
+	print(e)
+end

@@ -115,10 +115,10 @@ local function throwsAtCall()
 		end)
 	end
 	local made = false
-	TS.try(function()
+	pcall(function()
 		never()
 		made = true
-	end, function() end)
+	end)
 	return made
 end
 -- the parameter and the closure in its default are one variable

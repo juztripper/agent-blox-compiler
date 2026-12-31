@@ -191,7 +191,7 @@ local function ranges(n, step)
 end
 local function tryInLoops(values)
 	for _, v in values do
-		local _exitType, _returns = TS.try(function()
+		local _success, _exitType = pcall(function()
 			if v == 0 then
 				return TS.TRY_CONTINUE
 			end
@@ -199,10 +199,11 @@ local function tryInLoops(values)
 				return TS.TRY_BREAK
 			end
 			print(v)
-		end, function(e)
-			print(e)
 		end)
-		if _exitType == TS.TRY_BREAK then
+		if not _success then
+			local e = _exitType
+			print(e)
+		elseif _exitType == TS.TRY_BREAK then
 			break
 		elseif _exitType then
 			continue
@@ -221,7 +222,7 @@ local function tryInLoops(values)
 			if not (i < #values) then
 				break
 			end
-			local _exitType, _returns = TS.try(function()
+			local _exitType = TS.try(function()
 				if i == 2 then
 					return TS.TRY_CONTINUE
 				end

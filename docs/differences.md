@@ -98,6 +98,39 @@ there.
   when a later argument could have a side effect, although nothing replaces them.
 - Roblox's constructors and constants (`UDim2.fromScale`, `Vector2.zero`, `Enum` items) don't put JSX attributes in
   temporary variables, because they have no side effects.
+- `try` with only a `catch` is a `pcall` and an `if`, and a returned value is no longer packed into a table. Without an
+  error it takes a third to 60 % of the time (measured with Luau alone, not in Roblox).
+
+  ```ts
+  try {
+  	return load(key);
+  } catch (e) {
+  	warn(e);
+  }
+  ```
+
+  ```lua
+  -- roblox-ts
+  local _exitType, _returns = TS.try(function()
+  	return TS.TRY_RETURN, table.pack(load(key))
+  end, function(e)
+  	warn(e)
+  end)
+  if _exitType then
+  	return unpack(_returns, 1, _returns.n)
+  end
+
+  -- rbxts-rs
+  local _success, _result = pcall(function()
+  	return load(key)
+  end)
+  if not _success then
+  	local e = _result
+  	warn(e)
+  else
+  	return _result
+  end
+  ```
 - A call of an `async` function takes half the time, an `await` that waits a fifth, and `Promise.delay` no longer gets
   slower with the number of delays (measured with Luau alone, not in Roblox). A settled promise of an `async` function
   holds 0.6 KB instead of 2.5 KB.

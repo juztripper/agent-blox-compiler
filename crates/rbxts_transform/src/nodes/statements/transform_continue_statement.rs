@@ -7,6 +7,7 @@ use tsrs_core::P;
 use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::{TransformState, TryUse};
 use crate::shared::diagnostics::errors;
+use crate::util::is_blocked_by_try_statement::is_break_blocked_by_try_statement;
 use crate::util::traversal::get_ancestor;
 
 /// rbxts-rs: the Luau for continuing the loop around `node` (a statement), at `node`'s place.
@@ -19,18 +20,15 @@ use crate::util::traversal::get_ancestor;
 /// and the try statement continues from its own place (`transform_try_statement`, which uses this again). Labels are
 /// errors, so the loop is always the innermost one.
 pub fn create_continue(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
-    let target = node.parent().and_then(|parent| {
-        get_ancestor(parent, |a| {
-            tsrs_ast::is_iteration_statement(a, false)
-                || matches!(a.kind(), Kind::SwitchStatement | Kind::TryStatement)
-                || tsrs_ast::is_function_like(a)
-        })
+    let parent = node.parent().expect("a statement has a parent");
+    if is_break_blocked_by_try_statement(parent) {
+        state.mark_try_uses(TryUse::Continue);
+        return vec![create::return_stmt(state.ts(node, "TRY_CONTINUE"))];
+    }
+    let target = get_ancestor(parent, |a| {
+        tsrs_ast::is_iteration_statement(a, false) || a.kind() == Kind::SwitchStatement || tsrs_ast::is_function_like(a)
     });
     match target {
-        Some(r#try) if r#try.kind() == Kind::TryStatement => {
-            state.mark_try_uses(TryUse::Continue);
-            vec![create::return_stmt(state.ts(node, "TRY_CONTINUE"))]
-        }
         Some(switch) if switch.kind() == Kind::SwitchStatement => {
             let flag = state.switch_continue_flags.entry(switch).or_insert_with(|| temp_id("continue")).clone();
             vec![

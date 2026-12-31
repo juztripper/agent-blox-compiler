@@ -171,7 +171,7 @@ local maybeSide = sideEffect
 -- a constructor that rejects a value of the right type throws before the children run, as in JavaScript
 local function throwingRange()
 	table.clear(log)
-	TS.try(function()
+	local _success = pcall(function()
 		local _exp = {
 			Range = NumberRange.new(5, 1),
 		}
@@ -181,14 +181,15 @@ local function throwingRange()
 		end
 		React.createElement("frame", _exp, _result)
 		table.insert(log, "built")
-	end, function(e)
-		table.insert(log, "threw")
 	end)
+	if not _success then
+		table.insert(log, "threw")
+	end
 	return table.clone(log)
 end
 local function throwingHex()
 	table.clear(log)
-	TS.try(function()
+	local _success = pcall(function()
 		local _exp = {
 			Color = Color3.fromHex("zz"),
 		}
@@ -198,9 +199,10 @@ local function throwingHex()
 		end
 		React.createElement("frame", _exp, _result)
 		table.insert(log, "built")
-	end, function(e)
-		table.insert(log, "threw")
 	end)
+	if not _success then
+		table.insert(log, "threw")
+	end
 	return table.clone(log)
 end
 -- `Rect.new` with one argument (its types allow it) throws "Invalid number of arguments: 1", and `Ray.new` with an
@@ -208,7 +210,7 @@ end
 -- children run, as in JavaScript
 local function throwingRect(min)
 	table.clear(log)
-	TS.try(function()
+	local _success = pcall(function()
 		local _exp = {
 			Rect = Rect.new(min),
 		}
@@ -218,15 +220,16 @@ local function throwingRect(min)
 		end
 		React.createElement("frame", _exp, _result)
 		table.insert(log, "built")
-	end, function(e)
-		table.insert(log, "threw")
 	end)
+	if not _success then
+		table.insert(log, "threw")
+	end
 	return table.clone(log)
 end
 local noDirection = nil
 local function throwingRay(origin)
 	table.clear(log)
-	TS.try(function()
+	local _success = pcall(function()
 		local _exp = {
 			Ray = Ray.new(origin, noDirection),
 		}
@@ -236,9 +239,10 @@ local function throwingRay(origin)
 		end
 		React.createElement("frame", _exp, _result)
 		table.insert(log, "built")
-	end, function(e)
-		table.insert(log, "threw")
 	end)
+	if not _success then
+		table.insert(log, "threw")
+	end
 	return table.clone(log)
 end
 -- two defined arguments never throw: the attribute commutes with the children, as before

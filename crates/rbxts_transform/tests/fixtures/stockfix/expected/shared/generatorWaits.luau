@@ -112,11 +112,12 @@ local function throwsAfterWait()
 	local iterator = failing()
 	iterator.next()
 	local code = 0
-	TS.try(function()
+	local _success, e = pcall(function()
 		iterator.next()
-	end, function(e)
-		code = e.code
 	end)
+	if not _success then
+		code = e.code
+	end
 	return { code, iterator.next().done }
 end
 -- a second `next()` can't be answered while the first one waits, or while the body runs
@@ -127,11 +128,12 @@ local function reentrant()
 		table.insert(log, `first {iterator.next().value}`)
 		return #log
 	end)
-	TS.try(function()
+	local _success = pcall(function()
 		iterator.next()
-	end, function()
-		table.insert(log, "refused")
 	end)
+	if not _success then
+		table.insert(log, "refused")
+	end
 	while #log < 2 do
 		task.wait()
 	end
@@ -139,11 +141,12 @@ local function reentrant()
 	local recursive = {}
 	recursive.read = (function()
 		return TS.makeGenerator(function(_yield)
-			TS.try(function()
+			local _success_1 = pcall(function()
 				recursive.read.next()
-			end, function()
-				table.insert(log, "refused")
 			end)
+			if not _success_1 then
+				table.insert(log, "refused")
+			end
 			_yield(1)
 		end)
 	end)()

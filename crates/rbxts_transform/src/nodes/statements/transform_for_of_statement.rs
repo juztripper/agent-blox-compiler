@@ -25,8 +25,9 @@ use crate::util::break_if::break_if;
 use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
 use crate::util::create_hoist_declaration::create_hoist_declaration;
 use crate::util::create_spread_loop::add_unsupported_iteration_diagnostic;
+use crate::util::early_exits::EarlyExits;
 use crate::util::ensure_transform_order::ensure_transform_order;
-use crate::util::generator_loops::{EarlyExits, close_generator};
+use crate::util::generator_loops::close_generator;
 use crate::util::get_literal_number_value::get_literal_number_value;
 use crate::util::symbols::{check_unvalidated_loop_name, validate_identifier};
 use crate::util::traversal::skip_downwards;
@@ -203,6 +204,12 @@ fn transform_tuple_while_loop(
     body.extend(statements);
     prereqs.push(create::while_stmt(create::bool(true), body));
     prereqs.statements
+}
+
+/// The body of a loop over a generator can leave the loop before the generator is done.
+fn is_left_early(body: P<Node>) -> bool {
+    let exits = EarlyExits::of(body);
+    exits.breaks || exits.returns
 }
 
 /// Loops over a generator. rbxts-rs: roblox-ts writes `for _result in iterator.next do`, but Luau doesn't let the
@@ -392,7 +399,7 @@ pub fn transform_for_of_statement(state: &mut TransformState<'_>, node: P<Node>)
         LiveFrame::with_extra(&prereqs.statements, crate::plugins::live::Extra::ForOf(node))
     });
     // rbxts-rs: before the body, whose `return`s close the iterator
-    if kind == LoopKind::Generator && EarlyExits::of(for_of.statement).any() {
+    if kind == LoopKind::Generator && is_left_early(for_of.statement) {
         state.generator_loops.insert(node, temp_id("iterator"));
     }
     let mut statements = transform_body(state, for_of.statement);
@@ -475,7 +482,7 @@ pub(crate) fn live_head(state: &mut TransformState<'_>, node: P<Node>) -> (u32, 
         // `local _next = iterator.next` before a `while` loop (after `local _iterator = …` when it is closed), `local
         // _result = _next()` in it, then `local x = _result.value` or the pattern's temporary
         LoopKind::Generator => {
-            let iterator = u32::from(EarlyExits::of(for_of.statement).any());
+            let iterator = u32::from(is_left_early(for_of.statement));
             return (2 + iterator + value_binding_locals(state, initializer), 0);
         }
         LoopKind::Unsupported => return (0, 0),
