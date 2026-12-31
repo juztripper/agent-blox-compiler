@@ -243,9 +243,9 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
 
 Times are from a live game, or from Luau's own command line program where it says "Luau alone".
 
-- A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every` or
-  `mapFiltered`, and of `forEach` on a set or map, becomes the body of the loop. Such a loop over a list takes 3 to 28 %
-  less time, most for `filter`. Longer ones, which gain nothing, are called with the arguments that they take instead of
+- A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every`,
+  `mapFiltered` or `reduce`, and of `forEach` on a set or map, becomes the body of the loop. Such a loop over a list takes
+  3 to 28 % less time, most for `filter`, and that of `reduce` 20 to 40 % less (Luau alone). Longer ones, which gain nothing, are called with the arguments that they take instead of
   always three. One that calls `error` with a level, `debug.info` or `debug.traceback` stays a function, because these
   count the functions around them.
 

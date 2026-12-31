@@ -9,11 +9,11 @@ local function countersInCallbacks(list)
 			-- ▼ ReadonlyArray.filter ▼
 			local after = {}
 			local _length = 0
-			for _k, _ in list do
+			for _k, _v in list do
 				local index = _k - 1
 				if index > i then
 					_length += 1
-					after[_length] = _
+					after[_length] = _v
 				end
 			end
 			-- ▲ ReadonlyArray.filter ▲
@@ -30,13 +30,11 @@ local function countersInCallbacks(list)
 				i += 1
 				continue
 			end
-			local _arg0 = function(sum, x)
-				return sum + x * i
-			end
 			-- ▼ ReadonlyArray.reduce ▼
 			local _result_1 = 0
 			for _i = 1, #after do
-				_result_1 = _arg0(_result_1, after[_i], _i - 1, after)
+				local x = after[_i]
+				_result_1 += x * i
 			end
 			-- ▲ ReadonlyArray.reduce ▲
 			local _exp = table.move(after, 1, #after, 1, {})

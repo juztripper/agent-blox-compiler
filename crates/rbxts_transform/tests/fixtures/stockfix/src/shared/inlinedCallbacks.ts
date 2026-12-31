@@ -57,3 +57,29 @@ export function errorLevel() {
 	);
 	return (message as string).match("^.+:%d+: bad$")[0] !== undefined;
 }
+
+// `reduce`: the first parameter is the result itself, unless a function keeps it or something else has its name
+export function reduced(list: ReadonlyArray<number>) {
+	const total = list.reduce((sum, x) => sum + x, 0);
+	const largest = list.reduce((a, b) => math.max(a, b));
+	const byIndex = list.reduce((sum, x, i) => {
+		sum += x * i;
+		return sum;
+	}, 0);
+	const counts = list.reduce((map, x) => {
+		map.set(x, (map.get(x) ?? 0) + 1);
+		return map;
+	}, new Map<number, number>());
+	const kept: Array<() => number> = [];
+	list.reduce((sum, x) => {
+		kept.push(() => sum);
+		return sum + x;
+	}, 0);
+	const nested = list.reduce((sum, x) => sum + list.reduce((sum, y) => sum + y * x, 0), 0);
+	return [total, largest, byIndex, counts.get(2), ...kept.map((read) => read()), nested];
+}
+
+// a name for what the callback doesn't use is no name for what `filter` does
+export function firstTwo(list: ReadonlyArray<number>) {
+	return list.filter((_, i) => i < 2);
+}

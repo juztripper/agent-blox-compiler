@@ -87,10 +87,10 @@ local function itemNamedAsKey()
 	-- ▲ ReadonlyArray.findIndex ▲
 	-- ▼ ReadonlyArray.find ▼
 	local _result_1
-	for _i_1, _i in { 5, 6 } do
-		local n = _i_1 - 1
+	for _i, _v in { 5, 6 } do
+		local n = _i - 1
 		if n == 1 then
-			_result_1 = _i
+			_result_1 = _v
 			break
 		end
 	end
@@ -98,11 +98,11 @@ local function itemNamedAsKey()
 	-- ▼ ReadonlyArray.filter ▼
 	local _newValue_2 = {}
 	local _length = 0
-	for _k_2, _k in { 10, 20 } do
-		local i = _k_2 - 1
+	for _k, _v in { 10, 20 } do
+		local i = _k - 1
 		if i == 1 then
 			_length += 1
-			_newValue_2[_length] = _k
+			_newValue_2[_length] = _v
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
@@ -151,10 +151,105 @@ local function errorLevel()
 	end)
 	return (string.match(message, "^.+:%d+: bad$")) ~= nil
 end
+-- `reduce`: the first parameter is the result itself, unless a function keeps it or something else has its name
+local function reduced(list)
+	-- ▼ ReadonlyArray.reduce ▼
+	local total = 0
+	for _i = 1, #list do
+		local x = list[_i]
+		total += x
+	end
+	-- ▲ ReadonlyArray.reduce ▲
+	-- ▼ ReadonlyArray.reduce ▼
+	if #list == 0 then
+		error("Attempted to call `ReadonlyArray.reduce()` on an empty array without an initialValue.")
+	end
+	local largest = list[1]
+	for _i = 2, #list do
+		local b = list[_i]
+		largest = math.max(largest, b)
+	end
+	-- ▲ ReadonlyArray.reduce ▲
+	-- ▼ ReadonlyArray.reduce ▼
+	local byIndex = 0
+	for _i = 1, #list do
+		local x = list[_i]
+		local i = _i - 1
+		byIndex += x * i
+	end
+	-- ▲ ReadonlyArray.reduce ▲
+	-- ▼ ReadonlyArray.reduce ▼
+	local counts = {}
+	for _i = 1, #list do
+		local x = list[_i]
+		counts[x] = (counts[x] or 0) + 1
+	end
+	-- ▲ ReadonlyArray.reduce ▲
+	local kept = {}
+	-- ▼ ReadonlyArray.reduce ▼
+	local _result = 0
+	for _i = 1, #list do
+		local x = list[_i]
+		local sum = _result
+		table.insert(kept, function()
+			return sum
+		end)
+		_result = sum + x
+	end
+	-- ▲ ReadonlyArray.reduce ▲
+	-- ▼ ReadonlyArray.reduce ▼
+	local nested = 0
+	for _i = 1, #list do
+		local x = list[_i]
+		-- ▼ ReadonlyArray.reduce ▼
+		local _result_1 = 0
+		for _i_1 = 1, #list do
+			local y = list[_i_1]
+			_result_1 += y * x
+		end
+		-- ▲ ReadonlyArray.reduce ▲
+		nested += _result_1
+	end
+	-- ▲ ReadonlyArray.reduce ▲
+	local _array = { total, largest, byIndex, counts[2] }
+	local _length = #_array
+	-- ▼ ReadonlyArray.map ▼
+	local _newValue = table.create(#kept)
+	for _k = 1, #kept do
+		local read = kept[_k]
+		if read == nil then
+			continue
+		end
+		_newValue[_k] = read()
+	end
+	-- ▲ ReadonlyArray.map ▲
+	local _listLength = #_newValue
+	table.move(_newValue, 1, _listLength, _length + 1, _array)
+	_length += _listLength
+	_array[_length + 1] = nested
+	return _array
+end
+-- a name for what the callback doesn't use is no name for what `filter` does
+local function firstTwo(list)
+	-- ▼ ReadonlyArray.filter ▼
+	local _newValue = {}
+	local _length = 0
+	for _k, _v in list do
+		local i = _k - 1
+		if i < 2 then
+			_length += 1
+			_newValue[_length] = _v
+		end
+	end
+	-- ▲ ReadonlyArray.filter ▲
+	return _newValue
+end
 return {
 	outerUnderscore = outerUnderscore,
 	writtenUnderscore = writtenUnderscore,
 	nestedLoops = nestedLoops,
 	itemNamedAsKey = itemNamedAsKey,
 	errorLevel = errorLevel,
+	reduced = reduced,
+	firstTwo = firstTwo,
 }

@@ -86,25 +86,22 @@ local function readonlyArrays(arr, strs, parts, maybeSep)
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
-	local _arg0_1 = function(acc, v)
-		return acc + v
-	end
 	-- ▼ ReadonlyArray.reduce ▼
 	if #arr == 0 then
 		error("Attempted to call `ReadonlyArray.reduce()` on an empty array without an initialValue.")
 	end
 	local sum = arr[1]
 	for _i = 2, #arr do
-		sum = _arg0_1(sum, arr[_i], _i - 1, arr)
+		local v = arr[_i]
+		sum += v
 	end
 	-- ▲ ReadonlyArray.reduce ▲
-	local _arg0_2 = function(acc, v, i)
-		return acc + v * i
-	end
 	-- ▼ ReadonlyArray.reduce ▼
 	local total = 0
 	for _i = 1, #arr do
-		total = _arg0_2(total, arr[_i], _i - 1, arr)
+		local v = arr[_i]
+		local i = _i - 1
+		total += v * i
 	end
 	-- ▲ ReadonlyArray.reduce ▲
 	-- ▼ ReadonlyArray.find ▼

@@ -228,13 +228,11 @@ local function besideTemporaries()
 	end
 	function Item:constructor(_result, run, _error)
 		local _exp = { 1, 2 }
-		local _arg0 = function(a, b)
-			return a + b
-		end
 		-- ▼ ReadonlyArray.reduce ▼
 		local _result_1 = result
 		for _i = 1, #_exp do
-			_result_1 = _arg0(_result_1, _exp[_i], _i - 1, _exp)
+			local b = _exp[_i]
+			_result_1 += b
 		end
 		-- ▲ ReadonlyArray.reduce ▲
 		self.total = _result_1

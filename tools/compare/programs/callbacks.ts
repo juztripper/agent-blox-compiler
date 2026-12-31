@@ -1444,3 +1444,55 @@ new Pool().tick();
 //@ functions that call each other add to the list
 //= fixed: values that the callback adds are not visited
 const l = [1, 2]; let n = 0; function a(x: number) { b(x); } function b(x: number) { if (n++ < 9) { l.push(x); a(x); } } l.forEach((x) => { [1].forEach(() => a(x)); }); print(l.size()); l.forEach((x) => l.forEach((y) => { if (n++ < 99) l.push(x + y); })); print(l.size());
+
+//@ reduce: plain
+const es = [{ w: 2 }, { w: 3 }]; const total = es.reduce((sum, e) => sum + e.w, 0); print(total, es.reduce((s, e, i) => s + e.w * i, 1), es.reduce((s, e) => s * e.w, 1), es.reduce((s, e) => e.w - s, 1), es.reduce((s, e) => s + `${e.w}`, ""));
+
+//@ reduce: no initial
+const l = [4, 2, 9]; const best = l.reduce((a, b) => math.max(a, b)); print(best, l.reduce((a, b) => a - b), l.reduce((a, b, i) => a + b * i)); try { ([] as number[]).reduce((a, b) => a + b); } catch { print("empty"); }
+
+//@ reduce: statements
+const l = [4, 2, 9]; const m = l.reduce((acc, x) => { acc.set(x, (acc.get(x) ?? 0) + 1); return acc; }, new Map<number, number>()); print(m.size(), m.get(9)); const n = l.reduce((sum, x) => { sum += x; return sum; }, 0); print(n); const o = l.reduce((sum, x) => { sum += x; return sum * 2; }, 0); print(o); print(l.reduce((sum, x) => (sum += x), 0)); let c = 0; print(l.reduce((sum, x) => { c += x; return sum; }, 7), c);
+
+//@ reduce: kept
+const l = [1, 2, 3]; const fs = new Array<() => number>(); const r = l.reduce((sum, x) => { fs.push(() => sum); return sum + x; }, 0); print(r, fs.map((f) => f()).join());
+
+//@ reduce: shadowed
+const l = [1, 2]; print(l.reduce((sum, x) => sum + [10, 20].reduce((sum, y) => sum + y * x, 0), 0)); print(l.reduce((a, x) => a + [1].map((a) => a * 100)[0] + x, 0)); print(l.reduce((a, x) => { for (const a of [5]) print("in", a); return a + x; }, 0)); print(l.reduce((a, x) => { { const a = 9; print(a); } return a + x; }, 0));
+
+//@ reduce: outer name
+const sum = 100; const l = [1, 2]; print(l.reduce((s, x) => s + x + sum, 0)); const result = 3; print(l.reduce((acc, x) => acc + x * result, 0), l.reduce((result, x) => result + x, 1));
+
+//@ reduce: reassigned list
+let l = [1, 2, 3]; const r = l.reduce((s, x) => { l = [9]; return s + x; }, 0); print(r, l.join()); class A { l = [1, 2, 3]; run() { return this.l.reduce((s, x) => { this.l = [7, 7, 7, 7]; return s + x; }, 0); } } print(new A().run());
+
+//@ reduce: grows
+const l = [1, 2, 3]; print(l.reduce((s, x) => { if (l.size() < 9) l.push(x); return s + x; }, 0), l.size());
+
+//@ reduce: patterns
+const l = [{ a: 1, b: [2] }, { a: 3, b: [4] }]; print(l.reduce((s, { a, b: [c] }) => s + a * c, 0)); print(l.reduce(([x, y], { a }) => [x + a, y + 1], [0, 0]).join()); print(l.reduce((s = 1, e) => s + e.a, undefined as number | undefined));
+
+//@ reduce: no return
+const l = [1, 2]; print(l.reduce((s: number | undefined, x) => { print(s, x); return undefined; }, 5)); print(l.reduce((s, x) => { if (x > 1) return s; return s + x; }, 5)); 
+
+//@ reduce: reserved
+//= allowed: names that Luau reserves or can't have are renamed
+const l = [1, 2]; print(l.reduce((end, type) => end + type, 0)); const f = () => l.reduce((nil, x) => { nil += x; return nil; }, 0); print(f());
+
+//@ reduce: nested use
+const g = [[1, 2], [3]]; print(g.reduce((all, part) => all + part.reduce((s, x) => s + x * all, 0), 1)); print(g.map((p) => p.reduce((a, b) => a + b, 0)).reduce((a, b) => a * b, 1)); print(g.reduce((a, p) => [...a, ...p], new Array<number>()).join());
+
+//@ reduce: statement
+const l = [1, 2]; l.reduce((s, x) => { print(s, x); return s + x; }, 0); l.reduce((s, x) => s + x); const o = { t: l.reduce((s, x) => s + x, 0), u: 1 }; print(o.t); let q = 5; q = l.reduce((s, x) => s + x + q, 0); print(q); q += l.reduce((s, x) => s + q, 0); print(q);
+
+//@ reduce: closure result
+const l = [1, 2, 3]; const t = l.reduce((fn, x) => () => fn() + x, () => 0); print(t()); const comp = [(x: number) => x + 1, (x: number) => x * 2].reduce((f, g) => (x) => g(f(x))); print(comp(3));
+
+//@ reduce: async
+const l = [1, 2, 3]; const p = l.reduce(async (prev, x) => { const s = await prev; print(s, x); return s + x; }, Promise.resolve(0)); p.then((v) => print("done", v));
+
+//@ reduce: levels
+const l = [1]; try { l.reduce((s, x) => { error("lvl", 2); return s + x; }, 0); } catch (e) { print(typeIs(e, "string")); }
+
+//@ reduce: unused names
+print([5, 6, 7].filter((_, i) => i < 2).join(), [5, 6].find((_x, i) => i === 1), [5, 6].map((_, i) => i).join(), [1, 2].findIndex((_, i) => i === 1), [3, 4].filter((_) => true).join(), [3, 4].filter((_v) => _v > 3).join()); const _ = 4; print([1, 5].filter((x) => x > _).join(), [1, 5].filter((_, i) => i > 0).join(), _);
