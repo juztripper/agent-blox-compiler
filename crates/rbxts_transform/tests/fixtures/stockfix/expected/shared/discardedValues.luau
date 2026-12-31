@@ -141,9 +141,38 @@ local function effects()
 	local _1 = yes() == true
 	return table.concat(log, " ")
 end
+-- what takes these functions says that they return nothing, so `void` needs no `return nil`; `read` returns `undefined`
+local function voidHandlers()
+	local log = {}
+	local function add(x)
+		table.insert(log, x)
+		return #log
+	end
+	local handlers = {
+		click = function(x)
+			add(x)
+		end,
+		close = function()
+			add(2)
+		end,
+		read = function()
+			add(3)
+			return nil
+		end,
+	}
+	handlers.click(1)
+	local _close = handlers.close
+	if _close then
+		_close()
+	end
+	local _array = { handlers.read() == nil }
+	table.move(log, 1, #log, 2, _array)
+	return _array
+end
 return {
 	logical = logical,
 	writes = writes,
 	callbacks = callbacks,
 	effects = effects,
+	voidHandlers = voidHandlers,
 }

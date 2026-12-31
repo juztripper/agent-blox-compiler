@@ -7,5 +7,6 @@ return {
 		{ call = "writes", args = { false }, label = "(false)", expect = { 3, 10, 10, 5, 0, "no list" } },
 		{ call = "callbacks", expect = { 2, 3, 30, -1, -2, -3 } },
 		{ call = "effects", expect = "yes pair yes yes pair yes" },
+		{ call = "voidHandlers", expect = { true, 1, 2, 3 } },
 	},
 }

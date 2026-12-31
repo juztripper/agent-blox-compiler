@@ -67,3 +67,17 @@ export function effects() {
 	yes() === true;
 	return log.join(" ");
 }
+
+// what takes these functions says that they return nothing, so `void` needs no `return nil`; `read` returns `undefined`
+export function voidHandlers() {
+	const log: number[] = [];
+	const add = (x: number) => log.push(x);
+	const handlers: { click: (x: number) => void; close?: () => void; read: () => undefined } = {
+		click: (x) => void add(x),
+		close: () => void add(2),
+		read: () => void add(3),
+	};
+	handlers.click(1);
+	handlers.close?.();
+	return [handlers.read() === undefined, ...log];
+}

@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use rbxts_luau::{Expr, create};
 use tsrs_ast::{Kind, ModifierFlags, Node};
+use tsrs_checker::{ContextFlags, SignatureKind, TypeFlags};
 use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
@@ -14,8 +15,22 @@ use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::diagnostics::errors;
 use crate::util::evaluation::effects::get_function_effects;
 use crate::util::evaluation::facts::set_call_effects;
-use crate::util::traversal::has_syntactic_modifier;
+use crate::util::traversal::{has_syntactic_modifier, skip_downwards};
 use crate::util::wrap_statements_as_generator::transform_generator_body;
+
+/// rbxts-rs: `onClick={() => void buy()}`: whoever takes the function expects nothing from it.
+fn returns_to_nobody(state: &mut TransformState<'_>, node: P<Node>, body: P<Node>) -> bool {
+    if skip_downwards(body).kind() != Kind::VoidExpression || has_syntactic_modifier(node, ModifierFlags::Async) {
+        return false;
+    }
+    let Some(t) = state.checker.get_contextual_type_exported(node, ContextFlags::None) else { return false };
+    let t = state.checker.get_non_nullable_type(t);
+    let signatures = state.checker.get_signatures_of_type_exported(t, SignatureKind::Call).to_vec();
+    !signatures.is_empty()
+        && signatures.into_iter().all(|signature| {
+            state.checker.get_return_type_of_signature_exported(signature).flags().intersects(TypeFlags::Void)
+        })
+}
 
 /// `transformFunctionExpression`: function expressions and arrow functions.
 pub fn transform_function_expression(state: &mut TransformState<'_>, node: P<Node>) -> Expr {
@@ -26,6 +41,9 @@ pub fn transform_function_expression(state: &mut TransformState<'_>, node: P<Nod
     let TransformedParameters { parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
 
     let body = node.body().expect("a function expression has a body");
+    if body.kind() != Kind::Block && returns_to_nobody(state, node, body) {
+        state.unused_results.insert(node);
+    }
     let is_async = has_syntactic_modifier(node, ModifierFlags::Async);
     let is_generator = node.body_data().is_some_and(|b| b.asterisk_token.is_some());
     let live = crate::plugins::live::push_function(state, parameters.len(), &statements);
