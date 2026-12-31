@@ -1049,7 +1049,8 @@ fn relevant(path: &str, folder_modify: bool, watched: &Watched, own: &Own) -> bo
         if let Some(stamp) = watched.committed_outputs.get(&k) {
             return !folder_modify && stamp.check(path, rbxts_transform::build::outputs::Found::at(path)).is_none();
         }
-        return false;
+        // a folder of outputs that is gone in one piece (renamed)
+        return !Path::new(path).exists() && watched.committed_outputs.keys().any(|output| is_under(output, &k));
     }
     if folder_modify {
         return watched.plugin_package_dirs.contains(&k);
