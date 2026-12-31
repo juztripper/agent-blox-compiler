@@ -798,7 +798,6 @@ impl<'p> BuildSession<'p> {
             Ok(project) => project,
             Err(diagnostics) => {
                 report.diagnostics = diagnostics;
-                report.fatal.push("the tsconfig could not be used".to_owned());
                 return None;
             }
         };
@@ -823,6 +822,7 @@ impl<'p> BuildSession<'p> {
         }) {
             Ok(setup) => setup,
             Err(error) => {
+                report.diagnostics = detach(project.option_errors(), Vec::new()).0;
                 report.fatal = error.messages;
                 report.timings.setup = start.elapsed();
                 // no checker of the program was made, and nothing refers to it
@@ -1068,6 +1068,13 @@ impl<'p> BuildSession<'p> {
         }
         if let Some(fatal) = &loaded.setup_fatal {
             report.fatal.push(fatal.clone());
+            return (report, summary, committed, Some(loaded));
+        }
+        // rbxts-rs: errors of the compiler options are reported alone, as `tsc` does. What follows from them (every
+        // import that only a removed `baseUrl` resolved) would hide them
+        let option_errors = project.option_errors();
+        if !option_errors.is_empty() {
+            report.diagnostics.extend(option_errors);
             return (report, summary, committed, Some(loaded));
         }
         if project.program.options().assume_changes_only_affect_direct_dependencies.is_true() {
@@ -1518,7 +1525,8 @@ impl<'p> BuildSession<'p> {
                 Some(&file) => project.program.get_type_checker_for_file_exclusive(&ctx, file),
                 None => project.program.get_type_checker(&ctx),
             };
-            crate::classes::macro_manager::MacroManager::new(&mut checker).err().map(|error| error.messages)
+            let error = crate::classes::macro_manager::MacroManager::new(&mut checker).err();
+            error.map(|error| project.missing_types(&tsconfig_path).map_or(error.messages, |missing| vec![missing]))
         } else {
             None
         };

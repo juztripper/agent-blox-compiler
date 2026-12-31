@@ -651,6 +651,10 @@ impl Walk<'_> {
         let Some(parsed) = parsed.filter(|_| errors.is_empty()) else {
             return Err(GraphError::Diagnostics(errors));
         };
+        let errors = crate::config_errors(&parsed);
+        if !errors.is_empty() {
+            return Err(GraphError::Diagnostics(errors));
+        }
         let config = P::new(parsed);
         self.config_paths.extend(config.extended_source_files().iter().map(|p| nodepath::normalize(p)));
         self.configs.insert((self.key)(config_name), (config_name.to_owned(), config));

@@ -5,8 +5,7 @@ follows TypeScript 7.1"). A project made by `npx rbxtsc init` needs these change
 `compilerOptions`:
 
 - **`types`:** add `"types": ["types", "compiler-types"]`, plus any other package of `typeRoots` whose globals the
-  project uses. TypeScript 7 no longer loads the type-root packages by itself; without `types`, rbxtsc warns with this
-  line and the build fails (`MacroManager could not find symbol for Promise`). The names are relative to `typeRoots`,
+  project uses. TypeScript 7 no longer loads the type-root packages by itself. The names are relative to `typeRoots`,
   as roblox-ts checks them. `"types": ["*"]` loads every type-root package, as TypeScript 5 did.
 - **`baseUrl`:** remove it (TS5102). For `"baseUrl": "src"`, write `"paths": { "*": ["./src/*"] }`; `paths` entries
   are relative to the tsconfig.

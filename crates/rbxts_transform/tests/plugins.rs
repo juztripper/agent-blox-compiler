@@ -1057,13 +1057,8 @@ fn a_plugin_error_comes_before_the_macro_manager_error_as_stock() {
     assert_eq!(errors(&report), vec!["error failures.ts: probe: fail was called"]);
     assert!(!project.out_exists());
     let report = project.build(&["stamp", "probe"], |_| {});
-    assert_eq!(
-        report.fatal,
-        vec![
-            "MacroManager could not find symbol for Promise
-You may need to update your @rbxts/compiler-types!"
-        ]
-    );
+    assert_eq!(report.fatal.len(), 1, "{:?}", report.fatal);
+    assert!(report.fatal[0].starts_with("The types of roblox-ts are missing: "), "{:?}", report.fatal);
     assert_eq!(diagnostics(&report), Vec::<String>::new());
     assert!(!project.out_exists());
 }

@@ -16,11 +16,8 @@
 //! Not as stock (and not tested): a plain transformer's diagnostics on a file that fails checking (c3, c7, c9), as no
 //! plugin transforms such a file; rbxts-rs reports what the plugins report on the other files instead.
 //!
-//! An error of the program as a whole (c11, c13 to c16: `declarationDir` without `declaration`, TS5069 at the
-//! tsconfig) is in every file's `getPreEmitDiagnostics`: roblox-ts's check fails every file, so nothing is transformed
-//! (c15, c16: no roblox-ts error of `a.ts`), and a forwarding transformer forwards it with each file's own diagnostics
-//! and transforms none (c14: no plugin error), while a plain one transforms every file first (its warnings and errors
-//! are reported); also built without plugins (`<case>-none.txt`). A case's own `tsconfig.json` replaces the
+//! Not as stock: an error of the compiler options (c11, c13 to c16: `declarationDir` without `declaration`, TS5069 at
+//! the tsconfig) is reported alone, with or without plugins, as `tsc` does. A case's own `tsconfig.json` replaces the
 //! fixture's. Errors in a package's declaration file (c12, under `packages`, copied into `node_modules` beside the
 //! roblox-ts types) are in no file's `getPreEmitDiagnostics`: the build passes.
 
@@ -131,16 +128,15 @@ fn forwarded_checker_diagnostics_are_reported_with_the_plugins_as_stock() {
     }
 }
 
-/// An error of the program as a whole (the tsconfig's, TS5069): every file fails roblox-ts's check and a forwarding
-/// plugin's, without plugins, with a plain one and with a forwarding one, as stock (the module doc).
+/// An error of the compiler options, beside whatever the files and the plugins have.
 #[test]
-fn a_tsconfig_error_fails_every_file_as_stock() {
+fn a_tsconfig_error_is_reported_alone() {
     for case in ["c11", "c13", "c14", "c15", "c16"] {
-        for (plugin, mode) in [(None, "none"), (Some("probe-fail"), "leave"), (Some("probe-fail-forward"), "forward")] {
+        for plugin in [None, Some("probe-fail"), Some("probe-fail-forward")] {
             let Some(ours) = stdout_of(case, plugin) else {
                 return;
             };
-            assert_as_expected(&ours, &format!("{case}-{mode}.txt"));
+            assert_eq!(ours, fixture_text("expected", "tsconfig-error.txt"), "{case} {plugin:?}");
         }
     }
 }

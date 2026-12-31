@@ -243,10 +243,24 @@ pub fn find_tsconfig_path(project: &str, cwd: &str) -> Result<String, ProjectErr
     }
 }
 
+/// A config's text as TypeScript decodes it: UTF-16 with a byte order mark (Windows PowerShell writes it), else UTF-8.
+fn decode(bytes: &[u8]) -> String {
+    let utf16 = |unit: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = bytes[2..].chunks_exact(2).map(|pair| unit([pair[0], pair[1]])).collect();
+        String::from_utf16_lossy(&units)
+    };
+    match bytes {
+        [0xFF, 0xFE, ..] => utf16(u16::from_le_bytes),
+        [0xFE, 0xFF, ..] => utf16(u16::from_be_bytes),
+        _ => String::from_utf8_lossy(bytes).trim_start_matches('\u{feff}').to_owned(),
+    }
+}
+
 /// The tsconfig's raw JSON (comments and trailing commas allowed), as TypeScript's `readConfigFile` reads it.
 pub fn read_config_json(config_path: &str) -> Result<Value, ProjectError> {
-    let text = recorded::read_to_string(config_path)
+    let bytes = recorded::read(config_path)
         .map_err(|_| ProjectError::new(format!("Cannot read file '{}'.", tspath::normalize_slashes(config_path))))?;
+    let text = decode(&bytes);
     let normalized = tspath::normalize_path(config_path);
     let path = tspath::to_path(&normalized, "", false);
     let (value, errors) = parse_config_file_text_to_json(&normalized, path, &text);
@@ -606,8 +620,8 @@ pub fn create_project_data_recorded(
 // ---------------------------------------------------------------------------------------------------------------
 // validateCompilerOptions
 
-/// `validateCompilerOptions`. `module` / `moduleResolution` must be `commonjs` / `node10` or `preserve` / `bundler`
-/// (the pair the tsrs experiment accepts; TypeScript 7 drops `node10`). `importsNotUsedAsValues` is not checked:
+/// `validateCompilerOptions`. `module` / `moduleResolution` must be `preserve` / `bundler`, because TypeScript 7 has no
+/// `node10`, which roblox-ts's `commonjs` needs. `importsNotUsedAsValues` is not checked:
 /// TypeScript 7 rejects the option itself.
 pub fn validate_compiler_options(opts: &CompilerOptions, project_path: &str) -> Result<(), ProjectError> {
     let mut errors: Vec<String> = Vec::new();
@@ -618,12 +632,8 @@ pub fn validate_compiler_options(opts: &CompilerOptions, project_path: &str) -> 
     if opts.strict != Tristate::True {
         errors.push("\"strict\" must be true".into());
     }
-    let module_ok = (opts.module == ModuleKind::COMMON_JS && opts.module_resolution == ModuleResolutionKind::NODE10)
-        || (opts.module == ModuleKind::PRESERVE && opts.module_resolution == ModuleResolutionKind::BUNDLER);
-    if !module_ok {
-        errors.push(
-            "\"module\" and \"moduleResolution\" must be commonjs and \"Node\", or preserve and \"bundler\"".into(),
-        );
+    if opts.module != ModuleKind::PRESERVE || opts.module_resolution != ModuleResolutionKind::BUNDLER {
+        errors.push("\"module\" must be \"preserve\", and \"moduleResolution\" must be \"bundler\"".into());
     }
     if opts.module_detection != ModuleDetectionKind::Force {
         errors.push("\"moduleDetection\" must be \"force\"".into());
@@ -647,16 +657,25 @@ pub fn validate_compiler_options(opts: &CompilerOptions, project_path: &str) -> 
     let default_roots = vec!["node_modules/@rbxts".to_string()];
     // rbxts-rs: TypeScript 7's `"*"` (every package of the type roots, TypeScript 5's rule without `types`) names no
     // folder; roblox-ts on TypeScript 5 never met it
-    for types_location in opts.types.iter().flatten().filter(|t| *t != "*") {
-        let roots = opts.type_roots.as_ref().unwrap_or(&default_roots);
-        let found = roots.iter().any(|root| {
-            let types_path = nodepath::resolve(&[project_path, root, types_location]);
-            recorded::exists(&types_path) || recorded::exists(format!("{types_path}.d.ts"))
-        });
-        if !found {
-            errors.push(format!(
-                "\"types\" {types_location} were not found. Make sure the path is relative to `typeRoots`"
-            ));
+    let types: Vec<&String> = opts.types.iter().flatten().filter(|t| *t != "*").collect();
+    let roots = opts.type_roots.as_ref().unwrap_or(&default_roots);
+    let in_root = |root: &String, name: &str| nodepath::resolve(&[project_path, root, name]);
+    if !types.is_empty() && !roots.iter().any(|root| recorded::exists(in_root(root, ""))) {
+        errors.push(format!(
+            "\"typeRoots\" lead to no folder. Install the project's packages (npm install), so that there is {}",
+            in_root(&roots[0], "")
+        ));
+    } else {
+        for types_location in types {
+            let found = roots.iter().any(|root| {
+                let types_path = in_root(root, types_location);
+                recorded::exists(&types_path) || recorded::exists(format!("{types_path}.d.ts"))
+            });
+            if !found {
+                errors.push(format!(
+                    "\"types\" {types_location} were not found. Make sure the path is relative to `typeRoots`"
+                ));
+            }
         }
     }
 

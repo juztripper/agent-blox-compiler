@@ -41,6 +41,9 @@ The Rojo project "…/default.project.json" is missing the folder "…/include",
 Suggestion: Add "include": { "$path": "include" } to ReplicatedStorage, or change the folder with --includePath.
 ```
 
+Errors in the tsconfig have a place and say what is wrong with it (`"outDir": 5`, a missing comma, no input files). As
+with `tsc` they are reported alone, without the errors that follow from them.
+
 Errors about unsupported syntax, such as `#name`, getters or regular expressions, say what to write instead. Errors about
 a name say which name it is.
 

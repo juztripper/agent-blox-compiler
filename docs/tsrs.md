@@ -15,19 +15,13 @@ behaviour.
 ### The tsconfig: TypeScript 7.1's rules, not emulated
 rbxts-rs used to emulate three TypeScript 5 tsconfig behaviours. They are gone; TypeScript 7.1's own errors stand.
 - **No `types`.** TypeScript 5 put every package of the type roots into the program when the tsconfig has no
-  `types`; TypeScript 7 puts none, so `@rbxts/compiler-types` and `@rbxts/types` are missing and roblox-ts stops at
-  `MacroManager could not find symbol for Promise` (or the checker at `TS2318: Cannot find global type 'Array'`).
-  When the tsconfig has no `types` and the program holds no file of a type root's `compiler-types` package, rbxtsc
-  warns first, with the line to add (`Project::missing_types_hint`):
-
-  ```
-  TypeScript 7 no longer loads the packages of "typeRoots" on its own, and this tsconfig has no "types". Add "types": ["types", "compiler-types"] to its "compilerOptions" (with any other package of "typeRoots" whose globals the project uses).
-  ```
+  `types`; TypeScript 7 puts none, so `@rbxts/compiler-types` and `@rbxts/types` are missing. rbxtsc then says which
+  tsconfig leaves them out, and the line to add (`Project::missing_types`).
 
   The entries are named relative to `typeRoots`, as roblox-ts's check of `types` wants them. `"types": ["*"]` is
   TypeScript 7's way to TypeScript 5's rule (every type-root package); roblox-ts's check lets `"*"` through.
 - **`baseUrl`** is `TS5102: Option 'baseUrl' has been removed. Please remove it from your configuration.`, with
-  TypeScript 7's hint `Use '"paths": {"*": ["./src/*"]}' instead.`; each import only `baseUrl` resolved is TS2307.
+  TypeScript 7's hint `Use '"paths": {"*": ["./src/*"]}' instead.` An error of the options is reported alone.
 - **`rootDirs` without `rootDir`.** With an output directory and no `rootDir`, TypeScript 7 lays the outputs out
   under the tsconfig's directory and refuses a project whose sources have another common directory: `TS5011: The
   common source directory of 'tsconfig.json' is './src'. The 'rootDir' setting must be explicitly set to this or
