@@ -37,6 +37,9 @@ same, letter for letter.
 | Packages behind a link (pnpm, Bun, workspaces) | Roblox's types aren't recognised, which changes the output | the same output as without links |
 | Error for a `@ts-ignore` comment | underlines everything after it too | underlines the comment |
 
+A package that has generators and is built with rbxts-rs needs the runtime library of rbxts-rs, so it doesn't work in a
+project that is built with roblox-ts. Packages built with roblox-ts work here.
+
 ## Clearer errors
 
 Errors about the project say which file and folder they are about, and what to change. This is what a missing runtime

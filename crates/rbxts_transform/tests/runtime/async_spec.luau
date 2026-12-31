@@ -41,6 +41,23 @@ return {
 		})
 	end,
 
+	["the stack trace of a long chain of awaits ends somewhere"] = function(expect, load, warnings)
+		local TS = load()
+		local chain
+		chain = TS.async(function(n)
+			if n == 0 then
+				error("boom")
+			end
+			TS.await(chain(n - 1))
+		end)
+		chain(60)
+		while #warnings == 0 do
+			task.wait()
+		end
+		hasInOrder(warnings[1], { "boom", "Awaited at:", "Promise created at:" })
+		expect.equal(#warnings[1] < 20000, true)
+	end,
+
 	["an unhandled table shows its fields"] = function(expect, load, warnings)
 		local TS = load()
 		TS.async(function()

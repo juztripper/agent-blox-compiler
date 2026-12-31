@@ -217,7 +217,13 @@ local function keepTrace(err)
 	local awaited = thrownFrom ~= nil and rawequal(thrownRejection, err)
 	-- without the lines of this library: this function, `_throwRejection` and `await` at the top, `runAsync` at the end
 	local trace = string.gsub(debug.traceback(nil, if awaited then 5 else 2), "\n[^\n]* function runAsync\n?$", "")
-	lastTrace = if awaited then `{thrownFrom}\n\nAwaited at:\n\n{trace}` else trace
+	if not awaited then
+		lastTrace = trace
+	elseif #thrownFrom < 4000 then
+		lastTrace = `{thrownFrom}\n\nAwaited at:\n\n{trace}`
+	else -- many async functions that await each other
+		lastTrace = thrownFrom
+	end
 	thrownRejection, thrownFrom = nil, nil
 	return err
 end
