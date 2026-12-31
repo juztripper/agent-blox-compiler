@@ -5,32 +5,35 @@ local name = "outer"
 local size = 1
 local function parameter()
 	local log = {}
-	local Item
-	do
-		Item = setmetatable({}, {
-			__tostring = function()
-				return "Item"
-			end,
-		})
-		Item.__index = Item
-		function Item.new(...)
-			local self = setmetatable({}, Item)
-			return self:constructor(...) or self
+	local Item = setmetatable({}, {
+		__tostring = function()
+			return "Item"
+		end,
+	})
+	Item.__index = Item
+	function Item.new(_name)
+		local self = setmetatable({
+			tag = nil,
+			read = nil,
+			short = nil,
+			inner = nil,
+		}, Item)
+		self:constructor(_name)
+		return self
+	end
+	function Item:constructor(_name)
+		self.tag = name
+		self.read = function()
+			return name
 		end
-		function Item:constructor(_name)
-			self.tag = name
-			self.read = function()
-				return name
-			end
-			self.short = {
-				name = name,
-			}
-			self.inner = function(name)
-				return name
-			end
-			_name ..= "!"
-			table.insert(log, _name)
+		self.short = {
+			name = name,
+		}
+		self.inner = function(name)
+			return name
 		end
+		_name ..= "!"
+		table.insert(log, _name)
 	end
 	local item = Item.new("inner")
 	local _array = table.clone(log)
@@ -43,27 +46,29 @@ local function parameter()
 end
 local function parameterProperty()
 	local log = {}
-	local Item
-	do
-		Item = setmetatable({}, {
-			__tostring = function()
-				return "Item"
-			end,
-		})
-		Item.__index = Item
-		function Item.new(...)
-			local self = setmetatable({}, Item)
-			return self:constructor(...) or self
+	local Item = setmetatable({}, {
+		__tostring = function()
+			return "Item"
+		end,
+	})
+	Item.__index = Item
+	function Item.new(_name, _size)
+		local self = setmetatable({
+			name = nil,
+			size = nil,
+			tag = nil,
+		}, Item)
+		self:constructor(_name, _size)
+		return self
+	end
+	function Item:constructor(_name, _size)
+		if _size == nil then
+			_size = #_name
 		end
-		function Item:constructor(_name, _size)
-			if _size == nil then
-				_size = #_name
-			end
-			self.name = _name
-			self.size = _size
-			self.tag = `{name} {size}`
-			table.insert(log, `{_name} {_size}`)
-		end
+		self.name = _name
+		self.size = _size
+		self.tag = `{name} {size}`
+		table.insert(log, `{_name} {_size}`)
 	end
 	local item = Item.new("four")
 	local _array = table.clone(log)
@@ -74,26 +79,24 @@ local function parameterProperty()
 	return _array
 end
 local function patterns()
-	local Item
-	do
-		Item = setmetatable({}, {
-			__tostring = function()
-				return "Item"
-			end,
-		})
-		Item.__index = Item
-		function Item.new(...)
-			local self = setmetatable({}, Item)
-			return self:constructor(...) or self
-		end
-		function Item:constructor(_param, ...)
-			local _name = _param.name
-			local _binding = _param.list
-			local _size = _binding[1]
-			local rest = { ... }
-			self.all = { name, `{size}` }
-			self.counts = { #_name, _size, #rest }
-		end
+	local Item = setmetatable({}, {
+		__tostring = function()
+			return "Item"
+		end,
+	})
+	Item.__index = Item
+	function Item.new(_param, ...)
+		local self = setmetatable({}, Item)
+		self:constructor(_param, ...)
+		return self
+	end
+	function Item:constructor(_param, ...)
+		local _name = _param.name
+		local _binding = _param.list
+		local _size = _binding[1]
+		local rest = { ... }
+		self.all = { name, `{size}` }
+		self.counts = { #_name, _size, #rest }
 	end
 	local item = Item.new({
 		name = "abc",
@@ -108,21 +111,19 @@ end
 local make
 local function beforeSuper()
 	local log = {}
-	local Base
-	do
-		Base = setmetatable({}, {
-			__tostring = function()
-				return "Base"
-			end,
-		})
-		Base.__index = Base
-		function Base.new(...)
-			local self = setmetatable({}, Base)
-			return self:constructor(...) or self
-		end
-		function Base:constructor(value)
-			table.insert(log, value)
-		end
+	local Base = setmetatable({}, {
+		__tostring = function()
+			return "Base"
+		end,
+	})
+	Base.__index = Base
+	function Base.new(value)
+		local self = setmetatable({}, Base)
+		self:constructor(value)
+		return self
+	end
+	function Base:constructor(value)
+		table.insert(log, value)
 	end
 	local Item
 	do
@@ -134,9 +135,10 @@ local function beforeSuper()
 			__index = super,
 		})
 		Item.__index = Item
-		function Item.new(...)
+		function Item.new()
 			local self = setmetatable({}, Item)
-			return self:constructor(...) or self
+			self:constructor()
+			return self
 		end
 		function Item:constructor()
 			local _name = "local"
@@ -165,24 +167,22 @@ function make()
 end
 -- the class's own name, and a name that no initializer uses
 local function ownName()
-	local Item
-	do
-		Item = setmetatable({}, {
-			__tostring = function()
-				return "Item"
-			end,
-		})
-		Item.__index = Item
-		function Item.new(...)
-			local self = setmetatable({}, Item)
-			return self:constructor(...) or self
-		end
-		function Item:constructor(_Item, other)
-			self.value = Item.start
-			self.sum = _Item + other
-		end
-		Item.start = 5
+	local Item = setmetatable({}, {
+		__tostring = function()
+			return "Item"
+		end,
+	})
+	Item.__index = Item
+	function Item.new(_Item, other)
+		local self = setmetatable({}, Item)
+		self:constructor(_Item, other)
+		return self
 	end
+	function Item:constructor(_Item, other)
+		self.value = Item.start
+		self.sum = _Item + other
+	end
+	Item.start = 5
 	local item = Item.new(1, 2)
 	return { item.value, item.sum }
 end

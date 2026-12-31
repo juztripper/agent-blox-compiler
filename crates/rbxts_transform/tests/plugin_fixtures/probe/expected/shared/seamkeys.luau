@@ -180,29 +180,27 @@ if _result_1 ~= nil then
 	_result_1.k_opt = nil
 end
 -- assignments with a computed key: the hook compiles `key_node`
-local CompKeys
-do
-	CompKeys = setmetatable({}, {
-		__tostring = function()
-			return "CompKeys"
-		end,
-	})
-	CompKeys.__index = CompKeys
-	function CompKeys.new(...)
-		local self = setmetatable({}, CompKeys)
-		return self:constructor(...) or self
-	end
-	function CompKeys:constructor()
-		self.attrs = {
-			count = 0,
-			label = "",
-		}
-	end
-	function CompKeys:run(k)
-		local kc = "count"
-		self:setAttribute("count", 2)
-		self:setAttribute(k, 1)
-	end
+local CompKeys = setmetatable({}, {
+	__tostring = function()
+		return "CompKeys"
+	end,
+})
+CompKeys.__index = CompKeys
+function CompKeys.new()
+	local self = setmetatable({}, CompKeys)
+	self:constructor()
+	return self
+end
+function CompKeys:constructor()
+	self.attrs = {
+		count = 0,
+		label = "",
+	}
+end
+function CompKeys:run(k)
+	local kc = "count"
+	self:setAttribute("count", 2)
+	self:setAttribute(k, 1)
 end
 return {
 	c1 = c1,

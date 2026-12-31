@@ -169,21 +169,19 @@ local function closures()
 		local _i = 0
 		while _i < limit(2) do
 			local i = _i
-			local Item
-			do
-				Item = setmetatable({}, {
-					__tostring = function()
-						return "Item"
-					end,
-				})
-				Item.__index = Item
-				function Item.new(...)
-					local self = setmetatable({}, Item)
-					return self:constructor(...) or self
-				end
-				function Item:constructor()
-					self.value = i
-				end
+			local Item = setmetatable({}, {
+				__tostring = function()
+					return "Item"
+				end,
+			})
+			Item.__index = Item
+			function Item.new()
+				local self = setmetatable({}, Item)
+				self:constructor()
+				return self
+			end
+			function Item:constructor()
+				self.value = i
 			end
 			table.insert(instances, Item.new())
 			_i += 1

@@ -1,7 +1,7 @@
 //! `nodes/class/transformClassConstructor.ts`: `function Class:constructor(…)`, with parameter properties and
 //! instance property initializers.
 
-use rbxts_luau::{AnyIdentifier, AssignmentOperator, Expr, Stmt, create, globals};
+use rbxts_luau::{AnyIdentifier, AssignmentOperator, Expr, MethodDeclaration, Stmt, create, globals};
 use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
 use tsrs_core::P;
@@ -61,7 +61,7 @@ pub fn transform_implicit_class_constructor(
     state: &mut TransformState<'_>,
     node: P<Node>,
     name: &AnyIdentifier,
-) -> Vec<Stmt> {
+) -> MethodDeclaration {
     let mut statements = Vec::new();
     let mut has_dot_dot_dot = false;
 
@@ -75,7 +75,13 @@ pub fn transform_implicit_class_constructor(
 
     statements.extend(transform_property_initializers(state, node));
 
-    vec![create::method_declaration(name.clone().into(), CONSTRUCTOR, Vec::new(), has_dot_dot_dot, statements)]
+    MethodDeclaration {
+        expression: name.clone().into(),
+        name: CONSTRUCTOR.to_owned(),
+        parameters: Vec::new(),
+        has_dot_dot_dot,
+        statements,
+    }
 }
 
 /// The names of variables from outside of the class that its property initializers (and computed property names) use.
@@ -154,7 +160,11 @@ fn rename_constructor_variables(state: &mut TransformState<'_>, constructor: P<N
 
 /// `transformClassConstructor`: parameter properties and property initializers go after the first `super(…)`
 /// statement.
-pub fn transform_class_constructor(state: &mut TransformState<'_>, node: P<Node>, name: &AnyIdentifier) -> Vec<Stmt> {
+pub fn transform_class_constructor(
+    state: &mut TransformState<'_>,
+    node: P<Node>,
+    name: &AnyIdentifier,
+) -> MethodDeclaration {
     let body = node.body().expect("a constructor implementation has a body");
     order_functions(state, body);
     let body_statements = state.statements_in_order(body).to_vec();
@@ -197,5 +207,11 @@ pub fn transform_class_constructor(state: &mut TransformState<'_>, node: P<Node>
     statements.extend(transform_statement_list(state, Some(body), &body_statements[split..]));
     crate::plugins::live::pop(state, live);
 
-    vec![create::method_declaration(name.clone().into(), CONSTRUCTOR, parameters, has_dot_dot_dot, statements)]
+    MethodDeclaration {
+        expression: name.clone().into(),
+        name: CONSTRUCTOR.to_owned(),
+        parameters,
+        has_dot_dot_dot,
+        statements,
+    }
 }

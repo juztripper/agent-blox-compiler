@@ -9,8 +9,12 @@
 //!     -- decorators
 //! end
 //! ```
+//!
+//! rbxts-rs: the block is only there when something in it needs a local, such as `local super = Base`.
 
-use rbxts_luau::{AnyIdentifier, AssignmentOperator, BinaryOperator, Expr, Stmt, create, globals};
+use rbxts_luau::{
+    AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, MethodDeclaration, Stmt, create, globals,
+};
 use tsrs_ast::{Kind, ModifierFlags, Node, SymbolFlags};
 use tsrs_core::P;
 
@@ -28,6 +32,7 @@ use crate::nodes::transform_method_declaration::transform_method_declaration;
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
 use crate::util::find_constructor::find_constructor;
+use crate::util::get_instance_fields::get_instance_fields;
 use crate::util::pointer::Pointer;
 use crate::util::symbols::{get_extends_node, validate_identifier};
 use crate::util::traversal::has_syntactic_modifier;
@@ -38,7 +43,8 @@ const MAGIC_TO_STRING_METHOD: &str = "toString";
 
 /// The result of [`transform_class_like_declaration`]: the statements, and the name the class ends up in.
 pub struct TransformedClass {
-    /// `local Class` (unless hoisted) and the `do … end` block that builds the class.
+    /// `local Class` (unless hoisted) and the `do … end` block that builds the class, or `local Class = …` and what
+    /// follows.
     pub statements: Vec<Stmt>,
     /// What the class is stored in: its name, `default`, or a temporary for class expressions.
     pub name: AnyIdentifier,
@@ -49,7 +55,7 @@ fn create_name_function(name: &str) -> Expr {
     create::function(Vec::new(), false, vec![create::return_stmt(create::string(name))])
 }
 
-/// `createBoilerplate`: the class table and its metatable, and `Class.new` unless the class is abstract.
+/// `createBoilerplate`: the class table and its metatable. (`Class.new` is `create_new_function`.)
 fn create_boilerplate(
     state: &mut TransformState<'_>,
     node: P<Node>,
@@ -59,20 +65,6 @@ fn create_boilerplate(
     let is_abstract = tsrs_ast::has_abstract_modifier(node);
     let class: Expr = class_name.clone().into();
     let mut statements = Vec::new();
-
-    /* boilerplate:
-        className = setmetatable({}, {
-            __tostring = function() return "className" end;
-        });
-        className.__index = className;
-        function className.new(...)
-            local self = setmetatable({}, className);
-            self:constructor(...);
-            return self;
-        end;
-        function className:constructor()
-        end;
-    */
 
     // if a class is abstract and it does not extend any class, it can just be a plain table
     // otherwise we can use the default boilerplate
@@ -113,34 +105,99 @@ fn create_boilerplate(
         ));
     }
 
-    // statements for className.new
-    if !is_abstract {
-        let statements_inner = vec![
-            // local self = setmetatable({}, className);
-            create::local(
-                as_any_identifier(globals::self_()),
-                Some(create::call(globals::setmetatable(), vec![create::map([]), class.clone()])),
-            ),
-            // return self:constructor(...) or self;
-            create::return_stmt(create::binary(
-                create::method_call(globals::self_(), "constructor", vec![create::var_args()]),
-                BinaryOperator::Or,
-                globals::self_(),
-            )),
-        ];
+    statements
+}
 
-        // function className.new(...)
-        // end;
-        statements.push(create::function_declaration(
-            false,
-            create::property(class, "new"),
-            Vec::new(),
-            true,
-            statements_inner,
-        ));
+/// The constructor can return a value of its own, which `new` gives instead of the instance.
+fn returns_value(statements: &[Stmt]) -> bool {
+    statements.iter().any(|statement| match statement {
+        Stmt::Return(node) => !matches!(node.expressions.as_slice(), [] | [Expr::Nil]),
+        Stmt::If(node) => {
+            returns_value(&node.statements)
+                || match &node.else_body {
+                    ElseBody::If(next) => returns_value(std::slice::from_ref(&Stmt::If(next.clone()))),
+                    ElseBody::Block(statements) => returns_value(statements),
+                }
+        }
+        statement if statement.is_function_like() => false,
+        statement => statement.statements().is_some_and(|statements| returns_value(statements)),
+    })
+}
+
+/// With this many fields or more, an instance starts as a table that has room for them.
+const MIN_FIELDS_TO_LIST: usize = 3;
+
+/// `Class.new`, for the lowered `constructor`:
+///
+/// ```lua
+/// function Class.new(x, y, ...)
+///     local self = setmetatable({ x = nil, y = nil, z = nil }, Class)
+///     self:constructor(x, y, ...)
+///     return self
+/// end
+/// ```
+///
+/// rbxts-rs: roblox-ts writes `function Class.new(...)`, an empty table, and `return self:constructor(...) or self`
+/// also for a constructor that returns nothing. A table that has to grow for each field costs about as much as all the
+/// rest of making an instance.
+fn create_new_function(class_name: &AnyIdentifier, constructor: &MethodDeclaration, fields: &[&'static str]) -> Stmt {
+    let class: Expr = class_name.clone().into();
+    let parameters: Vec<AnyIdentifier> = constructor
+        .parameters
+        .iter()
+        .map(|parameter| match (parameter, class_name) {
+            // a parameter that would hide the class
+            (AnyIdentifier::Identifier(id), AnyIdentifier::Identifier(class)) if id.name == class.name => {
+                temp_id(id.name.as_str()).into()
+            }
+            _ => parameter.clone(),
+        })
+        .collect();
+    let mut arguments: Vec<Expr> = parameters.iter().cloned().map(Expr::from).collect();
+    if constructor.has_dot_dot_dot {
+        arguments.push(create::var_args());
     }
 
-    statements
+    let fields = if fields.len() < MIN_FIELDS_TO_LIST { &[] } else { fields };
+    let instance = create::map(fields.iter().map(|&field| (create::string(field), Expr::Nil)).collect::<Vec<_>>());
+    let mut statements = vec![create::local(
+        as_any_identifier(globals::self_()),
+        Some(create::call(globals::setmetatable(), vec![instance, class.clone()])),
+    )];
+    let construct = create::method_call(globals::self_(), "constructor", arguments);
+    if returns_value(&constructor.statements) {
+        statements.push(create::return_stmt(create::binary(construct, BinaryOperator::Or, globals::self_())));
+    } else {
+        statements.push(create::call_statement(construct));
+        statements.push(create::return_stmt(globals::self_()));
+    }
+    create::function_declaration(
+        false,
+        create::property(class, "new"),
+        parameters,
+        constructor.has_dot_dot_dot,
+        statements,
+    )
+}
+
+/// `local Class = …` instead of `local Class` and a block that assigns it, when nothing else in the block is a local.
+fn without_block(class_name: &AnyIdentifier, statements: &mut [Stmt]) -> bool {
+    let declares_locals = |statement: &Stmt| match statement {
+        Stmt::VariableDeclaration(_) => true,
+        Stmt::FunctionDeclaration(node) => node.localize,
+        _ => false,
+    };
+    if statements.iter().any(declares_locals) {
+        return false;
+    }
+    let class: Expr = class_name.clone().into();
+    let Some(Stmt::Assignment(first)) = statements.first_mut() else { return false };
+    if first.left != [class] {
+        return false;
+    }
+    let value = first.right.pop();
+    statements[0] = create::local(class_name.clone(), value);
+    true
 }
 
 /// `isClassHoisted`: the class is used before its declaration, so `local Class` was already emitted above it.
@@ -230,17 +287,23 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
         _ => return_var.clone(),
     };
     state.class_identifier_map.insert(node, internal_name.clone());
-    if !is_class_hoisted(state, node) {
+    let is_hoisted = is_class_hoisted(state, node);
+    if !is_hoisted {
         statements.push(create::local(return_var.clone(), None));
     }
 
     // OOP boilerplate + class functions
     let mut statements_inner = create_boilerplate(state, node, &internal_name, is_class_expression);
 
-    match find_constructor(node) {
-        Some(constructor) => statements_inner.extend(transform_class_constructor(state, constructor, &internal_name)),
-        None => statements_inner.extend(transform_implicit_class_constructor(state, node, &internal_name)),
+    let constructor = match find_constructor(node) {
+        Some(constructor) => transform_class_constructor(state, constructor, &internal_name),
+        None => transform_implicit_class_constructor(state, node, &internal_name),
+    };
+    if !tsrs_ast::has_abstract_modifier(node) {
+        let fields = get_instance_fields(state, node);
+        statements_inner.push(create_new_function(&internal_name, &constructor, &fields));
     }
+    statements_inner.push(Stmt::MethodDeclaration(Box::new(constructor)));
 
     for &member in node.members() {
         if matches!(member.kind(), Kind::PropertyDeclaration | Kind::MethodDeclaration)
@@ -340,7 +403,11 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
 
     statements_inner.extend(transform_decorators(state, node, &return_var));
 
-    statements.push(create::do_stmt(statements_inner));
+    if !is_hoisted && without_block(&return_var, &mut statements_inner) {
+        statements = statements_inner;
+    } else {
+        statements.push(create::do_stmt(statements_inner));
+    }
 
     TransformedClass { statements, name: return_var }
 }

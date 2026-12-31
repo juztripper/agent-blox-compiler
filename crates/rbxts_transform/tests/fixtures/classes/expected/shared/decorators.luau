@@ -31,22 +31,20 @@ end
 mutableDecorator = function(target)
 	print("mutable", target)
 end
-local Simple
-do
-	Simple = setmetatable({}, {
-		__tostring = function()
-			return "Simple"
-		end,
-	})
-	Simple.__index = Simple
-	function Simple.new(...)
-		local self = setmetatable({}, Simple)
-		return self:constructor(...) or self
-	end
-	function Simple:constructor()
-	end
-	Simple = classDecorator(Simple) or Simple
+local Simple = setmetatable({}, {
+	__tostring = function()
+		return "Simple"
+	end,
+})
+Simple.__index = Simple
+function Simple.new()
+	local self = setmetatable({}, Simple)
+	self:constructor()
+	return self
 end
+function Simple:constructor()
+end
+Simple = classDecorator(Simple) or Simple
 do
 	Stacked = setmetatable({}, {
 		__tostring = function()
@@ -54,9 +52,10 @@ do
 		end,
 	})
 	Stacked.__index = Stacked
-	function Stacked.new(...)
+	function Stacked.new()
 		local self = setmetatable({}, Stacked)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function Stacked:constructor()
 		self.field = 1
@@ -112,9 +111,10 @@ do
 		end,
 	})
 	ConstructorParameters.__index = ConstructorParameters
-	function ConstructorParameters.new(...)
+	function ConstructorParameters.new(first, second)
 		local self = setmetatable({}, ConstructorParameters)
-		return self:constructor(...) or self
+		self:constructor(first, second)
+		return self
 	end
 	function ConstructorParameters:constructor(first, second)
 	end
@@ -132,9 +132,10 @@ do
 		end,
 	})
 	Mutable.__index = Mutable
-	function Mutable.new(...)
+	function Mutable.new()
 		local self = setmetatable({}, Mutable)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function Mutable:constructor()
 	end
@@ -150,9 +151,10 @@ do
 		end,
 	})
 	ComputedKeys.__index = ComputedKeys
-	function ComputedKeys.new(...)
+	function ComputedKeys.new()
 		local self = setmetatable({}, ComputedKeys)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function ComputedKeys:constructor()
 	end
@@ -179,29 +181,28 @@ do
 		end,
 	})
 	DecoratedWithConstructor.__index = DecoratedWithConstructor
-	function DecoratedWithConstructor.new(...)
+	function DecoratedWithConstructor.new(value)
 		local self = setmetatable({}, DecoratedWithConstructor)
-		return self:constructor(...) or self
+		self:constructor(value)
+		return self
 	end
 	function DecoratedWithConstructor:constructor(value)
 	end
 	parameterDecorator(DecoratedWithConstructor, nil, 0)
 	DecoratedWithConstructor = classDecorator(DecoratedWithConstructor) or DecoratedWithConstructor
 end
-local _class
-do
-	_class = setmetatable({}, {
-		__tostring = function()
-			return "Anonymous"
-		end,
-	})
-	_class.__index = _class
-	function _class.new(...)
-		local self = setmetatable({}, _class)
-		return self:constructor(...) or self
-	end
-	function _class:constructor()
-	end
+local _class = setmetatable({}, {
+	__tostring = function()
+		return "Anonymous"
+	end,
+})
+_class.__index = _class
+function _class.new()
+	local self = setmetatable({}, _class)
+	self:constructor()
+	return self
+end
+function _class:constructor()
 end
 Expression = _class
 return {

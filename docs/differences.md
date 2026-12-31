@@ -87,6 +87,21 @@ a name say which name it is.
 - Roblox's constructors and constants (`UDim2.fromScale`, `Vector2.zero`, `Enum` items) don't put JSX attributes in
   temporary variables, because they have no side effects.
 
+- `new` gives an instance room for the fields that its constructors set, from three on. Otherwise its table grows with
+  each of them. In the Luau program itself, not in a live game, making an instance takes 40 to 45 % less time.
+
+  ```lua
+  -- class Animal { hp = 100; constructor(readonly name: string, private speed = 5) {} }
+  function Animal.new(name, speed)
+  	local self = setmetatable({
+  		name = nil,
+  		speed = nil,
+  		hp = nil,
+  	}, Animal)
+  	self:constructor(name, speed)
+  	return self
+  end
+  ```
 - A `for` loop that Luau has no form of its own for is a plain `while` loop. A counter is only copied for each round if a
   closure uses it. In the Luau program itself, not in a live game, a round costs a fifth less, and 40 % less with a
   closure.
@@ -136,6 +151,9 @@ This runs as fast as roblox-ts's output, and is easier to read in a stack trace 
   stores each value in a local (`local _ = ready and start()`), of which a function can only have 200.
 - `const f = () => …` is `local function f() … end`. The function has its name in stack traces and in the profiler, and
   one that calls itself needs no declaration before it.
+- The `new` of a class has the parameters of its constructor instead of `...`, and `or self` only if the constructor
+  returns a value. A class is one `local Class = setmetatable(…)`, without a block around it, unless something in it
+  needs a local: `super`, or a static property.
 
 ## TypeScript 7
 

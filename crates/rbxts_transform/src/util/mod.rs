@@ -28,6 +28,7 @@ pub mod get_block_comment_text;
 pub mod get_constant_integer;
 pub mod get_constant_value_literal;
 pub mod get_declared_variables;
+pub mod get_instance_fields;
 pub mod get_literal_number_value;
 pub mod has_multiple_definitions;
 pub mod is_blocked_by_try_statement;

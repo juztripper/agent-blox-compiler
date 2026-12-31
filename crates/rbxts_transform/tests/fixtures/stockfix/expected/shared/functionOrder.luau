@@ -54,9 +54,10 @@ do
 		end,
 	})
 	Counter.__index = Counter
-	function Counter.new(...)
+	function Counter.new()
 		local self = setmetatable({}, Counter)
-		return self:constructor(...) or self
+		self:constructor()
+		return self
 	end
 	function Counter:constructor()
 	end
@@ -181,21 +182,19 @@ local function inSwitch(kind)
 end
 local function inConstructor()
 	local log = {}
-	local Base
-	do
-		Base = setmetatable({}, {
-			__tostring = function()
-				return "Base"
-			end,
-		})
-		Base.__index = Base
-		function Base.new(...)
-			local self = setmetatable({}, Base)
-			return self:constructor(...) or self
-		end
-		function Base:constructor(size)
-			self.size = size
-		end
+	local Base = setmetatable({}, {
+		__tostring = function()
+			return "Base"
+		end,
+	})
+	Base.__index = Base
+	function Base.new(size)
+		local self = setmetatable({}, Base)
+		self:constructor(size)
+		return self
+	end
+	function Base:constructor(size)
+		self.size = size
 	end
 	local Box
 	do
@@ -207,9 +206,10 @@ local function inConstructor()
 			__index = super,
 		})
 		Box.__index = Box
-		function Box.new(...)
+		function Box.new(size)
 			local self = setmetatable({}, Box)
-			return self:constructor(...) or self
+			self:constructor(size)
+			return self
 		end
 		function Box:constructor(size)
 			local function double()
@@ -240,23 +240,21 @@ local function unchanged()
 	local function caller()
 		return below()
 	end
-	local Caller
-	do
-		Caller = setmetatable({}, {
-			__tostring = function()
-				return "Caller"
-			end,
-		})
-		Caller.__index = Caller
-		function Caller.new(...)
-			local self = setmetatable({}, Caller)
-			return self:constructor(...) or self
-		end
-		function Caller:constructor()
-		end
-		function Caller:call()
-			return below()
-		end
+	local Caller = setmetatable({}, {
+		__tostring = function()
+			return "Caller"
+		end,
+	})
+	Caller.__index = Caller
+	function Caller.new()
+		local self = setmetatable({}, Caller)
+		self:constructor()
+		return self
+	end
+	function Caller:constructor()
+	end
+	function Caller:call()
+		return below()
 	end
 	function below()
 		return "below"

@@ -3,20 +3,18 @@
 -- export table lists the exported functions first, then the other exports in source order; TypeScript 7's API sorts
 -- them in source order.
 local first = 1
-local Klass
-do
-	Klass = setmetatable({}, {
-		__tostring = function()
-			return "Klass"
-		end,
-	})
-	Klass.__index = Klass
-	function Klass.new(...)
-		local self = setmetatable({}, Klass)
-		return self:constructor(...) or self
-	end
-	function Klass:constructor()
-	end
+local Klass = setmetatable({}, {
+	__tostring = function()
+		return "Klass"
+	end,
+})
+Klass.__index = Klass
+function Klass.new()
+	local self = setmetatable({}, Klass)
+	self:constructor()
+	return self
+end
+function Klass:constructor()
 end
 local function fn1()
 	return first
@@ -42,20 +40,18 @@ do
 	local _container = Space
 	local inner = 1
 	_container.inner = inner
-	local InnerClass
-	do
-		InnerClass = setmetatable({}, {
-			__tostring = function()
-				return "InnerClass"
-			end,
-		})
-		InnerClass.__index = InnerClass
-		function InnerClass.new(...)
-			local self = setmetatable({}, InnerClass)
-			return self:constructor(...) or self
-		end
-		function InnerClass:constructor()
-		end
+	local InnerClass = setmetatable({}, {
+		__tostring = function()
+			return "InnerClass"
+		end,
+	})
+	InnerClass.__index = InnerClass
+	function InnerClass.new()
+		local self = setmetatable({}, InnerClass)
+		self:constructor()
+		return self
+	end
+	function InnerClass:constructor()
 	end
 	_container.InnerClass = InnerClass
 	local function innerFn()

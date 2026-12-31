@@ -38,21 +38,19 @@ local function f(x)
 end
 -- probe: before the statement
 print("before 4")
-local Fields
-do
-	Fields = setmetatable({}, {
-		__tostring = function()
-			return "Fields"
-		end,
-	})
-	Fields.__index = Fields
-	function Fields.new(...)
-		local self = setmetatable({}, Fields)
-		return self:constructor(...) or self
-	end
-	function Fields:constructor()
-		self.field = 4
-	end
+local Fields = setmetatable({}, {
+	__tostring = function()
+		return "Fields"
+	end,
+})
+Fields.__index = Fields
+function Fields.new()
+	local self = setmetatable({}, Fields)
+	self:constructor()
+	return self
+end
+function Fields:constructor()
+	self.field = 4
 end
 -- probe: prereq
 -- a plugin comment leading its statement's Luau goes above the statement's leading comment
@@ -84,30 +82,28 @@ print('before "parameter"')
 print('before "instance second"')
 -- probe: before the statement
 print('before "static third"')
-local Ordered
-do
-	Ordered = setmetatable({}, {
-		__tostring = function()
-			return "Ordered"
-		end,
-	})
-	Ordered.__index = Ordered
-	function Ordered.new(...)
-		local self = setmetatable({}, Ordered)
-		return self:constructor(...) or self
-	end
-	function Ordered:constructor()
-		self.second = "instance second"
-	end
-	function Ordered:method(a)
-		if a == nil then
-			a = "parameter"
-		end
-		return a
-	end
-	Ordered.first = "static first"
-	Ordered.third = "static third"
+local Ordered = setmetatable({}, {
+	__tostring = function()
+		return "Ordered"
+	end,
+})
+Ordered.__index = Ordered
+function Ordered.new()
+	local self = setmetatable({}, Ordered)
+	self:constructor()
+	return self
 end
+function Ordered:constructor()
+	self.second = "instance second"
+end
+function Ordered:method(a)
+	if a == nil then
+		a = "parameter"
+	end
+	return a
+end
+Ordered.first = "static first"
+Ordered.third = "static third"
 return {
 	f = f,
 	loop = loop,

@@ -13,22 +13,20 @@ local useMore = _inheritance.useMore
 local _members = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "members")
 local makeLocal = _members.makeLocal
 local useMembers = _members.useMembers
-local NamedDefault
-do
-	NamedDefault = setmetatable({}, {
-		__tostring = function()
-			return "NamedDefault"
-		end,
-	})
-	NamedDefault.__index = NamedDefault
-	function NamedDefault.new(...)
-		local self = setmetatable({}, NamedDefault)
-		return self:constructor(...) or self
-	end
-	function NamedDefault:constructor()
-	end
-	NamedDefault.value = Point.dimensions
+local NamedDefault = setmetatable({}, {
+	__tostring = function()
+		return "NamedDefault"
+	end,
+})
+NamedDefault.__index = NamedDefault
+function NamedDefault.new()
+	local self = setmetatable({}, NamedDefault)
+	self:constructor()
+	return self
 end
+function NamedDefault:constructor()
+end
+NamedDefault.value = Point.dimensions
 print(Point, DefaultClass, NamedDefault)
 useClasses()
 useDecorators()

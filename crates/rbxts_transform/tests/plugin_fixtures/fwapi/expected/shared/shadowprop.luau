@@ -10,24 +10,22 @@ local o = {
 local s = {
 	u = u,
 }
-local C
-do
-	C = setmetatable({}, {
-		__tostring = function()
-			return "C"
-		end,
-	})
-	C.__index = C
-	function C.new(...)
-		local self = setmetatable({}, C)
-		return self:constructor(...) or self
-	end
-	function C:constructor()
-		self.u = 2
-	end
-	function C:m()
-		return { self.u, u }
-	end
+local C = setmetatable({}, {
+	__tostring = function()
+		return "C"
+	end,
+})
+C.__index = C
+function C.new()
+	local self = setmetatable({}, C)
+	self:constructor()
+	return self
+end
+function C:constructor()
+	self.u = 2
+end
+function C:m()
+	return { self.u, u }
 end
 local function renamed()
 	local z = o.u
