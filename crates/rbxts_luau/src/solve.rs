@@ -23,8 +23,8 @@
 //!   S, before that use: it would hide the temporary from it;
 //! - S is a `for` loop with a variable of that name beside the temporary, which is read.
 //!
-//! A temporary without a name that nothing reads (the key of `for _, v in list`) may hide another one of these, so that
-//! a loop in a loop has `_` too.
+//! A temporary without a name that nothing reads (the key of `for _, v in list`) may hide another one of these, or an
+//! outer `_` of the program that isn't used below it, so that a loop in a loop or in `function(_, input)` has `_` too.
 //!
 //! A fallback name skips every identifier and temporary name of the tree. A name that collides with nothing is the
 //! name roblox-ts gives.
@@ -227,12 +227,15 @@ impl<'a> Solver<'a> {
         }
     }
 
-    /// rbxts-rs: [`Solver::has_id`] for a temporary that nothing reads: it may hide another such one.
+    /// rbxts-rs: [`Solver::has_id`] for a temporary that nothing reads: it may hide another such one, and a name of the
+    /// program, whose uses `captures` looks after.
     fn is_taken_for_unused(&self, scope: usize, id: &str) -> bool {
         let Some(declarers) = self.declared.get(id) else { return false };
         let around = std::iter::successors(self.parents[scope], |&s| self.parents[s]);
         declarers.contains(scope)
-            || around.filter(|&s| declarers.contains(s)).any(|s| !self.unused.contains_key(&(s, id.to_owned())))
+            || around
+                .filter(|&s| declarers.contains(s))
+                .any(|s| !self.user_declares(s, id) && !self.unused.contains_key(&(s, id.to_owned())))
     }
 
     fn register(&mut self, ids: &'a [AnyIdentifier]) {

@@ -231,6 +231,12 @@ fn loop_temporaries_next_to_the_program_names() {
         ),
         // the program's own `_` is still read here
         for_in(vec![blocked.into(), any_id("v")], id("list"), vec![print(vec![id("_"), id("v")])]),
+        // here it is not
+        do_stmt(vec![
+            local(any_id("_"), Some(number(2.0))),
+            for_in(vec![ids.temp_id("").into(), any_id("v")], id("list"), vec![print(vec![id("v")])]),
+            print(vec![id("_")]),
+        ]),
         // a loop variable of the same name in the same list
         for_in(vec![key.clone().into(), any_id("_k")], id("list"), vec![print(vec![key.into(), id("_k")])]),
         // read, so an inner `_` must not hide it
@@ -243,6 +249,7 @@ fn loop_temporaries_next_to_the_program_names() {
         render_lines(statements),
         "for _, row in rows do\n\tfor _, v in row do\n\t\tprint(v)\n\tend\nend\n\
          for _1, v in list do\n\tprint(_, v)\nend\n\
+         do\n\tlocal _ = 2\n\tfor _, v in list do\n\t\tprint(v)\n\tend\n\tprint(_)\nend\n\
          for _k_1, _k in list do\n\tprint(_k_1, _k)\nend\n\
          do\n\tlocal _ = 1\n\tfor _1 in list do\n\t\tprint(_)\n\tend\nend\n"
     );

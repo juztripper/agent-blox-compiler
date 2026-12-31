@@ -30,7 +30,7 @@ local function outerUnderscore()
 	} do
 		table.insert(seen, _ + v)
 	end
-	for _1, _ in { 10 } do
+	for _, _ in { 10 } do
 		for _1, x in { 1 } do
 			table.insert(seen, x + _)
 		end
