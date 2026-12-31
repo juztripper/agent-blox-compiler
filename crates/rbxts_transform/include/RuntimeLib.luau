@@ -120,19 +120,19 @@ function TS.instanceof(obj, class)
 		return class.instanceof(obj)
 	end
 
-	-- metatable check
-	if type(obj) == "table" then
-		obj = getmetatable(obj)
-		while obj ~= nil do
-			if obj == class then
+	-- An instance has its class as the metatable, and a class the metatable `{ __index = parent }`. Tables from Luau
+	-- code can have other ones, even some that lead back to themselves, so there is an end to it.
+	if type(obj) == "table" and class ~= nil then
+		local current = getmetatable(obj)
+		for _ = 1, 100 do
+			if current == class then
 				return true
 			end
-			local mt = getmetatable(obj)
-			if mt then
-				obj = mt.__index
-			else
-				obj = nil
+			local metatable = getmetatable(current)
+			if type(metatable) ~= "table" then
+				return false
 			end
+			current = metatable.__index
 		end
 	end
 

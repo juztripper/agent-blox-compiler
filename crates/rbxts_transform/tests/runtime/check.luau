@@ -9,6 +9,7 @@ local runtime = require("./load")
 
 local suites = {
 	import = require("./import_spec"),
+	instanceof = require("./instanceof_spec"),
 	Promise = require("./promise_spec"),
 	["roblox-lua-promise"] = require("./upstream_spec"),
 }
