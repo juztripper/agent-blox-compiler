@@ -1372,3 +1372,25 @@ fn edits_behind_links_in_the_sources_are_seen() {
     drop(watcher);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A file that a load needs, deleted and written again with the same text, as a checkout does.
+#[test]
+fn a_package_json_that_comes_back_is_seen() {
+    let Some((base, root, links)) = linked_project("package-json") else { return };
+    let watcher = start(&root);
+    assert_eq!(watcher.build_end(0)["ok"], true);
+    watcher.settle();
+    for name in ["package.json", "tsconfig.json"] {
+        let file = root.join(name);
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(watcher.settle().unwrap()["ok"], false, "{name}");
+        std::fs::write(&file, text).unwrap();
+        assert_eq!(watcher.settle().unwrap()["ok"], true, "{name}");
+    }
+    for link in links {
+        unlink(&link);
+    }
+    drop(watcher);
+    let _ = std::fs::remove_dir_all(&base);
+}

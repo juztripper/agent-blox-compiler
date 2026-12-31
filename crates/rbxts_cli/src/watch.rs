@@ -1675,6 +1675,8 @@ fn rebuild(
         // installed yet)
         None => {
             let mut set = watched.good.clone();
+            // but not its texts: a package.json deleted and written again as it was is a change to a load without it
+            set.texts.clear();
             for log in session.read_logs() {
                 set.add_log(&log, &mut FxHashMap::default());
             }
