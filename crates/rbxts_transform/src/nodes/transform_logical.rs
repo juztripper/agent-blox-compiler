@@ -1,6 +1,6 @@
 //! `nodes/transformLogical.ts`: `&&`, `||` and `??` chains.
 
-use rbxts_luau::{AssignmentOperator, BinaryOperator, ElseBody, Expr, Stmt, UnaryOperator, create};
+use rbxts_luau::{AssignmentOperator, BinaryOperator, ElseBody, Expr, Stmt, create};
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
@@ -9,6 +9,7 @@ use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::util::create_truthiness_checks::{create_truthiness_checks, will_create_truthiness_checks};
 use crate::util::expression_chain::binary_expression_chain;
+use crate::util::fold::negate;
 use crate::util::types::{is_boolean_literal_type, is_possibly_type};
 
 struct LogicalChainItem {
@@ -38,9 +39,7 @@ fn build_condition(
 ) -> Expr {
     match condition {
         Condition::And => create_truthiness_checks(state, prereqs, condition_id.clone(), node),
-        Condition::Or => {
-            create::unary(UnaryOperator::Not, create_truthiness_checks(state, prereqs, condition_id.clone(), node))
-        }
+        Condition::Or => negate(create_truthiness_checks(state, prereqs, condition_id.clone(), node)),
         Condition::Coalesce => create::binary(condition_id.clone(), BinaryOperator::Eq, Expr::Nil),
     }
 }

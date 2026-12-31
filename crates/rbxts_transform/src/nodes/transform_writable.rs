@@ -68,7 +68,7 @@ pub fn transform_writable_expression(
                 return keyed_access(base, &key);
             }
             let receiver_type = state.get_type(access.expression);
-            let index_exp = add_one_if_array_type(state, receiver_type, index);
+            let index_exp = add_one_if_array_type(state, node, receiver_type, index);
             let base = if read_after_write {
                 prereqs.push_to_var_if_non_id(expression, "exp")
             } else {

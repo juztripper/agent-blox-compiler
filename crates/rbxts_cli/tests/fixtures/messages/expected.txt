@@ -218,15 +218,13 @@ Suggestion: Use `typeIs(value, "Vector3")`, or `value.IsA("BasePart")` for an In
 src/refused.tsx(12,7): error TS roblox-ts: $range() macro is only valid as an expression of a for-of loop!
 Suggestion: Write `for (const i of $range(1, 10))`.
 src/refused.tsx(12,21): error TS roblox-ts: $tuple() macro is only valid as an expression of a return statement!
-Suggestion: Write `return $tuple(first, second);`. For a value that is kept, write an array: `[first, second]`.
-src/refused.tsx(12,21): error TS roblox-ts: This generic expects one value, but LuaTuple represents multiple returns.
-Suggestion: Use an ordinary tuple type for stored data or constrain the type parameter to LuaTuple for multiple returns.
+Suggestion: Write `return $tuple(first, second);`, with an `if` around it to return on a condition. For a value that is kept, write an array: `[first, second]`.
 src/refused.tsx(12,32): error TS roblox-ts: Module specifiers must be a string literal.
 Suggestion: Write the path as a string, or `require(moduleScript)` for one that is chosen at runtime.
 src/refused.tsx(12,50): error TS roblox-ts: Cannot index a constructor macro without using the `new` operator!
 Suggestion: Write `new Map()`, or pass `() => new Map()`.
-src/refused.tsx(13,12): error TS roblox-ts: Macros which use variadic arguments do not support spread expressions!
-Suggestion: Write a loop with one call for each value.
+src/refused.tsx(13,19): error TS roblox-ts: Macros which use variadic arguments do not support spread expressions!
+Suggestion: Write the arguments one by one, or call the Luau function: `string.format(text, ...values)`.
 More information: https://github.com/roblox-ts/roblox-ts/issues/1149
 src/refused.tsx(14,1): error TS roblox-ts: `var` keyword is not supported!
 Suggestion: Use `let` or `const` instead.
@@ -281,6 +279,10 @@ src/refused.tsx(75,14): error TS roblox-ts: JSX spread expression must come last
 Suggestion: Put the children into one array: `{...[...first, last]}`.
 src/refused.tsx(75,42): error TS roblox-ts: JSX character entity is not a valid code point (above U+10FFFF)!
 Suggestion: Write the character itself.
+src/refused.tsx(78,7): error TS roblox-ts: Cannot index a value that is either an array or another object!
+Suggestion: Arrays start at 1 in Luau, objects have the key as it is, so the type has to say which one it is: `(value as Array<T>)[i]`.
+src/refused.tsx(78,18): error TS roblox-ts: This generic expects one value, but LuaTuple represents multiple returns.
+Suggestion: Use an ordinary tuple type for stored data or constrain the type parameter to LuaTuple for multiple returns.
 src/roblox.ts(5,7): error TS2365: Operator '+' cannot be applied to types 'Vector3' and 'Vector3'.
   Suggestion: Write `new Vector3(1, 2, 3).add(position)`.
 src/roblox.ts(5,40): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.

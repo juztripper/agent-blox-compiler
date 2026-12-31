@@ -309,7 +309,7 @@ pub mod errors {
         ];
         no_var_args_macro_spread = [
             "Macros which use variadic arguments do not support spread expressions!",
-            suggestion("Write a loop with one call for each value."),
+            suggestion("Write the arguments one by one, or call the Luau function: `string.format(text, ...values)`."),
             issue(1149),
         ];
         no_range_macro_outside_for_of = [
@@ -318,7 +318,9 @@ pub mod errors {
         ];
         no_tuple_macro_outside_return = [
             "$tuple() macro is only valid as an expression of a return statement!",
-            suggestion("Write `return $tuple(first, second);`. For a value that is kept, write an array: `[first, second]`."),
+            suggestion(
+                "Write `return $tuple(first, second);`, with an `if` around it to return on a condition. For a value that is kept, write an array: `[first, second]`.",
+            ),
         ];
 
         // rbxts-rs: module syntax that roblox-ts never meets, because it compiles with `module: commonjs`
@@ -403,6 +405,12 @@ pub mod errors {
             "A function cannot return both a LuaTuple and a single value.",
             suggestion(
                 "Use an ordinary tuple for stored data, e.g. [number, number] | undefined, or put the union inside LuaTuple for multiple returns.",
+            ),
+        ];
+        no_mixed_array_index = [
+            "Cannot index a value that is either an array or another object!",
+            suggestion(
+                "Arrays start at 1 in Luau, objects have the key as it is, so the type has to say which one it is: `(value as Array<T>)[i]`.",
             ),
         ];
         no_mixed_string_index = [

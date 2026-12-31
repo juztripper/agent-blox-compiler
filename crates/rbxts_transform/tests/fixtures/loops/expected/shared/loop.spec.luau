@@ -3,12 +3,12 @@
 local function difference(set1, set2)
 	local result = {}
 	for value in set1 do
-		if not (set2[value] ~= nil) then
+		if set2[value] == nil then
 			result[value] = true
 		end
 	end
 	for value in set2 do
-		if not (set1[value] ~= nil) then
+		if set1[value] == nil then
 			result[value] = true
 		end
 	end
@@ -273,7 +273,7 @@ return function()
 				else
 					_shouldIncrement = true
 				end
-				if not (i ~= 2) then
+				if i == 2 then
 					break
 				end
 				table.insert(values, i)
@@ -712,7 +712,7 @@ return function()
 		if missing == nil then
 			missing = 2
 		end
-		local _binding_1 = table.clone(bounds)
+		local _binding_1 = table.move(bounds, 1, #bounds, 1, {})
 		local spread = _binding_1[1]
 		local values = {}
 		do

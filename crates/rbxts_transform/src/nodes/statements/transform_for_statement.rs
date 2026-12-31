@@ -15,6 +15,7 @@ use crate::nodes::transform_statement_list::transform_body;
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
 use crate::util::create_truthiness_checks::create_truthiness_checks;
+use crate::util::fold::negate;
 use crate::util::get_constant_integer::get_constant_integer;
 use crate::util::get_declared_variables::get_declared_variables;
 use crate::util::get_literal_number_value::get_literal_number_value;
@@ -177,7 +178,7 @@ fn transform_for_statement_fallback(state: &mut TransformState<'_>, node: P<Node
             //	break
             // end
             while_statements.push(create::if_stmt(
-                create::unary(UnaryOperator::Not, condition_exp),
+                negate(condition_exp),
                 vec![create::break_stmt()],
                 ElseBody::default(),
             ));

@@ -55,14 +55,12 @@ local function voidCall(log)
 		return unpack(_value)
 	end
 	local a = f()
-	local _array = {}
-	local _length = #_array
 	local _condition = a
 	if _condition == nil then
 		_condition = "none"
 	end
-	_array[_length + 1] = _condition
-	table.move(log, 1, #log, _length + 2, _array)
+	local _array = { _condition }
+	table.move(log, 1, #log, 2, _array)
 	return _array
 end
 -- known at runtime only: a stored tuple is unpacked, `undefined` is returned

@@ -1,7 +1,7 @@
 //! `nodes/jsx/transformJsxTagName.ts`
 
 use rbxts_luau::{Expr, create};
-use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
+use tsrs_ast::{Kind, ModifierFlags, Node, NodeFlags, Symbol, SymbolFlags};
 use tsrs_core::P;
 
 use crate::classes::prereqs::Prereqs;
@@ -9,13 +9,35 @@ use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::util::convert_to_indexable_expression::convert_to_indexable_expression;
 use crate::util::evaluation::facts::mark_stable_lookup;
+use crate::util::traversal::{has_syntactic_modifier, source_file_of};
 use rbxts_plugin::AccessPosition;
 
+/// Nothing writes to the member after its module has loaded: a function, a class, a constant or a readonly property.
+/// Typings of packages leave `readonly` out (`Context.Provider`), but nobody replaces what a package declares.
+fn is_fixed_member(member: P<Symbol>) -> bool {
+    member.flags().intersects(SymbolFlags::Function | SymbolFlags::Class)
+        || !member.declarations().is_empty()
+            && member.declarations().iter().all(|&declaration| {
+                if declaration.kind() == Kind::VariableDeclaration {
+                    return declaration.parent().is_some_and(|list| list.flags().intersects(NodeFlags::Const));
+                }
+                has_syntactic_modifier(declaration, ModifierFlags::Readonly)
+                    || source_file_of(declaration).is_declaration_file.get()
+            })
+}
+
 /// rbxts-rs: a component read from an import (`React.Fragment`, `ThemeContext.Provider`) stays that component while the
-/// element's props and children are made, so it needs no local, where roblox-ts stores it in one. `object` is what it
-/// is read from.
-pub fn mark_component_member(object: Option<P<Symbol>>, tag: &mut Expr) {
-    if object.is_some_and(|object| object.flags().intersects(SymbolFlags::Alias)) {
+/// element's props and children are made, so it needs no local, where roblox-ts stores it in one. Not one that could be
+/// replaced meanwhile (`registry.Button`, an `export let`). `object` is what it is read from.
+pub fn mark_component_member(state: &mut TransformState<'_>, object: Option<P<Symbol>>, tag: &mut Expr) {
+    let (Some(object), Expr::PropertyAccess(access)) = (object, &*tag) else { return };
+    if !object.flags().intersects(SymbolFlags::Alias) {
+        return;
+    }
+    let object = state.checker.skip_alias(object);
+    let object = state.checker.get_type_of_symbol_exported(object);
+    let member = state.checker.get_property_of_type_exported(object, &access.name);
+    if member.is_some_and(|member| is_fixed_member(state.checker.skip_alias(member))) {
         mark_stable_lookup(tag);
     }
 }
@@ -35,10 +57,16 @@ fn transform_jsx_tag_name_expression(state: &mut TransformState<'_>, prereqs: &m
         Kind::PropertyAccessExpression => {
             // rbxts-rs: a dotted tag is an access roblox-ts lowers itself, so plugins are offered it as any access: the
             // expression hooks, then `property_key` (docs/design.md, "Plugins")
-            if let Some(claimed) = crate::plugins::dispatch::claim_expression(state, prereqs, node) {
+            let claimed = crate::plugins::dispatch::claim_expression(state, prereqs, node);
+            let access = node.as_property_access_expression();
+            if let Some(mut claimed) = claimed {
+                // still the member that the tag names
+                if matches!(&claimed, Expr::PropertyAccess(member) if member.name == access.name.text()) {
+                    let object = state.checker.get_symbol_at_location_exported(access.expression);
+                    mark_component_member(state, object, &mut claimed);
+                }
                 return claimed;
             }
-            let access = node.as_property_access_expression();
             assert_eq!(access.name.kind(), Kind::Identifier);
             let base = transform_expression(state, prereqs, access.expression);
             match crate::plugins::dispatch::rewritten_key(state, node, AccessPosition::Read) {
@@ -46,7 +74,7 @@ fn transform_jsx_tag_name_expression(state: &mut TransformState<'_>, prereqs: &m
                 None => {
                     let mut member = create::property(convert_to_indexable_expression(base), access.name.text());
                     let object = state.checker.get_symbol_at_location_exported(access.expression);
-                    mark_component_member(object, &mut member);
+                    mark_component_member(state, object, &mut member);
                     member
                 }
             }

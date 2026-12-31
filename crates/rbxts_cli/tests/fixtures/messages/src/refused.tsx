@@ -10,7 +10,7 @@ print(typeof value === "string", "object" === typeof value, typeof value === "un
 print(null, /a/, 1n, +"1", -position, globalThis, position < position, { ...position });
 print(value == undefined, value != undefined, map.size, names.push, value instanceof Vector3);
 print($range(1, 2), $tuple(1), import(names[0]), Map);
-names.push(...names);
+print("%s".format(...names));
 var old = 1;
 for (const key in {}) print(key, old);
 for (const item of iterable) print(item);
@@ -73,3 +73,6 @@ declare namespace React {
 	}
 }
 print(<frame>{...names}a</frame>, <frame>&#x110000;</frame>);
+declare const either: Array<number> | { [index: number]: number };
+declare function keep<T>(value: T): T;
+print(either[0], keep<LuaTuple<[number, number]>>(pair()));

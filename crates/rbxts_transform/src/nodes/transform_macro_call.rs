@@ -7,12 +7,13 @@ use tsrs_core::P;
 use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::macros::callbacks;
-use crate::macros::property_call_macros::wrap_comments;
+use crate::macros::property_call_macros::{list_macro, wrap_comments};
 use crate::macros::types::{CallMacro, Macro, PropertyCallMacro};
+use crate::nodes::expressions::transform_array_literal_expression::build_array;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::shared::diagnostics::errors;
 use crate::util::evaluation::plan::{EvaluationOperand, plan_evaluation};
-use crate::util::types::is_possibly_undefined;
+use crate::util::types::{is_array_type, is_definitely_type, may_return_nothing};
 use crate::util::wrap_return_if_lua_tuple::wrap_macro_return_if_lua_tuple;
 
 /// Which table the macro came from.
@@ -24,6 +25,24 @@ pub enum MacroKind {
     PropertyCall(Macro<PropertyCallMacro>),
 }
 
+/// rbxts-rs: arguments with a spread as the list of their values: the spread list itself if it is the only one.
+fn transform_listed_arguments(state: &mut TransformState<'_>, arguments: &[P<Node>]) -> EvaluationOperand {
+    let mut prereqs = Prereqs::new();
+    let only = match arguments {
+        [spread] => spread.expression(),
+        _ => None,
+    };
+    let only = only.filter(|&list| {
+        let t = state.get_type(list);
+        is_definitely_type(state, t, &[&is_array_type])
+    });
+    let expression = match only {
+        Some(list) => transform_expression(state, &mut prereqs, list),
+        None => build_array(state, &mut prereqs, arguments),
+    };
+    EvaluationOperand { expression, prereqs: prereqs.statements }
+}
+
 /// `transformMacroCall`
 pub fn transform_macro_call(
     r#macro: MacroKind,
@@ -33,19 +52,36 @@ pub fn transform_macro_call(
     expression: Expr,
     node_arguments: &[P<Node>],
 ) -> Expr {
+    let (name, mut transform) = match r#macro {
+        MacroKind::Call(m) => (m.name, m.transform),
+        MacroKind::PropertyCall(m) => (m.name, m.transform),
+    };
+    // rbxts-rs: `list.push(a, ...values)` moves the values of one list
+    let mut listed = None;
+    if node_arguments.iter().any(|argument| argument.kind() == Kind::SpreadElement)
+        && let Some(list_macro) = list_macro(name)
+    {
+        transform = list_macro;
+        listed = Some(transform_listed_arguments(state, node_arguments));
+    }
+    let node_arguments = if listed.is_some() { &[] } else { node_arguments };
+
     // rbxts-rs: an operand that transformed to nothing (an unsupported node, or an error such as `$tuple()` as an
     // argument) has already been reported and the file is not written. TypeScript expands the macro over the
     // shifted arguments anyway; here the expansion is skipped, so macros can rely on their operands.
     let mut missing_operand = expression.is_none();
     let mut operands = vec![EvaluationOperand { expression, prereqs: Vec::new() }];
+    if let Some(list) = listed {
+        missing_operand |= list.expression.is_none();
+        operands.push(list);
+    }
     let live_asked = state.plugin_file.live_asked;
     for &argument in node_arguments {
         let mut value_prereqs = Prereqs::new();
         let mut value = transform_expression(state, &mut value_prereqs, argument);
         if argument.kind() != Kind::SpreadElement {
             // scalar arguments must supply one nil even when an inlined call returns no values
-            let argument_type = state.get_type(argument);
-            if value.is_call() && is_possibly_undefined(state, argument_type) {
+            if value.is_call() && may_return_nothing(state, argument) {
                 value = create::paren(value);
             }
             missing_operand |= value.is_none();
@@ -82,17 +118,16 @@ pub fn transform_macro_call(
         }
     }
 
-    let (name, transform) = match r#macro {
-        MacroKind::Call(m) => (m.name, m.transform),
-        MacroKind::PropertyCall(m) => (m.name, m.transform),
-    };
-
     if missing_operand {
         return Expr::None;
     }
 
+    let adds_to_list = callbacks::adds_to_list(state, name, node);
     // rbxts-rs: a callback written here gets the arguments it takes, and a small one is written into the loop
-    let count = operands.get(1).and_then(|callback| callbacks::argument_count(name, &callback.expression));
+    let count = operands
+        .get(1)
+        .filter(|_| !adds_to_list)
+        .and_then(|callback| callbacks::argument_count(name, &callback.expression));
     let small = count
         .filter(|_| state.plugin_file.live_asked == live_asked)
         .and_then(|_| callbacks::take_small(name, &mut operands[1].expression));
@@ -111,6 +146,9 @@ pub fn transform_macro_call(
                 wrap_comments(name, transform, state, expansion_prereqs, node, receiver, args)
             }
         };
+        if adds_to_list {
+            callbacks::end_at_first_length(&mut expansion_prereqs.statements);
+        }
         if let Some((callback, count)) = callback {
             callbacks::drop_arguments(&mut expansion_prereqs.statements, callback, count);
         }
@@ -119,8 +157,9 @@ pub fn transform_macro_call(
     if let Some(small) = small {
         small.write(&mut prereqs.statements[start..]);
     }
-    // these intrinsics consume a single value without introducing a generic call
-    if matches!(r#macro, MacroKind::Call(_)) && matches!(name, "identity" | "assert") {
+    // `$tuple()` in the wrong place has its error; these intrinsics consume a single value without introducing a
+    // generic call
+    if result.is_none() || matches!(r#macro, MacroKind::Call(_)) && matches!(name, "identity" | "assert") {
         return result;
     }
     wrap_macro_return_if_lua_tuple(state, node, result)

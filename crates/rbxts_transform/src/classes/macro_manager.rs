@@ -38,6 +38,8 @@ pub mod symbol_names {
 
     /// The global `Array`.
     pub const ARRAY: &str = "Array";
+    /// The global `ArrayLike`.
+    pub const ARRAY_LIKE: &str = "ArrayLike";
     /// The global `Generator`.
     pub const GENERATOR: &str = "Generator";
     /// The global `IterableFunction`.
@@ -88,6 +90,7 @@ pub mod symbol_names {
         READONLY_MAP_CONSTRUCTOR,
         READONLY_SET_CONSTRUCTOR,
         ARRAY,
+        ARRAY_LIKE,
         GENERATOR,
         ITERABLE_FUNCTION,
         LUA_TUPLE,

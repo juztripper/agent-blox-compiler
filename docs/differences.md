@@ -17,6 +17,12 @@ same, letter for letter.
 | Names of temporary variables | can collide with names in your code | never |
 | A function returned inside `try`, `catch` or `finally` | is lost, or reading it fails | returned |
 | `return undefined as never` in a function that returns a `LuaTuple`, as an iterator ends | unpacks `nil`, which is an error | returns `nil`; a value that may be `undefined` is checked first |
+| Typings of Luau code that return, or take from a callback, one value or several (`world.get(entity, A, B)` of jecs, `$tuple` in callbacks of charm, vide and sift) | an error on `master`; 3.0.0 compiles them | compiled as in 3.0.0. Functions written in TypeScript still have to choose one |
+| `add: function (n: number) {}` in an object that another project or a package exports | declared as `add: (n: number) => void`, so it is called without its `self` | declared as the method `add(n: number): void` |
+| `list[0]` of an `ArrayLike` | reads `list[0]`, which is always `nil` | reads the first item |
+| `value[0]` where `value` is an array or another object (<code>number[] \| { [n: number]: number }</code>) | reads the wrong item of the array | an error, because the two start at different keys |
+| `list.push(f()!)`, where `f` ends without a `return` | an error, because `table.insert` gets no value | gets `nil` |
+| `list.forEach(…)`, `map`, `filter` and the like with a callback that adds to `list` itself | visits the new values too, which may never end | visits the values that were there at the start, as in JavaScript |
 | `catch (error)`, `catch (end)` | `throw` in it calls the caught value, or the compiler crashes | the variable gets another name (`_error`) |
 | Loop variables such as `table` or `type`, where roblox-ts allows them (`for (const [type, n] of map)`) | can break methods such as `push` in the loop | the variable gets another name (`_table`) |
 | Loop variables that Luau can't have, such as `$i` | can crash the compiler | an error at the name |
@@ -29,6 +35,15 @@ same, letter for letter.
 | `rbxtsc -p` with a path that doesn't exist | builds the project in a folder above it | an error |
 | `with { type: "json" }` after the import of a JSON file | an error | ignored, because it changes nothing |
 | Error for a `@ts-ignore` comment | underlines everything after it too | underlines the comment |
+
+## More of TypeScript
+
+- `list.push(...values)` and `list.unshift(...values)`, also with other arguments before and after the spread, which
+  roblox-ts refuses:
+
+  ```lua
+  table.move(values, 1, #values, #list + 1, list)
+  ```
 
 ## Clearer errors
 
@@ -66,7 +81,8 @@ a name say which name it is.
 - A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every` or
   `mapFiltered`, and of `forEach` on a set or map, becomes the body of the loop. In a live game such a loop over a list
   takes 3 to 28 % less time, most for `filter`. Longer ones, which gain nothing, are called with the arguments that they
-  take instead of always three.
+  take instead of always three. One that calls `error` with a level, `debug.info` or `debug.traceback` stays a function,
+  because these count the functions around them.
 
   ```ts
   const lefts = list.map((item) => item.left);
@@ -88,11 +104,22 @@ a name say which name it is.
   	_newValue[_k] = item.left
   end
   ```
-- `[...list]`, `[...list, item]` and `[...list, ...others]` start with `table.clone(list)`. roblox-ts moves the values
-  into an empty table that grows. In a live game a copy takes 25 to 50 % less time, and one with an item added 60 to
-  73 %.
+- `[...list]` is `table.move(list, 1, #list, 1, {})`, and `[...list, item]` starts with a table of its full size:
+
+  ```lua
+  local _length = #list
+  local _array = table.move(list, 1, _length, 1, table.create(_length + 1))
+  _array[_length + 1] = item
+  ```
+
+  roblox-ts moves the values into an empty table that then grows. In Luau's own command line program, `[...list, item]`
+  takes 20 to 50 % less time, and `[...list]` about as long. (`table.clone` would be faster, but it copies the
+  list's metatable, its other fields and the space of a list that was cleared.)
+- Comparisons that only ask whether there is something don't count: `map.size() > 0` is `next(map) ~= nil`, and
+  `list.indexOf(value) !== -1` is `table.find(list, value) ~= nil`. `!(a === b)` is `a ~= b`, and `filter`, `find` and
+  `findIndex` don't compare with `true` what a callback returns that only gives booleans (or nothing).
 - Components that are read from an import, such as `React.Fragment` or `ThemeContext.Provider`, are not stored in a
-  variable before their children.
+  variable before their children, unless something could replace them meanwhile (`registry.Button`, an `export let`).
 - `React.createElement` and functions like `math.max` are called directly. roblox-ts first stores them in a variable
   when a later argument could have a side effect, although nothing replaces them.
 - Roblox's constructors and constants (`UDim2.fromScale`, `Vector2.zero`, `Enum` items) don't put JSX attributes in

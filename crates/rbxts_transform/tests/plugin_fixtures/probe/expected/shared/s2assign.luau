@@ -58,7 +58,7 @@ do
 			local _shouldIncrement = false
 			while true do
 				if _shouldIncrement then
-					local _1 = (self:setAttribute("count", self.attrs.count + 1))
+					local _ = (self:setAttribute("count", self.attrs.count + 1))
 				else
 					_shouldIncrement = true
 				end
