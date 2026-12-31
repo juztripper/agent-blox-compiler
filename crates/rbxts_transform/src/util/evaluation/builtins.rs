@@ -14,7 +14,8 @@ use crate::util::types::{
 };
 
 const LIBRARIES: &[&str] = &["math", "string", "table", "bit32", "utf8", "coroutine", "task", "os", "debug", "buffer"];
-const PURE_MATH: &[&str] = &[
+/// The functions of `math` that only depend on their arguments.
+pub const PURE_MATH: &[&str] = &[
     "abs", "acos", "asin", "atan", "atan2", "ceil", "cos", "cosh", "deg", "exp", "floor", "fmod", "frexp", "ldexp",
     "log", "log10", "max", "min", "modf", "noise", "pow", "rad", "round", "sign", "sin", "sinh", "sqrt", "tan", "tanh",
 ];

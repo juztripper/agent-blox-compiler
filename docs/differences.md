@@ -183,8 +183,11 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   	three()
   end
   ```
-- **`for`.** A loop that Luau has no form of its own for is a plain `while` loop. A counter is only copied for each
-  round if a function that can outlive the round uses it, which the callback of `filter` can't.
+- **`for`.** A loop that counts to a bound which stays the same is a loop of Luau: `for (let i = 0; i < count; i++)` is
+  `for i = 0, count - 1 do`, with `math.ceil(count)` where `count` may not be whole, and
+  `for (let i = list.size() - 1; i >= 0; i--)` is `for i = #list - 1, 0, -1 do`. roblox-ts does that for constants only.
+  The others, such as `i < list.size()`, which the body could change, are plain `while` loops. A counter is only copied
+  for each round if a function that can outlive the round uses it, which the callback of `filter` can't.
 
   ```lua
   -- roblox-ts
@@ -292,6 +295,7 @@ Times are from a live game, or from Luau's own command line program where it say
   	return self
   end
   ```
+- A counting loop of Luau takes 10 to 25 % less time than the `while` loop. Luau alone.
 - A round of the `while` loop above costs a fifth less, and 40 % less when a function uses the counter. Luau alone.
 - `try` with only a `catch` takes a third to 60 % of the time when nothing throws, and a returned value is no longer
   packed into a table. Luau alone.

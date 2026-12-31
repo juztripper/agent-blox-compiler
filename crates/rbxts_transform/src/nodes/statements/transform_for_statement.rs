@@ -24,6 +24,7 @@ use crate::util::function_order::declared_names;
 use crate::util::get_constant_integer::get_constant_integer;
 use crate::util::get_declared_variables::get_declared_variables;
 use crate::util::get_literal_number_value::get_literal_number_value;
+use crate::util::loop_bounds::{is_number, is_steady, is_whole};
 use crate::util::offset::offset;
 use crate::util::symbols::{get_statements, readable_name};
 use crate::util::traversal::{
@@ -465,6 +466,9 @@ fn is_mutated_in_body(state: &mut TransformState<'_>, identifier: P<Node>, body:
 
 /// `transformForStatementOptimized`: `for i = start, end, step do`, when the loop variable is a `let` with constant
 /// integer start, bound and step, and the body never writes it.
+///
+/// rbxts-rs: the start can be any number and the bound any that stays the same (`util::loop_bounds`), where roblox-ts has a
+/// `while` loop. `i < n` ends at the last whole number below `n`, so there the start has to be whole.
 fn transform_for_statement_optimized(state: &mut TransformState<'_>, node: P<Node>) -> Option<Vec<Stmt>> {
     let for_statement = node.as_for_statement();
     let (initializer, condition, incrementor, statement) =
@@ -487,7 +491,7 @@ fn transform_for_statement_optimized(state: &mut TransformState<'_>, node: P<Nod
 
     let id_symbol = symbol_of(state, dec_name);
 
-    get_constant_integer(state, dec_init, false)?;
+    let constant_start = get_constant_integer(state, dec_init, false).is_some();
 
     // require a nonzero constant step that updates the declared loop variable
 
@@ -501,7 +505,13 @@ fn transform_for_statement_optimized(state: &mut TransformState<'_>, node: P<Nod
         return None;
     }
 
-    get_constant_integer(state, bound, false)?;
+    if !constant_start && !(is_number(state, dec_init) && (inclusive || is_whole(state, dec_init))) {
+        return None;
+    }
+    let constant_bound = get_constant_integer(state, bound, false).is_some();
+    if !constant_bound && !(is_number(state, bound) && is_steady(state, bound, node)) {
+        return None;
+    }
 
     if is_mutated_in_body(state, dec_name, statement) {
         return None;
@@ -513,10 +523,10 @@ fn transform_for_statement_optimized(state: &mut TransformState<'_>, node: P<Nod
 
     let mut start_prereqs = Prereqs::new();
     let start = transform_expression(state, &mut start_prereqs, dec_init);
-    assert!(start_prereqs.statements.is_empty(), "a constant loop start has no prerequisites");
+    assert!(start_prereqs.statements.is_empty() || !constant_start, "a constant loop start has no prerequisites");
     let mut end_prereqs = Prereqs::new();
     let mut end = transform_expression(state, &mut end_prereqs, bound);
-    assert!(end_prereqs.statements.is_empty(), "a constant loop bound has no prerequisites");
+    assert!(end_prereqs.statements.is_empty(), "a constant or steady loop bound has no prerequisites");
 
     let mut step = create::number(increment.value);
     if let Some(step_expression) = increment.expression {
@@ -537,10 +547,16 @@ fn transform_for_statement_optimized(state: &mut TransformState<'_>, node: P<Nod
     crate::plugins::live::pop(state, live);
 
     if !inclusive {
+        if !constant_bound && !is_whole(state, bound) {
+            let round = create::property(create::id("math"), if ascending { "ceil" } else { "floor" });
+            end = create::call(round, vec![end]);
+        }
         end = offset(end, if ascending { -1.0 } else { 1.0 });
     }
 
-    Some(vec![create::numeric_for(id, start, end, Some(step), statements)])
+    let mut result = start_prereqs.statements;
+    result.push(create::numeric_for(id, start, end, Some(step), statements));
+    Some(result)
 }
 
 /// `transformForStatement`

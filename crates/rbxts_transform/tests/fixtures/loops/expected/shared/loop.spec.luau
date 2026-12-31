@@ -18,19 +18,14 @@ return function()
 	it("should retain loop finalizers around empty blocks and branches", function()
 		local callbacks = {}
 		local limit = 3
-		do
-			local _i = 0
-			while _i < limit do
-				local i = _i
-				if i == 1 then
-				end
-				do
-				end
-				table.insert(callbacks, function()
-					return i
-				end)
-				_i += 1
+		for i = 0, math.ceil(limit) - 1 do
+			if i == 1 then
 			end
+			do
+			end
+			table.insert(callbacks, function()
+				return i
+			end)
 		end
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue = table.create(#callbacks)
@@ -74,16 +69,12 @@ return function()
 	it("should run loop increments around empty branches and blocks", function()
 		local limit = 3
 		local visits = 0
-		do
-			local i = 0
-			while i < limit do
-				if i == 0 then
-				else
-					visits += 1
-				end
-				do
-				end
-				i += 1
+		for i = 0, math.ceil(limit) - 1 do
+			if i == 0 then
+			else
+				visits += 1
+			end
+			do
 			end
 		end
 		expect(visits).to.equal(2)
@@ -92,32 +83,23 @@ return function()
 		local values = {}
 		local visited = {}
 		local limit = 4
-		do
-			local _i = 0
-			while _i < limit do
-				local i = _i
-				table.insert(values, function()
-					return i
-				end)
-				if i == 0 then
-					table.insert(visited, i)
-					_i += 1
-					continue
-				elseif i == 1 then
-					_i += 1
-					continue
-				else
-					do
-						if i == 2 then
-							_i += 1
-							continue
-						end
-						table.insert(visited, i)
-						_i += 1
+		for i = 0, math.ceil(limit) - 1 do
+			table.insert(values, function()
+				return i
+			end)
+			if i == 0 then
+				table.insert(visited, i)
+				continue
+			elseif i == 1 then
+				continue
+			else
+				do
+					if i == 2 then
 						continue
 					end
+					table.insert(visited, i)
+					continue
 				end
-				_i += 1
 			end
 		end
 		-- ▼ ReadonlyArray.map ▼
@@ -368,26 +350,14 @@ return function()
 		local destructured = source.limit
 		local element = source.limit
 		local values = {}
-		do
-			local i = 0
-			while i < computed do
-				table.insert(values, i)
-				i += 1
-			end
+		for i = 0, math.ceil(computed) - 1 do
+			table.insert(values, i)
 		end
-		do
-			local i = 0
-			while i < destructured do
-				table.insert(values, i)
-				i += 1
-			end
+		for i = 0, math.ceil(destructured) - 1 do
+			table.insert(values, i)
 		end
-		do
-			local i = 0
-			while i < element do
-				table.insert(values, i)
-				i += 1
-			end
+		for i = 0, math.ceil(element) - 1 do
+			table.insert(values, i)
 		end
 		expect(table.concat(values, ",")).to.equal("0,1,2,0,1,2,0,1,2")
 	end)
@@ -558,26 +528,14 @@ return function()
 		local _binding_1 = table.move(bounds, 1, #bounds, 1, {})
 		local spread = _binding_1[1]
 		local values = {}
-		do
-			local i = 0
-			while i < dynamic do
-				table.insert(values, i)
-				i += 1
-			end
+		for i = 0, math.ceil(dynamic) - 1 do
+			table.insert(values, i)
 		end
-		do
-			local i = 0
-			while i < missing do
-				table.insert(values, i)
-				i += 1
-			end
+		for i = 0, math.ceil(missing) - 1 do
+			table.insert(values, i)
 		end
-		do
-			local i = 0
-			while i < spread do
-				table.insert(values, i)
-				i += 1
-			end
+		for i = 0, math.ceil(spread) - 1 do
+			table.insert(values, i)
 		end
 		expect(table.concat(values, ",")).to.equal("0,1,2,0,1,0,1,2")
 	end)

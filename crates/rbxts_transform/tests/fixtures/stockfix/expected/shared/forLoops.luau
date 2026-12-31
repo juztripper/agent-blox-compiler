@@ -316,16 +316,11 @@ local function exits(list)
 					continue
 				end
 			end
-			do
-				local j = 0
-				while j < i do
-					if j == 1 then
-						j += 1
-						continue
-					end
-					table.insert(log, `{i} {j}`)
-					j += 1
+			for j = 0, i - 1 do
+				if j == 1 then
+					continue
 				end
+				table.insert(log, `{i} {j}`)
 			end
 			if list[i + 1] == 7 then
 				return table.concat(log, ", ")
@@ -394,6 +389,73 @@ local function heads()
 	table.insert(log, outer)
 	return table.concat(log, " ")
 end
+-- loops that count to a bound which stays the same are loops of Luau, which reads the bound once
+local function counting(count, half)
+	local list = { 5, 6, 7 }
+	local size = #list
+	local log = {}
+	for i = 0, size - 1 do
+		table.insert(log, `up {list[i + 1]}`)
+	end
+	for i = #list - 1, 0, -1 do
+		table.insert(log, `down {list[i + 1]}`)
+	end
+	for i = 0, math.ceil(half) - 1 do
+		table.insert(log, `below {i}`)
+	end
+	do
+		local i = count
+		while i > math.min(half, 1) do
+			table.insert(log, `above {i}`)
+			i -= 1
+		end
+	end
+	for i = half, count do
+		table.insert(log, `from {i}`)
+	end
+	for y = 0, size - 2 do
+		for x = y + 1, size - 1 do
+			table.insert(log, `pair {y} {x}`)
+		end
+	end
+	return table.concat(log, ", ")
+end
+-- and these are not: the bound changes, or the loop doesn't start at a whole number
+local function notCounting(count, half)
+	local list = { 5 }
+	local log = {}
+	local function less()
+		count -= 1
+		return count
+	end
+	do
+		local i = 0
+		while i < #list do
+			if i < 2 then
+				table.insert(list, i)
+			end
+			i += 1
+		end
+	end
+	do
+		local i = 0
+		while i < count do
+			table.insert(log, `{i} {less()}`)
+			i += 1
+		end
+	end
+	do
+		local i = half
+		while i < 3 do
+			table.insert(log, `half {i}`)
+			i += 1
+		end
+	end
+	local _length = #log
+	local _array = table.move(log, 1, _length, 1, table.create(_length + 1))
+	_array[_length + 1] = table.concat(list, ", ")
+	return table.concat(_array, ", ")
+end
 return {
 	shadowedAtContinue = shadowedAtContinue,
 	shadowedStep = shadowedStep,
@@ -402,4 +464,6 @@ return {
 	closuresInHead = closuresInHead,
 	exits = exits,
 	heads = heads,
+	counting = counting,
+	notCounting = notCounting,
 }

@@ -296,12 +296,8 @@ end
 local function generated()
 	local function _next(_then)
 		return TS.makeGenerator(function(_yield)
-			do
-				local _end = 0
-				while _end < _then do
-					_yield(_end)
-					_end += 1
-				end
+			for _end = 0, math.ceil(_then) - 1 do
+				_yield(_end)
 			end
 		end)
 	end

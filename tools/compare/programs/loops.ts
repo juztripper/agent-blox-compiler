@@ -612,3 +612,56 @@ let i = 0; while (next2()) { print(i); if (i === 2) { bye(); break; function bye
 let n = 0; const done = () => n > 2;
 do { n++; } while (!done());
 (() => { print("after", n); })();
+
+
+//@ bounds: outer changes
+for (let i = 0; i < 6; i++) { if (i === 2) i = 2.5; for (let j = i; j < 5; j++) print(i, j); }
+
+//@ bounds: outer pattern
+for (let i = 0; i < 6; i++) { if (i === 2) [i] = [2.5]; for (let j = i; j < 5; j++) print(i, j); }
+
+//@ bounds: outer closure
+for (let i = 0; i < 6; i++) { const f = () => { i += 0.5; }; if (i === 2) f(); for (let j = i; j < 5; j++) print(i, j); }
+
+//@ bounds: outer half
+for (let i = 0; i < 3; i += 0.5) { for (let j = i; j < 3; j++) print(i, j); }
+
+//@ bounds: outer assign
+for (let i = 0; i < 4; i = i + 1.5) { for (let j = i; j < 3; j++) print(i, j); }
+
+//@ bounds: strings
+for (let s = "a"; s < "aaaa"; s += "a") print(s);
+
+//@ bounds: generator
+function* g(n: number) { const more = () => { n += 1; }; for (let i = 0; i < n; i++) { if (i < 2) more(); yield i; } } print([...g(2)].join());
+function* h(n: number) { for (let i = 0; i < n; i++) { yield n; } n += 1; for (let i = n; i > 0; i--) yield i; } print([...h(2)].join());
+
+//@ bounds: written before and after
+function f(n: number) { n *= 2; for (let i = 0; i < n; i++) print(i); n = 1.5; for (let i = 0; i < n; i++) print("b", i); [n] = [3]; for (let i = 0; i < n; i++) { print("c", i); for (n of [2]) print(n); } } f(1.5);
+
+//@ bounds: outer function
+function f(n: number) { const run = () => { for (let i = 0; i < n; i++) print(i); }; run(); n = 1; run(); } f(2);
+
+//@ bounds: sides
+let log = ""; const a = (x: number) => { log += x; return x; }; for (let i = a(1); i < a(3); i++) log += "."; for (let i = a(5) - 1; i >= 0; i--) log += "-"; print(log);
+
+//@ bounds: closures
+const fs = new Array<() => number>(); const n = [3][0]; for (let i = 0; i < n; i++) fs.push(() => i * 10); print(fs.map((f) => f()).join()); function t(c: number) { const gs = new Array<() => number>(); for (let i = c; i >= 0; i--) { if (i === 1) continue; gs.push(() => i); } return gs.map((f) => f()).join(); } print(t(3));
+
+//@ bounds: zero and nan
+const zero = [0][0]; for (let i = 0; i < zero; i++) print("never"); const nan = 0 / 0; for (let i = 0; i < nan; i++) print("never"); for (let i = 0; i > -nan; i--) print("never"); for (let i = nan; i <= 3; i++) print("never"); const inf = math.huge; for (let i = 0; i < inf; i++) { if (i > 2) break; print(i); }
+
+//@ bounds: return and try
+function f(n: number) { for (let i = 0; i < n; i++) { try { if (i === 1) continue; if (i === 3) return i; } finally { print("f", i); } } return -1; } print(f(5), f(1.2));
+
+//@ bounds: await
+async function f(n: number) { let t = 0; for (let i = 0; i < n; i++) { await Promise.resolve(i); t += i; } return t; } f(3).then((x) => print(x)); 
+
+//@ bounds: hoisted
+function use() { for (let i = 0; i < late; i++) print(i); } const late = [2][0]; use();
+
+//@ bounds: let at top
+let top = 2; for (let i = 0; i < top; i++) print(i); top = 3; for (let i = 0; i < top; i++) print(i); const s2 = () => { for (let i = 0; i < top; i++) print("x", i); }; s2(); top = 1; s2();
+
+//@ bounds: enum
+enum E { A = 2, B = 4 } for (let i = E.A as number; i < E.B; i++) print(i); const e = E.B; for (let i = 0; i < e; i++) print(i);

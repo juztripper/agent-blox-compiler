@@ -43,12 +43,8 @@ local function numericLoops(n)
 	for i = 0, COUNT - 2 do
 		print(i)
 	end
-	do
-		local i = 0
-		while i < n do
-			print(i)
-			i += 1
-		end
+	for i = 0, math.ceil(n) - 1 do
+		print(i)
 	end
 end
 local function fallbackLoops(n)
@@ -146,42 +142,30 @@ end
 local function capturedLoops(n)
 	local callbacks = {}
 	-- read from a function: a fresh copy per iteration
-	do
-		local _i = 0
-		while _i < n do
-			local i = _i
+	for i = 0, math.ceil(n) - 1 do
+		table.insert(callbacks, function()
+			return print(i)
+		end)
+	end
+	-- with continue, the copy is written back before every continue
+	for i = 0, math.ceil(n) - 1 do
+		if i % 2 == 0 then
+			continue
+		elseif i % 3 == 0 then
+			print("three")
+			continue
+		else
 			table.insert(callbacks, function()
 				return print(i)
 			end)
-			_i += 1
 		end
-	end
-	-- with continue, the copy is written back before every continue
-	do
-		local _i = 0
-		while _i < n do
-			local i = _i
-			if i % 2 == 0 then
-				_i += 1
-				continue
-			elseif i % 3 == 0 then
-				print("three")
-				_i += 1
-				continue
-			else
-				table.insert(callbacks, function()
-					return print(i)
-				end)
-			end
-			repeat
-				do
-					if i > 5 then
-						continue
-					end
+		repeat
+			do
+				if i > 5 then
+					continue
 				end
-			until not false
-			_i += 1
-		end
+			end
+		until not false
 	end
 	-- used in its own initializer: a copy of the copy
 	do

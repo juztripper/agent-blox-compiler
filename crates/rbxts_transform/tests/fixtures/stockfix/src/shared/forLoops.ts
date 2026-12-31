@@ -160,3 +160,28 @@ export function heads() {
 	log.push(outer);
 	return log.join(" ");
 }
+
+// loops that count to a bound which stays the same are loops of Luau, which reads the bound once
+export function counting(count: number, half: number) {
+	const list = [5, 6, 7];
+	const size = list.size();
+	const log: Array<string> = [];
+	for (let i = 0; i < size; i++) log.push(`up ${list[i]}`);
+	for (let i = list.size() - 1; i >= 0; i--) log.push(`down ${list[i]}`);
+	for (let i = 0; i < half; i++) log.push(`below ${i}`);
+	for (let i = count; i > math.min(half, 1); i -= 1) log.push(`above ${i}`);
+	for (let i = half; i <= count; i++) log.push(`from ${i}`);
+	for (let y = 0; y < size - 1; y++) for (let x = y + 1; x < size; x++) log.push(`pair ${y} ${x}`);
+	return log.join();
+}
+
+// and these are not: the bound changes, or the loop doesn't start at a whole number
+export function notCounting(count: number, half: number) {
+	const list = [5];
+	const log: Array<string> = [];
+	const less = () => (count -= 1);
+	for (let i = 0; i < list.size(); i++) if (i < 2) list.push(i);
+	for (let i = 0; i < count; i++) log.push(`${i} ${less()}`);
+	for (let i = half; i < 3; i++) log.push(`half ${i}`);
+	return [...log, list.join()].join();
+}

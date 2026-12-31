@@ -35,7 +35,7 @@ pub struct BindingUsage {
 }
 
 /// `getExecutionScope`: the function whose call runs `node`, or nothing for the file itself.
-fn execution_scope(mut node: P<Node>) -> Option<P<Node>> {
+pub fn execution_scope(mut node: P<Node>) -> Option<P<Node>> {
     while let Some(parent) = node.parent() {
         // computed method names run in the enclosing scope
         // instance field initializers run inside the generated constructor
