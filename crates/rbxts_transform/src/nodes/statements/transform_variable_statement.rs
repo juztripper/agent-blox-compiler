@@ -205,16 +205,23 @@ pub fn transform_variable_declaration(state: &mut TransformState<'_>, node: P<No
     statements
 }
 
-/// `isVarDeclaration`
-pub fn is_var_declaration(node: P<Node>) -> bool {
-    !node.flags().intersects(NodeFlags::Const) && !node.flags().intersects(NodeFlags::Let)
+/// rbxts-rs: `using` and `await using`, which roblox-ts calls `var` or compiles as `const`.
+pub fn is_using_declaration(node: P<Node>) -> bool {
+    node.flags().intersects(NodeFlags::Using)
+}
+
+/// An error at `node` if the variables of the list are declared with `var` or `using`.
+pub fn check_declaration_keyword(state: &mut TransformState<'_>, list: P<Node>, node: P<Node>) {
+    if is_using_declaration(list) {
+        state.add_diagnostic(errors::no_using(node));
+    } else if !list.flags().intersects(NodeFlags::Const | NodeFlags::Let) {
+        state.add_diagnostic(errors::no_var(node));
+    }
 }
 
 /// `transformVariableDeclarationList`
 pub fn transform_variable_declaration_list(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
-    if is_var_declaration(node) {
-        state.add_diagnostic(errors::no_var(node));
-    }
+    check_declaration_keyword(state, node, node);
 
     let mut statements = Vec::new();
     for &declaration in node.as_variable_declaration_list().declarations.nodes() {

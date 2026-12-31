@@ -146,6 +146,9 @@ pub fn transform_identifier(state: &mut TransformState<'_>, node: P<Node>) -> Ex
         state.add_diagnostic(errors::no_arguments(node));
     } else if symbol == state.macro_manager.get_symbol_or_throw(symbol_names::GLOBAL_THIS) {
         state.add_diagnostic(errors::no_global_this(node));
+    } else if Some(symbol) == state.macro_manager.get_symbol(symbol_names::SYMBOL) {
+        // rbxts-rs: roblox-ts writes `Symbol.iterator`, and there is no such global
+        state.add_diagnostic(errors::no_symbol(node));
     }
 
     if let Some(r#macro) = state.macro_manager.get_identifier_macro(state.checker, symbol) {

@@ -10,10 +10,11 @@ use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::statements::transform_expression_statement::transform_expression_statement_inner;
-use crate::nodes::statements::transform_variable_statement::{is_var_declaration, transform_variable_declaration};
+use crate::nodes::statements::transform_variable_statement::{
+    check_declaration_keyword, transform_variable_declaration,
+};
 use crate::nodes::transform_statement_list::transform_body;
 use crate::plugins::live::LiveFrame;
-use crate::shared::diagnostics::errors;
 use crate::util::create_truthiness_checks::create_truthiness_checks;
 use crate::util::get_constant_integer::get_constant_integer;
 use crate::util::get_declared_variables::get_declared_variables;
@@ -68,9 +69,7 @@ fn transform_loop_variables(
     initializer: P<Node>,
     while_statements: &mut Vec<Stmt>,
 ) -> Vec<Stmt> {
-    if is_var_declaration(initializer) {
-        state.add_diagnostic(errors::no_var(node));
-    }
+    check_declaration_keyword(state, initializer, node);
 
     struct LoopVariable {
         id: P<Node>,

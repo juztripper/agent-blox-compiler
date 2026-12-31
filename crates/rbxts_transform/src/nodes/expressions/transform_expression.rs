@@ -70,6 +70,11 @@ pub fn transform_expression(state: &mut TransformState<'_>, prereqs: &mut Prereq
             state.add_diagnostic(errors::no_regex(node));
             Expr::None
         }
+        // rbxts-rs: `new.target`, which roblox-ts crashes on. (`import.meta` is already TypeScript's error)
+        Kind::MetaProperty => {
+            state.add_diagnostic(errors::no_new_target(node));
+            Expr::None
+        }
         Kind::TypeOfExpression => {
             state.add_diagnostic(errors::no_type_of_expression(node));
             Expr::None

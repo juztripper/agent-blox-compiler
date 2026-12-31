@@ -6,6 +6,39 @@ declare const end: number;
 print(end);
 //    ^ Invalid Luau identifier!
 
+// a Vector3 or an Instance is no table, also behind another type
+interface Door extends Model {
+	Handle: Part;
+}
+export const spread = (at: Vector3, door?: Door) => [{ ...at }, { open: true, ...door }];
+//                                                     ^ Write out the members that you need
+//                                                                            ^ is not allowed on Roblox types
+
+export const symbolKey = { [Symbol.iterator]: 1 };
+//                          ^ `Symbol` does not exist in Roblox
+
+export class Target {
+	made = new.target;
+	//     ^ `new.target` is not supported
+}
+
+declare global {
+	interface Disposable {}
+	interface AsyncDisposable {}
+	interface SymbolConstructor {
+		readonly dispose: unique symbol;
+		readonly asyncDispose: unique symbol;
+	}
+}
+export async function use(resource: undefined) {
+	using a = resource;
+//  ^ `using` is not supported
+	await using b = resource;
+//  ^ `using` is not supported
+	for (using c of [resource]) print(a, b, c);
+	//   ^ `using` is not supported
+}
+
 // the exports table can only follow a variable under one name
 export let once = 1;
 //         ^ can only be exported under one name

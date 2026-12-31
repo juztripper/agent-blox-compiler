@@ -23,6 +23,9 @@ same, letter for letter.
 | `export * from "./other"` next to an `export let` or `export { x } from` of the same name | the other module's replaces it | the file's own export stays |
 | `//!native` after a licence or another comment | below `local TS`, where Luau ignores it | above the first code, like every directive that leads the file |
 | A file past Luau's limits, such as 200 local variables in a function | builds, and then fails to load in Roblox | an error at the code; Luau's own compiler reads every file |
+| `0 in list` | looks for the element before the first | the first element, as `list[0]` |
+| `{ ...position }` of a Vector3, an Instance or another Roblox value | an error at run time | an error, as in `const { ...rest } = position` |
+| `const { Body, ...rest } = response` of a table from `@rbxts/types` | an error | compiles |
 | Variables, functions, classes and imports named `end`, `$value`, `größe`, `type` or `table`, which Luau reserves, can't have or needs for the output | an error; in `catch (error)` and some loops the wrong code or a crash | they have another name in the Luau (`_end`); exports, properties and class names keep it |
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
 | JSX entity that is no character (`&#x110000;`) | the compiler crashes | an error at its place |
@@ -44,8 +47,9 @@ The Rojo project "…/default.project.json" is missing the folder "…/include",
 Suggestion: Add "include": { "$path": "include" } to ReplicatedStorage, or change the folder with --includePath.
 ```
 
-Errors about unsupported syntax, such as `#name`, getters or regular expressions, say what to write instead. Errors about
-a name say which name it is.
+Errors about unsupported syntax, such as `#name`, getters or regular expressions, say what to write instead.
+`Symbol.iterator` (a missing global in the output), `await using` (a `const` that is never cleaned up), `using` (called
+`var`) and `new.target` (a crash) are such errors too. Errors about a name say which name it is.
 
 ## Less work at runtime
 

@@ -134,7 +134,23 @@ pub mod errors {
             suggestion("Use a number. It holds whole numbers up to 2^53 exactly."),
         ];
 
+        no_new_target = [
+            "`new.target` is not supported!",
+            suggestion("Give the constructor a parameter for what the subclass decides."),
+        ];
+
         // banned features
+        no_symbol = [
+            "`Symbol` does not exist in Roblox!",
+            suggestion(
+                "Use a string as the key. To loop over a class, give it a method that returns an array or is a \
+                 generator (`*items()`), and loop over its result.",
+            ),
+        ];
+        no_using = [
+            "`using` is not supported!",
+            suggestion("Use `const`, and clean up in the `finally` block of a `try` statement."),
+        ];
         no_any = ["Using values of type `any` is not supported!", suggestion("Use `unknown` instead.")];
         no_var = ["`var` keyword is not supported!", suggestion("Use `let` or `const` instead.")];
         no_getter_setter = [
@@ -180,7 +196,10 @@ pub mod errors {
             "The `instanceof` operator can only be used on classes that are written in TypeScript!",
             suggestion("Use `typeIs(value, \"Vector3\")`, or `value.IsA(\"BasePart\")` for an Instance."),
         ];
-        no_rest_spreading_of_roblox_types = ["Operator `...` is not allowed on Roblox types!"];
+        no_rest_spreading_of_roblox_types = [
+            "Operator `...` is not allowed on Roblox types!",
+            suggestion("Write out the members that you need, such as `{ X: position.X }`."),
+        ];
         no_non_number_string_relation_operator = ["Relation operators can only be used on number or string types!"];
         no_instance_method_collisions = ["Static methods cannot use the same name as instance methods!"];
         no_static_method_collisions = ["Instance methods cannot use the same name as static methods!"];

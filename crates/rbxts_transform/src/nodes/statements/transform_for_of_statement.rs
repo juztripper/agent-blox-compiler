@@ -16,6 +16,7 @@ use crate::nodes::binding::transform_binding_name::transform_binding_name;
 use crate::nodes::binding::transform_object_assignment_pattern::transform_object_assignment_pattern;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::transform_initializer::transform_initializer;
+use crate::nodes::statements::transform_variable_statement::is_using_declaration;
 use crate::nodes::transform_statement_list::transform_body;
 use crate::nodes::transform_writable::transform_writable_expression;
 use crate::plugins::live::LiveFrame;
@@ -310,6 +311,9 @@ pub fn transform_for_of_statement(state: &mut TransformState<'_>, node: P<Node>)
     let for_of = node.as_for_in_or_of_statement();
     if for_of.await_modifier.is_some() {
         state.add_diagnostic(errors::no_await_for_of(node));
+    }
+    if is_using_declaration(for_of.initializer) {
+        state.add_diagnostic(errors::no_using(for_of.initializer));
     }
 
     if let Some(range_macro_call) = find_range_macro(state, node) {
