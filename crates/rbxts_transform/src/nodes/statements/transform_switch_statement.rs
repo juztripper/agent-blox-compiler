@@ -69,12 +69,12 @@ struct ClauseGroup {
     clause: P<Node>,
 }
 
-/// The statements of a clause: of its block, when that is all it has.
-fn clause_statements(clause: P<Node>) -> &'static [P<Node>] {
-    let mut statements = clause.statements().iter().filter(|s| s.kind() != Kind::EmptyStatement);
+/// The clause's block, when that is all it has.
+fn only_block(clause: P<Node>) -> Option<P<Node>> {
+    let mut statements = clause.statements().iter().copied().filter(|s| s.kind() != Kind::EmptyStatement);
     match (statements.next(), statements.next()) {
-        (Some(block), None) if block.kind() == Kind::Block => block.statements(),
-        _ => clause.statements(),
+        (Some(block), None) if block.kind() == Kind::Block => Some(block),
+        _ => None,
     }
 }
 
@@ -155,7 +155,7 @@ fn plan_if_chain(switch: P<Node>) -> Option<(Vec<ClauseGroup>, Vec<P<Node>>)> {
         if clause.statements().is_empty() && !is_last {
             continue;
         }
-        let statements = clause_statements(clause);
+        let statements = only_block(clause).unwrap_or(clause).statements();
         if !(is_last || statements.iter().copied().any(never_completes))
             || !collect_last_breaks(statements, &mut breaks)
             || (is_default && !labels.is_empty() && !(is_last && labels.iter().copied().all(is_simple_label)))
@@ -165,8 +165,6 @@ fn plan_if_chain(switch: P<Node>) -> Option<(Vec<ClauseGroup>, Vec<P<Node>>)> {
         groups.push(ClauseGroup { labels: std::mem::take(&mut labels), is_default, clause });
         is_default = false;
     }
-    // the default runs after every test
-    groups.sort_by_key(|group| group.is_default);
     let has_condition = groups.iter().any(|group| !group.is_default);
     (has_condition && groups.len() <= MAX_ELSEIFS).then_some((groups, breaks))
 }
@@ -189,68 +187,50 @@ fn transform_if_chain(
     expression: &Expr,
     groups: Vec<ClauseGroup>,
 ) -> Vec<Stmt> {
-    // (never set: no clause runs into another)
-    let fall_through_flag_id = temp_id("fallthrough");
     let case_functions = order_case_functions(state, switch.as_switch_statement().case_block);
     let functions = transform_ordered_statements(state, None, &case_functions, None);
     let functions_live = crate::plugins::live::push(state, || LiveFrame::block(&functions));
 
+    // the default runs after every test, so it is transformed after them
+    let mut order: Vec<usize> = (0..groups.len()).collect();
+    order.sort_by_key(|&i| groups[i].is_default);
+
     let mut shared = Vec::new();
-    let mut default_statements = Vec::new();
-    let mut tests: Vec<(Vec<Stmt>, Expr, Vec<Stmt>)> = Vec::new();
-    for ClauseGroup { labels, is_default, clause } in groups {
-        let mut test: Option<(Vec<Stmt>, Expr)> = None;
-        if !is_default {
-            for label in labels {
-                let CaseClauseExpression { condition, prereq_statements } =
-                    transform_case_clause_expression(state, label, expression, &fall_through_flag_id, false);
-                test = Some(match test {
-                    None => (prereq_statements, condition),
-                    Some((prereqs, first)) if prereq_statements.is_empty() => {
-                        (prereqs, create::binary(first, BinaryOperator::Or, condition))
-                    }
-                    // local _matches = x == 1
-                    // if not _matches then
-                    //     [prereqs]
-                    //     _matches = x == [label]
-                    // end
-                    Some((mut prereqs, first)) => {
-                        let matches = if let Expr::TemporaryIdentifier(_) = first {
-                            first
-                        } else {
-                            let id = temp_id("matches");
-                            prereqs.push(create::local(id.clone(), Some(first)));
-                            id.into()
-                        };
-                        let mut second = prereq_statements;
-                        second.push(create::assignment(matches.clone(), AssignmentOperator::Assign, condition));
-                        prereqs.push(create::if_stmt(
-                            create::unary(UnaryOperator::Not, matches.clone()),
-                            second,
-                            ElseBody::default(),
-                        ));
-                        (prereqs, matches)
-                    }
-                });
-            }
+    let mut tests: Vec<Option<(Vec<Stmt>, Expr)>> = groups.iter().map(|_| None).collect();
+    let mut bodies: Vec<ClauseBody> = groups.iter().map(|_| ClauseBody::default()).collect();
+    for i in order {
+        let group = &groups[i];
+        if !group.is_default {
+            tests[i] = Some(transform_labels(state, &group.labels, expression));
         }
         let live = crate::plugins::live::push(state, || {
-            let before = tests.iter().map(|(prereqs, ..)| prereqs).chain(test.as_ref().map(|(prereqs, _)| prereqs));
-            LiveFrame::block(&before.flatten().cloned().collect::<Vec<_>>())
+            let before = tests.iter().flatten().flat_map(|(prereqs, _)| prereqs);
+            LiveFrame::block(&before.cloned().collect::<Vec<_>>())
         });
-        let statements = transform_clause_statements(state, clause);
+        bodies[i] = transform_clause_body(state, group.clause);
         crate::plugins::live::pop(state, live);
-        shared.extend(create_hoist_declaration(state, clause));
-        match test {
-            Some((prereqs, condition)) => tests.push((prereqs, condition, statements)),
-            None => default_statements = statements,
-        }
+        shared.extend(create_hoist_declaration(state, group.clause));
     }
     crate::plugins::live::pop(state, functions_live);
 
-    let mut rest: Vec<Stmt> = default_statements;
+    for i in (1..bodies.len()).rev() {
+        if bodies[i - 1].runs_into_next {
+            let next = create::do_stmt(bodies[i].statements.clone());
+            bodies[i - 1].statements.push(next);
+        }
+    }
+
+    // from the last test to the first
+    let mut rest: Vec<Stmt> = Vec::new();
     let mut chain: Option<IfStatement> = None;
-    for (prereqs, condition, statements) in tests.into_iter().rev() {
+    let mut clauses = Vec::new();
+    for (test, body) in tests.into_iter().zip(bodies) {
+        match test {
+            Some(test) => clauses.push((test, body.statements)),
+            None => rest = body.statements,
+        }
+    }
+    for ((prereqs, condition), statements) in clauses.into_iter().rev() {
         let else_body = match chain.take() {
             Some(next) if rest.is_empty() => ElseBody::If(Box::new(next)),
             Some(next) => {
@@ -271,6 +251,73 @@ fn transform_if_chain(
     shared.extend(functions);
     shared.extend(statements);
     vec![create::do_stmt(shared)]
+}
+
+/// Whether the switch gets to a clause of an `if` chain by one of its labels, and the statements that needs first.
+///
+/// ```lua
+/// local _matches = x == 1
+/// if not _matches then
+///     -- what the second label needs
+///     _matches = x == _label
+/// end
+/// ```
+fn transform_labels(state: &mut TransformState<'_>, labels: &[P<Node>], expression: &Expr) -> (Vec<Stmt>, Expr) {
+    // (never set: no clause runs into another)
+    let fall_through_flag_id = temp_id("fallthrough");
+    let mut test: Option<(Vec<Stmt>, Expr)> = None;
+    for &label in labels {
+        let CaseClauseExpression { condition, prereq_statements } =
+            transform_case_clause_expression(state, label, expression, &fall_through_flag_id, false);
+        test = Some(match test {
+            None => (prereq_statements, condition),
+            Some((prereqs, first)) if prereq_statements.is_empty() => {
+                (prereqs, create::binary(first, BinaryOperator::Or, condition))
+            }
+            Some((mut prereqs, first)) => {
+                let matches = if let Expr::TemporaryIdentifier(_) = first {
+                    first
+                } else {
+                    let id = temp_id("matches");
+                    prereqs.push(create::local(id.clone(), Some(first)));
+                    id.into()
+                };
+                let mut second = prereq_statements;
+                second.push(create::assignment(matches.clone(), AssignmentOperator::Assign, condition));
+                prereqs.push(create::if_stmt(
+                    create::unary(UnaryOperator::Not, matches.clone()),
+                    second,
+                    ElseBody::default(),
+                ));
+                (prereqs, matches)
+            }
+        });
+    }
+    test.expect("a clause that isn't the default has a label")
+}
+
+#[derive(Default)]
+struct ClauseBody {
+    statements: Vec<Stmt>,
+    /// A plugin replaced the clause's block, and with it the `break` or `return` that ended it.
+    runs_into_next: bool,
+}
+
+fn transform_clause_body(state: &mut TransformState<'_>, clause: P<Node>) -> ClauseBody {
+    let Some(block) = only_block(clause) else {
+        let statements = transform_statement_list(state, Some(clause), clause.statements());
+        return ClauseBody { statements, runs_into_next: false };
+    };
+    match crate::plugins::dispatch::claim_statement(state, block) {
+        Some(statements) => {
+            let runs_into_next = !statements.iter().rev().find(|s| !s.is_comment()).is_some_and(Stmt::is_final);
+            ClauseBody { statements, runs_into_next }
+        }
+        None => ClauseBody {
+            statements: transform_statement_list(state, Some(block), block.statements()),
+            runs_into_next: false,
+        },
+    }
 }
 
 /// The condition of a case clause, and the statements it needs before it.
@@ -354,16 +401,6 @@ fn transform_case_clause(
     CaseClause { can_fall_through_from, prereqs: prereq_statements, clause_statements }
 }
 
-/// The statements of a clause, without a block around them when that is all it has.
-fn transform_clause_statements(state: &mut TransformState<'_>, clause: P<Node>) -> Vec<Stmt> {
-    let non_empty_statements: Vec<P<Node>> =
-        clause.statements().iter().copied().filter(|s| s.kind() != Kind::EmptyStatement).collect();
-    match non_empty_statements.as_slice() {
-        [first] if first.kind() == Kind::Block => transform_body(state, *first),
-        _ => transform_statement_list(state, Some(clause), clause.statements()),
-    }
-}
-
 /// A case clause's body (or, rbxts-rs, a default clause's) as `if condition then … end`, after its hoisted
 /// declarations, and whether control can fall through from it.
 fn transform_case_clause_body(
@@ -375,7 +412,10 @@ fn transform_case_clause_body(
 ) -> (Vec<Stmt>, bool) {
     // rbxts-rs: the clause's shared variables are declared before its `if`, for plugins (`live_before_statement`)
     let live = crate::plugins::live::push(state, || LiveFrame::with_extra(&[], Extra::CaseHoists(node)));
-    let mut statements = transform_clause_statements(state, node);
+    let mut statements = match only_block(node) {
+        Some(block) => transform_body(state, block),
+        None => transform_statement_list(state, Some(node), node.statements()),
+    };
     crate::plugins::live::pop(state, live);
 
     let can_fall_through_from = statements.last().is_none_or(|last| !last.is_final());
@@ -616,13 +656,9 @@ fn transform_switch_statement_inner(state: &mut TransformState<'_>, node: P<Node
 /// for plugins (`live_before_statement`): unless one of them (or of its only block) is a `return`, `break` or
 /// `continue`, whose Luau ends the clause's (roblox-ts lowers nothing after it).
 fn clause_can_fall_through(clause: P<Node>) -> bool {
-    let body = clause.statements();
-    let non_empty: Vec<P<Node>> = body.iter().copied().filter(|s| s.kind() != Kind::EmptyStatement).collect();
-    let statements = match non_empty.as_slice() {
-        [first] if first.kind() == Kind::Block => first.statements(),
-        _ => body,
-    };
-    !statements
+    !only_block(clause)
+        .unwrap_or(clause)
+        .statements()
         .iter()
         .any(|s| matches!(s.kind(), Kind::ReturnStatement | Kind::BreakStatement | Kind::ContinueStatement))
 }

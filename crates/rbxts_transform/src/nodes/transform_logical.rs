@@ -162,16 +162,21 @@ pub fn transform_logical(state: &mut TransformState<'_>, prereqs: &mut Prereqs, 
 }
 
 /// rbxts-rs: `a && b()` whose value is unused, as `if a then b() end`. roblox-ts stores the value: `local _ = a and b()`.
-pub fn transform_logical_statement(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>) -> Expr {
-    let binary = node.as_binary_expression();
-    let left = transform_expression(state, prereqs, binary.left);
-    let condition = match binary.operator_token.kind() {
+pub fn transform_logical_statement(
+    state: &mut TransformState<'_>,
+    prereqs: &mut Prereqs,
+    operator: Kind,
+    left_node: P<Node>,
+    right_node: P<Node>,
+) -> Expr {
+    let left = transform_expression(state, prereqs, left_node);
+    let condition = match operator {
         Kind::AmpersandAmpersandToken => Condition::And,
         Kind::BarBarToken => Condition::Or,
         _ => Condition::Coalesce,
     };
-    let condition = build_condition(state, prereqs, condition, &left, binary.left);
-    let statements = transform_expression_statement_inner(state, binary.right());
+    let condition = build_condition(state, prereqs, condition, &left, left_node);
+    let statements = transform_expression_statement_inner(state, right_node);
     prereqs.push_list(create_effect_if(condition, statements, Vec::new()));
     Expr::None
 }

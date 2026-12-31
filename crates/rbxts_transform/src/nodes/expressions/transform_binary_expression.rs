@@ -86,6 +86,17 @@ fn try_transform_optimized_object_assignment_pattern(
     true
 }
 
+/// rbxts-rs: `left, right`, with the left side as a statement. roblox-ts takes its value: `local _original = i` for the
+/// `i++` of `i++, j++`.
+pub fn transform_comma(state: &mut TransformState<'_>, prereqs: &mut Prereqs, left: P<Node>, right: P<Node>) -> Expr {
+    prereqs.push_list(transform_expression_statement_inner(state, left));
+    if is_used_as_statement(right) {
+        prereqs.push_list(transform_expression_statement_inner(state, right));
+        return Expr::None;
+    }
+    transform_expression(state, prereqs, right)
+}
+
 /// `transformBinaryExpression`
 pub fn transform_binary_expression(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>) -> Expr {
     let binary = node.as_binary_expression();
@@ -107,22 +118,14 @@ pub fn transform_binary_expression(state: &mut TransformState<'_>, prereqs: &mut
     // logical
     if matches!(operator_kind, Kind::AmpersandAmpersandToken | Kind::BarBarToken | Kind::QuestionQuestionToken) {
         return if is_used_as_statement(node) {
-            transform_logical_statement(state, prereqs, node)
+            transform_logical_statement(state, prereqs, operator_kind, left_node, right_node)
         } else {
             transform_logical(state, prereqs, node)
         };
     }
 
-    // rbxts-rs: roblox-ts takes the value of the left side, `local _original = i` for the `i++` of `i++, j++`
     if operator_kind == Kind::CommaToken {
-        let left = transform_expression_statement_inner(state, left_node);
-        prereqs.push_list(left);
-        if is_used_as_statement(node) {
-            let right = transform_expression_statement_inner(state, right_node);
-            prereqs.push_list(right);
-            return Expr::None;
-        }
-        return transform_expression(state, prereqs, right_node);
+        return transform_comma(state, prereqs, left_node, right_node);
     }
 
     // rbxts-rs: an assignment to `receiver.key` a plugin claims (docs/design.md, "Plugins")

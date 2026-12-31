@@ -12,8 +12,13 @@ do
 	})
 	Mid.__index = Mid
 	function Mid.new(...)
-		local self = setmetatable({}, Mid)
-		return self:constructor(...) or self
+		local self = setmetatable({
+			b2 = nil,
+			b1 = nil,
+			m = nil,
+		}, Mid)
+		self:constructor(...)
+		return self
 	end
 	function Mid:constructor(...)
 		super.constructor(self, ...)

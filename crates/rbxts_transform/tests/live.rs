@@ -247,7 +247,9 @@ fn hoists_and_root_insertions_keep_call_order() {
     };
     let plain = luau("plain.luau");
     assert!(
-        plain.contains("local before = 1\nlocal __first = 0\nlocal named = 2\nlocal __second = named\nlocal _ = nil\n"),
+        plain.contains(
+            "local before = 1\nlocal __first = 0\nlocal named = 2\nlocal __second = named\nlocal after = 2\n"
+        ),
         "{plain}"
     );
     let spilled = luau("spilled.luau");

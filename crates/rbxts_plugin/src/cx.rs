@@ -160,7 +160,9 @@ pub trait CxBackend {
         ));
         Err(Aborted)
     }
-    /// `left op right` on original operands, with roblox-ts's operator lowering (string `+` stays `..`).
+    /// `left op right` on original operands, with roblox-ts's operator lowering (string `+` stays `..`). The operands of
+    /// a `&&`, `||`, `??` or `,` whose value is unused become statements in the prereqs, and there is no value
+    /// (`LuauExpr::None`), as for a macro call whose value is unused.
     fn compile_binary(&mut self, op: BinOp, left: P<Node>, right: P<Node>) -> Result<LuauExpr, Aborted>;
 
     // --- prereqs and placement ---

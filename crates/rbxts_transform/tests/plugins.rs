@@ -341,13 +341,13 @@ fn the_first_plugin_to_take_a_call_wins_and_double_claims_are_reported_on_reques
     let classes = report.files.iter().find(|f| f.file_name.ends_with("classes.ts")).unwrap().luau.as_deref().unwrap();
     assert!(
         classes.contains(
-            "	do
-		Decorated.__probed = \"probe\"
-	end
-	do
-		Decorated.__probed = \"probe-b\"
-	end
-	Decorated = probeDecorator(\"probed\")"
+            "do
+	Decorated.__probed = \"probe\"
+end
+do
+	Decorated.__probed = \"probe-b\"
+end
+Decorated = probeDecorator(\"probed\")"
         ),
         "{classes}"
     );
