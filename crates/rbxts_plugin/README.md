@@ -105,9 +105,8 @@ it; the compiler (`rbxts_transform`) implements the backend traits.
 Deliberate, practical only (a design decision):
 - **End-of-file comments** of a file a plugin saw: TS5 drops them (the TS transformer's printed file loses them);
   rbxts-rs keeps them.
-- **`noSemanticDiagnostics` with a type error and a plugin error in the same file**: stock runs the transformers over
-  every file before checking, so it reports the plugin's error alone; rbxts-rs runs no plugin on a file that fails
-  checking, so it reports the type error. The build fails either way.
+- **Errors**: stock runs the transformers over every file before checking, and reports their errors alone. rbxts-rs
+  reports every error at once, and runs no plugin on a file that fails checking. The build fails either way.
 - **A reused import's name shadowed at the use site** (`import_named`): when a local (a parameter, a variable, a
   catch clause's variable) shadows the name of a user import Flamework's `addFileImport` reuses, rbxts-rs imports it
   again under a fresh name (`t_1`) there; TS5 reads the local. The same for a field initializer shadowed by a

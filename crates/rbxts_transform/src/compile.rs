@@ -311,7 +311,14 @@ impl CompileReport {
 /// length `range.end` (not `end - pos`), so a directive or pragma after the file's first character underlines from
 /// the comment on, past it (to the end of the file when the comment is far enough down): a stock bug, not copied.
 pub(crate) fn comment_directive_diagnostics(file: P<SourceFile>) -> Vec<P<Diagnostic>> {
-    let message = || crate::shared::diagnostics::new_ad_hoc_message(&errors_text_no_comment_directives());
+    // the text of `errors.noCommentDirectives`, which takes a node
+    let lines = [
+        "Usage of `@ts-ignore`, `@ts-expect-error`, and `@ts-nocheck` are not supported!",
+        "roblox-ts needs type and symbol info to compile correctly.",
+        "Suggestion: Consider using type assertions or `declare` statements.",
+    ]
+    .map(str::to_owned);
+    let message = || crate::shared::diagnostics::named_message("no_comment_directives", &lines);
     let mut diagnostics = Vec::new();
     for directive in file.get().comment_directives.get() {
         diagnostics.push(new_diagnostic(Some(file), directive.loc, message(), &[]));
@@ -320,16 +327,6 @@ pub(crate) fn comment_directive_diagnostics(file: P<SourceFile>) -> Vec<P<Diagno
         diagnostics.push(new_diagnostic(Some(file), pragma.comment_range.text_range, message(), &[]));
     }
     diagnostics
-}
-
-fn errors_text_no_comment_directives() -> String {
-    // the text of `errors.noCommentDirectives`, which takes a node there
-    [
-        "Usage of `@ts-ignore`, `@ts-expect-error`, and `@ts-nocheck` are not supported!",
-        "roblox-ts needs type and symbol info to compile correctly.",
-        "Suggestion: Consider using type assertions or `declare` statements.",
-    ]
-    .join("\n")
 }
 
 /// The output path, moved under `out_dir_override` when there is one.
@@ -406,80 +403,13 @@ pub(crate) struct FileTransform {
     pub inputs: crate::build::plugin_inputs::FileInputs,
     /// Its once-per-compilation diagnostics, with their keys (`DiagnosticService::once`).
     pub once: Vec<(ReportOnce, P<Diagnostic>)>,
+    /// Its diagnostics that can follow from an error of the checker (`DiagnosticService::follow_ups`).
+    pub follow_ups: Vec<P<Diagnostic>>,
     /// What plugins' `classify_symbol` reported while it was transformed (not in `diagnostics`): the build's, once
     /// each ([`classify_diagnostics`]).
     pub classify: Vec<P<Diagnostic>>,
     /// What plugins reported into `diagnostics` ([`drop_plugin_duplicates`]).
     pub plugin_diagnostics: Vec<P<Diagnostic>>,
-    /// The internal errors of plugins' misuse of the seam in `diagnostics` ([`first_error_cut`]).
-    pub plugin_failures: Vec<P<Diagnostic>>,
-}
-
-/// Where the first error of a build cuts its transform diagnostics ([`first_error_cut`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ErrorCut {
-    /// No error: every diagnostic stays.
-    None,
-    /// A plugin reported an error: only the plugins' side stays, of every file, and no checker diagnostic.
-    Plugin,
-    /// The file at this transform order is the first with an error: the later files keep only the plugins' side.
-    After(u32),
-}
-
-impl ErrorCut {
-    /// Whether the compiler diagnostics of the file at transform order `order` stay.
-    pub(crate) fn keeps(self, order: u32) -> bool {
-        match self {
-            ErrorCut::None => true,
-            ErrorCut::Plugin => false,
-            ErrorCut::After(first) => order <= first,
-        }
-    }
-}
-
-/// roblox-ts's `compileFiles` stops at the first error: its TypeScript transformers (the plugins here) run over every
-/// file first, and when one reports an error, only their diagnostics are reported (no checker diagnostic either: the
-/// check comes after them); otherwise each file in transform order is checked, then transformed while no error has
-/// been reported, so the transform diagnostics of the files after the first with an error are not. `files` are the
-/// files transformed now, `orders` their transform orders, `plugin` their plugins' side (what plugins reported and the
-/// internal errors of their misuse of the seam, a failing transformer's errors); `plugin_error` is a plugin error
-/// reported elsewhere (or checker diagnostics a plugin forwards); `check_first` is the transform order of the first
-/// file that failed checking, which no plugin transforms and from which roblox-ts transforms nothing. Cuts `files` and
-/// returns the cut, which the caller applies to the cached lists of the files not transformed again (their last
-/// transform's, which hold no error) and, for [`ErrorCut::Plugin`], to the checker diagnostics. The plugins' side
-/// stays, as the transformers saw every file.
-pub(crate) fn first_error_cut(
-    files: &mut [FileOutcome],
-    orders: &[u32],
-    plugin: &[Vec<P<Diagnostic>>],
-    plugin_error: bool,
-    check_first: Option<u32>,
-) -> ErrorCut {
-    let is_error = |d: &P<Diagnostic>| d.category() == Category::Error;
-    let plugin_sets: Vec<FxHashSet<P<Diagnostic>>> = plugin.iter().map(|p| p.iter().copied().collect()).collect();
-    let cut = if plugin_error || plugin.iter().flatten().any(is_error) {
-        ErrorCut::Plugin
-    } else {
-        let first = files
-            .iter()
-            .zip(&plugin_sets)
-            .zip(orders)
-            .filter(|((f, p), _)| f.diagnostics.iter().any(|d| is_error(d) && !p.contains(d)))
-            .map(|(_, &order)| order)
-            .chain(check_first)
-            .min();
-        match first {
-            Some(first) => ErrorCut::After(first),
-            None => return ErrorCut::None,
-        }
-    };
-    for ((file, plugin), &order) in files.iter_mut().zip(&plugin_sets).zip(orders) {
-        // a file that failed only roblox-ts's own check (a comment directive) is transformed for the plugins alone
-        if !cut.keeps(order) || check_first == Some(order) {
-            file.diagnostics.retain(|d| plugin.contains(d));
-        }
-    }
-    cut
 }
 
 /// A tsconfig's `pretty`: `None` when it does not set it ([`CompileReport::pretty`]).
@@ -646,7 +576,9 @@ pub(crate) fn transform_file(
                 }
                 None => message,
             };
-            state.add_diagnostic(internal_error(file.as_node(), &message));
+            let diagnostic = internal_error(file.as_node(), &message);
+            state.add_diagnostic(diagnostic);
+            state.diagnostics.follow_ups.push(diagnostic);
             internal_errors.push(message);
             None
         }
@@ -657,9 +589,9 @@ pub(crate) fn transform_file(
     let load_check = state.plugin_file.load_check.take();
     let inputs = std::mem::take(&mut state.plugin_file.inputs);
     let once = std::mem::take(&mut state.diagnostics.once);
+    let follow_ups = std::mem::take(&mut state.diagnostics.follow_ups);
     let classify = std::mem::take(&mut state.plugin_file.classify_diagnostics);
     let plugin_diagnostics = std::mem::take(&mut state.plugin_file.plugin_diagnostics);
-    let plugin_failures = std::mem::take(&mut state.plugin_file.plugin_failures);
     FileTransform {
         ast,
         diagnostics,
@@ -670,16 +602,15 @@ pub(crate) fn transform_file(
         load_check,
         inputs,
         once,
+        follow_ups,
         classify,
         plugin_diagnostics,
-        plugin_failures,
     }
 }
 
 /// The check failed: each plugin that forwards checker diagnostics (`forwards`) may explain those of the failing files
 /// `failing` (`explain_checker_diagnostic`), but for the ones in `skip` (roblox-ts's own, which no TypeScript
-/// transformer sees); an explanation replaces the diagnostic. `env` is the build's environment snapshot. Returns the
-/// explanations. Only a file of the program has a checker: a diagnostic of another (the tsconfig's) is not explained.
+/// transformer sees); an explanation replaces the diagnostic. `env` is the build's environment snapshot. Only a file of the program has a checker: a diagnostic of another (the tsconfig's) is not explained.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn explain_failures(
     report: &mut CompileReport,
@@ -693,12 +624,12 @@ pub(crate) fn explain_failures(
     times: &[[HookTime; HookKind::ALL.len()]],
     ctx: &Context,
     env: &std::sync::Arc<crate::build::plugin_inputs::EnvSnapshot>,
-) -> FxHashSet<P<Diagnostic>> {
+) {
     let program = project.program;
     let failing: Vec<P<SourceFile>> =
         failing.iter().copied().filter(|&f| program.get_source_file_by_path(f.path()) == Some(f)).collect();
     if failing.is_empty() {
-        return FxHashSet::default();
+        return;
     }
     // each file on the checker that checked it, one checker at a time on this thread (a failing build is not timed);
     // what each file adds is kept in the failing files' order, so the report does not depend on the checker count
@@ -719,9 +650,7 @@ pub(crate) fn explain_failures(
         .collect();
     for (owner, files) in by_owner {
         let mut checker = program.get_type_checker_for_file_exclusive(ctx, files[0].1);
-        // the explanations come before roblox-ts's MacroManager (`BuildSession::run`): one missing symbols still
-        // serves them
-        let macro_manager = MacroManager::new(&mut checker).unwrap_or_else(|_| MacroManager::partial(&mut checker));
+        let macro_manager = MacroManager::new(&mut checker).expect("the build made one");
         let mut multi = MultiTransformState::new();
         let mut host = PluginHost::new(
             program,
@@ -782,7 +711,6 @@ pub(crate) fn explain_failures(
     }
     report.diagnostics.extend(extra.into_iter().flatten());
     record_timings(report, active, times, Some(&hook_times));
-    replacements.into_values().collect()
 }
 
 pub(crate) fn record_timings(

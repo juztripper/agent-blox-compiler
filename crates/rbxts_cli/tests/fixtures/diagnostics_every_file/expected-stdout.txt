@@ -1,0 +1,25 @@
+[96msrc/b.ts[0m:[93m2[0m:[93m22[0m - [91merror[0m[90m TS roblox-ts: [0mUsing values of type `any` is not supported!
+Suggestion: Use `unknown` instead.
+
+[7m2[0m export const first = v.x;
+[7m [0m [91m                     ~[0m
+
+[96msrc/c.ts[0m:[93m2[0m:[93m23[0m - [91merror[0m[90m TS roblox-ts: [0mUsing values of type `any` is not supported!
+Suggestion: Use `unknown` instead.
+
+[7m2[0m export const second = w.y;
+[7m [0m [91m                      ~[0m
+
+[96msrc/d.ts[0m:[93m1[0m:[93m14[0m - [91merror[0m[90m TS2322: [0mType 'string' is not assignable to type 'number'.
+
+[7m1[0m export const wrong: number = "text";
+[7m [0m [91m             ~~~~~[0m
+
+
+Found 3 errors in 3 files.
+
+Errors  Files
+     1  src/b.ts[90m:2[0m
+     1  src/c.ts[90m:2[0m
+     1  src/d.ts[90m:1[0m
+

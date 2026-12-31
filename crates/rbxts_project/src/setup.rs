@@ -224,10 +224,16 @@ impl ProjectDiagnostic {
 
 /// `findTsConfigPath` of the CLI: `project` itself when it is a file, else the nearest `tsconfig.json` from it
 /// upwards. The result is resolved against `cwd`.
+///
+/// rbxts-rs: a path that leads nowhere is an error. roblox-ts goes upwards from it too, and builds another project than
+/// the one that was meant.
 pub fn find_tsconfig_path(project: &str, cwd: &str) -> Result<String, ProjectError> {
     let resolved = nodepath::resolve_from(cwd, &[project]);
     if fs::metadata(&resolved).is_ok_and(|m| m.is_file()) {
         return Ok(resolved);
+    }
+    if !Path::new(&resolved).exists() {
+        return Err(ProjectError::new(format!("There is no file or folder \"{resolved}\" to build.")));
     }
     let mut dir = tspath::normalize_slashes(&resolved);
     loop {
@@ -237,16 +243,32 @@ pub fn find_tsconfig_path(project: &str, cwd: &str) -> Result<String, ProjectErr
         }
         let parent = tspath::get_directory_path(&dir);
         if parent == dir {
-            return Err(ProjectError::new(format!("Unable to find tsconfig.json in {resolved}")));
+            return Err(ProjectError::new(format!(
+                "Unable to find a tsconfig.json in \"{resolved}\" or in a folder above it."
+            )));
         }
         dir = parent;
     }
 }
 
+/// A config's text as TypeScript decodes it: UTF-16 with a byte order mark (Windows PowerShell writes it), else UTF-8.
+fn decode(bytes: &[u8]) -> String {
+    let utf16 = |unit: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = bytes[2..].as_chunks().0.iter().map(|pair| unit(*pair)).collect();
+        String::from_utf16_lossy(&units)
+    };
+    match bytes {
+        [0xFF, 0xFE, ..] => utf16(u16::from_le_bytes),
+        [0xFE, 0xFF, ..] => utf16(u16::from_be_bytes),
+        _ => String::from_utf8_lossy(bytes).trim_start_matches('\u{feff}').to_owned(),
+    }
+}
+
 /// The tsconfig's raw JSON (comments and trailing commas allowed), as TypeScript's `readConfigFile` reads it.
 pub fn read_config_json(config_path: &str) -> Result<Value, ProjectError> {
-    let text = recorded::read_to_string(config_path)
+    let bytes = recorded::read(config_path)
         .map_err(|_| ProjectError::new(format!("Cannot read file '{}'.", tspath::normalize_slashes(config_path))))?;
+    let text = decode(&bytes);
     let normalized = tspath::normalize_path(config_path);
     let path = tspath::to_path(&normalized, "", false);
     let (value, errors) = parse_config_file_text_to_json(&normalized, path, &text);
@@ -254,6 +276,13 @@ pub fn read_config_json(config_path: &str) -> Result<Value, ProjectError> {
         return Err(ProjectError::new(format!("Failed to parse \"{config_path}\" as JSON")));
     }
     Ok(options_value_to_json(&value))
+}
+
+/// JSON with comments and trailing commas, read as a tsconfig is. None when it is not even that.
+pub(crate) fn parse_json_with_comments(text: &str) -> Option<Value> {
+    let path = tspath::to_path("/file.json", "", false);
+    let (value, errors) = parse_config_file_text_to_json("/file.json", path, text);
+    errors.is_empty().then(|| options_value_to_json(&value))
 }
 
 fn options_value_to_json(v: &CompilerOptionsValue) -> Value {
@@ -340,17 +369,33 @@ fn get_extended_config_paths(config_path: &str, extends: Option<&Value>) -> Resu
     Ok(paths)
 }
 
+/// Adds a config to the `chain` of configs being read, each of which extends the next one. Fails when it is in it
+/// already: such a chain has no end.
+fn extend_chain(chain: &[String], config_path: &str) -> Result<Vec<String>, ProjectError> {
+    let key = |path: &str| nodepath::normalize(path).to_lowercase();
+    let start = chain.iter().position(|seen| key(seen) == key(config_path));
+    let chain: Vec<String> = chain.iter().cloned().chain([config_path.to_owned()]).collect();
+    match start {
+        Some(start) => Err(ProjectError::new(format!(
+            "Circularity detected while resolving configuration: {}",
+            chain[start..].join(" -> ")
+        ))),
+        None => Ok(chain),
+    }
+}
+
 /// The tsconfig's `compilerOptions.plugins` entries (the objects, in order), from the config itself or else from the
 /// last config it extends that sets them: TypeScript replaces an option array from an extended config as a whole.
 /// Compiled-in plugins are activated by these entries' `transform` (docs/design.md, "Plugins").
 pub fn read_tsconfig_plugins(config_path: &str) -> Result<Vec<Map<String, Value>>, ProjectError> {
-    Ok(read_tsconfig_plugins_rec(config_path, 0)?.unwrap_or_default())
+    Ok(read_tsconfig_plugins_rec(config_path, &[])?.unwrap_or_default())
 }
 
-fn read_tsconfig_plugins_rec(config_path: &str, depth: usize) -> Result<Option<Vec<Map<String, Value>>>, ProjectError> {
-    if depth > 64 {
-        return Err(ProjectError::new(format!("Circularity detected while resolving configuration: {config_path}")));
-    }
+fn read_tsconfig_plugins_rec(
+    config_path: &str,
+    chain: &[String],
+) -> Result<Option<Vec<Map<String, Value>>>, ProjectError> {
+    let chain = extend_chain(chain, config_path)?;
     let config = read_config_json(config_path)?;
     if let Some(plugins) = config.get("compilerOptions").and_then(|options| options.get("plugins")) {
         let entries = plugins.as_array().map(|a| a.iter().filter_map(|v| v.as_object().cloned()).collect());
@@ -358,7 +403,7 @@ fn read_tsconfig_plugins_rec(config_path: &str, depth: usize) -> Result<Option<V
     }
     let mut found = None;
     for extended in get_extended_config_paths(config_path, config.get("extends"))? {
-        if let Some(entries) = read_tsconfig_plugins_rec(&extended, depth + 1)? {
+        if let Some(entries) = read_tsconfig_plugins_rec(&extended, &chain)? {
             found = Some(entries);
         }
     }
@@ -368,18 +413,16 @@ fn read_tsconfig_plugins_rec(config_path: &str, depth: usize) -> Result<Option<V
 /// The tsconfig's `compilerOptions.pretty`: the config's own, else that of the last config it extends that sets it
 /// (TypeScript's option merge). `None` when none sets it, or a config cannot be read (the build then reports it).
 pub fn read_tsconfig_pretty(config_path: &str) -> Option<bool> {
-    fn read(config_path: &str, depth: usize) -> Option<bool> {
-        if depth > 64 {
-            return None;
-        }
+    fn read(config_path: &str, chain: &[String]) -> Option<bool> {
+        let chain = extend_chain(chain, config_path).ok()?;
         let config = read_config_json(config_path).ok()?;
         if let Some(pretty) = config.get("compilerOptions").and_then(|options| options.get("pretty")) {
             return pretty.as_bool();
         }
         let extended = get_extended_config_paths(config_path, config.get("extends")).ok()?;
-        extended.iter().rev().find_map(|extended| read(extended, depth + 1))
+        extended.iter().rev().find_map(|extended| read(extended, &chain))
     }
-    read(config_path, 0)
+    read(config_path, &[])
 }
 
 /// The result of reading the `rbxts` sections of a tsconfig and the configs it extends.
@@ -396,12 +439,13 @@ pub struct RbxtsConfig {
 pub fn read_project_options(config_path: &str) -> Result<RbxtsConfig, ProjectError> {
     let mut out = RbxtsConfig::default();
     let mut cache = HashMap::new();
-    out.options = read_project_options_rec(config_path, &mut cache, &mut out.warnings)?;
+    out.options = read_project_options_rec(config_path, &[], &mut cache, &mut out.warnings)?;
     Ok(out)
 }
 
 fn read_project_options_rec(
     config_path: &str,
+    chain: &[String],
     cache: &mut HashMap<String, ProjectOptionLayer>,
     warnings: &mut Vec<String>,
 ) -> Result<ProjectOptionLayer, ProjectError> {
@@ -409,10 +453,11 @@ fn read_project_options_rec(
     if let Some(cached) = cache.get(&key) {
         return Ok(cached.clone());
     }
+    let chain = extend_chain(chain, config_path)?;
     let config = read_config_json(config_path)?;
     let mut options = ProjectOptionLayer::default();
     for extended in get_extended_config_paths(config_path, config.get("extends"))? {
-        options.assign(&read_project_options_rec(&extended, cache, warnings)?);
+        options.assign(&read_project_options_rec(&extended, &chain, cache, warnings)?);
     }
     options.assign(&read_own_options(config_path, config.get("rbxts"), warnings)?);
     cache.insert(key, options.clone());
@@ -590,8 +635,8 @@ pub fn create_project_data_recorded(
 // ---------------------------------------------------------------------------------------------------------------
 // validateCompilerOptions
 
-/// `validateCompilerOptions`. `module` / `moduleResolution` must be `commonjs` / `node10` or `preserve` / `bundler`
-/// (the pair the tsrs experiment accepts; TypeScript 7 drops `node10`). `importsNotUsedAsValues` is not checked:
+/// `validateCompilerOptions`. `module` / `moduleResolution` must be `preserve` / `bundler`, because TypeScript 7 has no
+/// `node10`, which roblox-ts's `commonjs` needs. `importsNotUsedAsValues` is not checked:
 /// TypeScript 7 rejects the option itself.
 pub fn validate_compiler_options(opts: &CompilerOptions, project_path: &str) -> Result<(), ProjectError> {
     let mut errors: Vec<String> = Vec::new();
@@ -602,12 +647,8 @@ pub fn validate_compiler_options(opts: &CompilerOptions, project_path: &str) -> 
     if opts.strict != Tristate::True {
         errors.push("\"strict\" must be true".into());
     }
-    let module_ok = (opts.module == ModuleKind::COMMON_JS && opts.module_resolution == ModuleResolutionKind::NODE10)
-        || (opts.module == ModuleKind::PRESERVE && opts.module_resolution == ModuleResolutionKind::BUNDLER);
-    if !module_ok {
-        errors.push(
-            "\"module\" and \"moduleResolution\" must be commonjs and \"Node\", or preserve and \"bundler\"".into(),
-        );
+    if opts.module != ModuleKind::PRESERVE || opts.module_resolution != ModuleResolutionKind::BUNDLER {
+        errors.push("\"module\" must be \"preserve\", and \"moduleResolution\" must be \"bundler\"".into());
     }
     if opts.module_detection != ModuleDetectionKind::Force {
         errors.push("\"moduleDetection\" must be \"force\"".into());
@@ -631,16 +672,25 @@ pub fn validate_compiler_options(opts: &CompilerOptions, project_path: &str) -> 
     let default_roots = vec!["node_modules/@rbxts".to_string()];
     // rbxts-rs: TypeScript 7's `"*"` (every package of the type roots, TypeScript 5's rule without `types`) names no
     // folder; roblox-ts on TypeScript 5 never met it
-    for types_location in opts.types.iter().flatten().filter(|t| *t != "*") {
-        let roots = opts.type_roots.as_ref().unwrap_or(&default_roots);
-        let found = roots.iter().any(|root| {
-            let types_path = nodepath::resolve(&[project_path, root, types_location]);
-            recorded::exists(&types_path) || recorded::exists(format!("{types_path}.d.ts"))
-        });
-        if !found {
-            errors.push(format!(
-                "\"types\" {types_location} were not found. Make sure the path is relative to `typeRoots`"
-            ));
+    let types: Vec<&String> = opts.types.iter().flatten().filter(|t| *t != "*").collect();
+    let roots = opts.type_roots.as_ref().unwrap_or(&default_roots);
+    let in_root = |root: &String, name: &str| nodepath::resolve(&[project_path, root, name]);
+    if !types.is_empty() && !roots.iter().any(|root| recorded::exists(in_root(root, ""))) {
+        errors.push(format!(
+            "\"typeRoots\" lead to no folder. Install the project's packages (npm install), so that there is {}",
+            in_root(&roots[0], "")
+        ));
+    } else {
+        for types_location in types {
+            let found = roots.iter().any(|root| {
+                let types_path = in_root(root, types_location);
+                recorded::exists(&types_path) || recorded::exists(format!("{types_path}.d.ts"))
+            });
+            if !found {
+                errors.push(format!(
+                    "\"types\" {types_location} were not found. Make sure the path is relative to `typeRoots`"
+                ));
+            }
         }
     }
 
@@ -881,7 +931,7 @@ pub fn validate_deployment_paths(outputs: &[String], data: &ProjectData, copies_
 }
 
 /// `resolveProjectPath`: the real path, also of a file that isn't there yet (its nearest folder's, then the rest).
-fn resolve_project_path(path: &str) -> String {
+pub fn resolve_project_path(path: &str) -> String {
     match fs::canonicalize(path) {
         Ok(real) => real.to_string_lossy().into_owned(),
         Err(_) => match nodepath::dirname(path) {

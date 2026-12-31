@@ -8,6 +8,7 @@ use crate::classes::prereqs::{Prereqs, temp_id_expr};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::statements::transform_variable_statement::transform_variable;
 use crate::nodes::transform_property_name::transform_property_name;
+use crate::shared::diagnostics::errors;
 use crate::util::clean_module_name::clean_module_name;
 use crate::util::create_import_expression::{create_import_expression, resolve_module_specifier};
 use crate::util::symbols::{get_original_symbol_of_node, is_symbol_of_value};
@@ -71,6 +72,23 @@ impl LazyImport {
     }
 }
 
+/// rbxts-rs: reports `with { … }` of an import or export from `module_specifier`. `with { type: "json" }` changes nothing
+/// for a JSON file and is ignored.
+pub fn check_import_attributes(state: &mut TransformState<'_>, attributes: Option<P<Node>>, module_specifier: P<Node>) {
+    let Some(node) = attributes else { return };
+    let is_json = |attribute: &P<Node>| {
+        let attribute = attribute.as_import_attribute();
+        attribute.name().is_some_and(|name| name.text() == "type")
+            && attribute.value().kind() == Kind::StringLiteral
+            && attribute.value().text() == "json"
+    };
+    let ignored = module_specifier.text().ends_with(".json")
+        && node.as_import_attributes().attributes().nodes().iter().all(is_json);
+    if !ignored {
+        state.add_diagnostic(errors::no_import_attributes(node));
+    }
+}
+
 /// `transformImportDeclaration`
 pub fn transform_import_declaration(state: &mut TransformState<'_>, node: P<Node>) -> Vec<Stmt> {
     let declaration = node.as_import_declaration();
@@ -82,7 +100,11 @@ pub fn transform_import_declaration(state: &mut TransformState<'_>, node: P<Node
 
     let mut statements = Vec::new();
 
+    if let Some(clause) = import_clause.filter(|c| c.as_import_clause().phase_modifier() != Kind::Unknown) {
+        state.add_diagnostic(errors::no_import_phase(clause));
+    }
     let module_specifier = declaration.module_specifier;
+    check_import_attributes(state, declaration.attributes(), module_specifier);
     assert!(module_specifier.kind() == Kind::StringLiteral, "an import's module specifier is a string literal");
     let mut import_exp = LazyImport { module_specifier, value: None };
 

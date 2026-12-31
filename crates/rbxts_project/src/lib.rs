@@ -42,12 +42,6 @@ use tsrs_core::{CompilerOptions, P, tspath};
 use tsrs_tsoptions::{ParseConfigHost, ParsedCommandLine, get_parsed_command_line_of_config_file};
 use tsrs_vfs::{FS, bundled, osvfs};
 
-/// rbxts-rs's warning for a tsconfig without `types` whose program lacks the compiler types (TypeScript 7 loads no
-/// type-root package on its own): a setup warning, which stock roblox-ts (TypeScript 5) never gives.
-pub const MISSING_TYPES_HINT: &str = "TypeScript 7 no longer loads the packages of \"typeRoots\" on its own, and this \
-    tsconfig has no \"types\". Add \"types\": [\"types\", \"compiler-types\"] to its \"compilerOptions\" (with any other \
-    package of \"typeRoots\" whose globals the project uses).";
-
 /// Stack size for any thread that loads, checks or transforms: checking recurses deeply (tsrs's CLI uses the same).
 pub const STACK_SIZE: usize = 512 << 20;
 
@@ -278,6 +272,14 @@ fn mark_ts5_context_sensitive_functions(file: P<SourceFile>) {
     visit(file.as_node());
 }
 
+/// What is wrong with a tsconfig and the configs it extends: syntax errors, options of the wrong type or with unknown
+/// names, no input files. As in roblox-ts they stop the build alone: what follows from them would hide them.
+pub(crate) fn config_errors(config: &ParsedCommandLine) -> Vec<P<Diagnostic>> {
+    let mut diagnostics = config.get_config_file_parsing_diagnostics();
+    diagnostics.retain(|d| d.category() == tsrs_diagnostics::Category::Error);
+    diagnostics
+}
+
 /// Parses the tsconfig as a load does: TypeScript 7's parse, as it is (rbxts-rs follows TypeScript 7.1: no
 /// automatic type directives without `types`, no `baseUrl`, the output layout under the tsconfig's directory without
 /// `rootDir`; see `docs/tsrs.md`). On the compiler's worker pool, as tsrs's CLI does: the include glob's parallel
@@ -312,6 +314,10 @@ pub fn load_cached(
     let start = Instant::now();
     let config = P::new(parse_config(&opts.tsconfig, opts.checkers, host)?);
     let config_time = start.elapsed();
+    let errors = config_errors(&config);
+    if !errors.is_empty() {
+        return Err(errors);
+    }
 
     if opts.lazy_dts && tsrs_compiler::lazy_dts_allowed() {
         tsrs_compiler::enable_lazy_dts();
@@ -557,6 +563,13 @@ impl Project {
             .collect()
     }
 
+    /// The errors of the compiler options (removed ones, ones that do not go together), located in the tsconfig.
+    pub fn option_errors(&self) -> Vec<P<Diagnostic>> {
+        let mut diagnostics = self.program.get_options_diagnostics();
+        diagnostics.retain(|d| d.category() == tsrs_diagnostics::Category::Error && d.file().is_some());
+        diagnostics
+    }
+
     /// Diagnostics of the tsconfig, the options and the program as a whole.
     pub fn program_diagnostics(&self) -> Vec<P<Diagnostic>> {
         let mut diags = self.program.get_config_file_parsing_diagnostics();
@@ -692,17 +705,12 @@ impl Project {
         read_log::recording(reads, || self.setup_with_data_recorded(reads.map(|r| &**r), data))
     }
 
-    /// rbxts-rs: the warning for a tsconfig written for TypeScript 5 that relies on its automatic type directives.
-    /// TypeScript 5 put every package of the type roots into the program when the tsconfig has no `types`; TypeScript
-    /// 7 puts none, and then reports `TS2318: Cannot find global type 'Array'.` (and roblox-ts cannot find the
-    /// compiler types). Given only then: the tsconfig has no `types` and no program file is in a type root's
-    /// `compiler-types` package (a program that reaches it some other way builds). The `types` entries are named
-    /// relative to `typeRoots`, as roblox-ts's check of `types` wants them.
-    fn missing_types_hint(&self) -> Option<String> {
+    /// rbxts-rs: why the program lacks the compiler types: the tsconfig does not name them in `types`. TypeScript 5 put
+    /// every package of the type roots into the program when there is no `types`; TypeScript 7 puts none, and then
+    /// reports `TS2318: Cannot find global type 'Array'.` (and roblox-ts cannot find the symbols of its macros). None
+    /// when a program file is in a type root's `compiler-types` package. A program can reach them some other way.
+    pub fn missing_types(&self, tsconfig_path: &str) -> Option<String> {
         let options = self.program.options();
-        if options.types.is_some() {
-            return None;
-        }
         let (type_roots, _) = options.get_effective_type_roots(self.program.get_current_directory());
         let case_sensitive = self.program.use_case_sensitive_file_names();
         let packages: Vec<String> = type_roots
@@ -716,7 +724,16 @@ impl Project {
             let name = tspath::get_canonical_file_name(f.file_name(), case_sensitive);
             packages.iter().any(|package| name.starts_with(package.as_str()))
         });
-        (!loaded).then(|| MISSING_TYPES_HINT.to_owned())
+        let what = match &options.types {
+            _ if loaded => return None,
+            None => "has no \"types\", and TypeScript 7 no longer loads the packages of \"typeRoots\" on its own",
+            Some(_) => "does not name \"compiler-types\" in its \"types\"",
+        };
+        Some(format!(
+            "The types of roblox-ts are missing: \"{tsconfig_path}\" {what}.\nSuggestion: Set \"types\": [\"types\", \
+             \"compiler-types\"] in its \"compilerOptions\", with any other package of \"typeRoots\" whose globals the \
+             project uses."
+        ))
     }
 
     fn setup_with_data_recorded(
@@ -733,10 +750,6 @@ impl Project {
             options.root_dir = nodepath::dirname(&tsconfig_path).to_owned();
         }
         setup::validate_compiler_options(&options, &data.project_path)?;
-        let mut data = data;
-        if let Some(hint) = self.missing_types_hint() {
-            data.warnings.push(hint);
-        }
         let case_sensitive = osvfs::fs().use_case_sensitive_file_names();
         let translator = setup::create_path_translator(&raw_options, self.config.file_names(), &data, case_sensitive);
         ProjectSetup::new_recorded(data, translator, &options, &self.input_files(), case_sensitive, reads)

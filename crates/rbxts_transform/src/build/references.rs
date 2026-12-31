@@ -28,8 +28,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use rbxts_project::ProjectData;
 use rbxts_project::graph::{GraphError, ProjectGraph, ProjectNode, reference_key};
+use rbxts_project::rojo::is_rojo_project_file_name;
+use rbxts_project::{ProjectData, nodepath};
 
 use super::outputs::GraphOutputs;
 use super::session::{BuildSession, BuildSummary, Replay};
@@ -60,7 +61,12 @@ fn graph_outputs(graph: &ProjectGraph) -> GraphOutputs {
         excluded_roots: graph.excluded_roots(),
         build_infos: graph.build_infos(),
         config_paths: graph.config_paths.clone(),
-        rojo_files: graph.config_paths.iter().filter(|p| p.ends_with(".project.json")).cloned().collect(),
+        rojo_files: graph
+            .config_paths
+            .iter()
+            .filter(|p| is_rojo_project_file_name(nodepath::basename(p)))
+            .cloned()
+            .collect(),
         include_paths: runtime.iter().map(|n| n.data.options.include_path.clone()).collect(),
     }
 }
@@ -200,7 +206,7 @@ pub(super) fn build_graph(root: &mut BuildSession<'_>, touched: &[String]) -> (C
         // copies the runtime files before building, whatever the build does; rbxts-rs copies them only when every
         // project built (a failing build writes nothing, docs/design.md, "Rebuilds")
         let copied = crate::project::copy_include::prepare_copy_include_of(&node.data)
-            .and_then(|copy| copy.map_or_else(|| Ok(Vec::new()), |copy| copy.commit()));
+            .map_or_else(|| Ok(Vec::new()), |copy| copy.commit());
         match copied {
             Ok(written) => summary.written.extend(written),
             Err(message) => report.fatal.push(message),

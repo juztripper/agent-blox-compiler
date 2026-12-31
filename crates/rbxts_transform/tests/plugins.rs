@@ -1039,39 +1039,24 @@ fn a_plugin_error_while_explaining_keeps_the_forwarded_diagnostics() {
     }
 }
 
-/// Stock roblox-ts makes its MacroManager after running its TypeScript transformers (`createTransformServices`):
-/// with `"types": []` (no compiler types: the check fails too), a transformer's error is reported alone, and without
-/// one the MacroManager's error is, alone (captured from stock with a JavaScript transformer that reports an error,
-/// then a warning, at the first statement of the `types_empty` CLI fixture: `src/index.ts:2:1 - error TS1:
-/// transformer error`, then `MacroManager could not find symbol for Promise` and nothing else).
+/// Without compiler types every file fails, so that is the build's only error, with plugins too.
 #[test]
-fn a_plugin_error_comes_before_the_macro_manager_error_as_stock() {
-    let Some(project) = Project::new("macro-after-plugins") else { return };
+fn missing_compiler_types_are_the_only_error() {
+    let Some(project) = Project::new("missing-types") else { return };
     let tsconfig = std::fs::read_to_string(fixture_dir().join("tsconfig.json"))
         .unwrap()
-        .replace("\"types\": [\"types\", \"compiler-types\"]", "\"types\": []")
-        .replace("\"include\": [\"src\"]", "\"include\": [\"src/shared/failures.ts\", \"src/shared/*.d.ts\"]");
+        .replace("\"types\": [\"types\", \"compiler-types\"]", "\"types\": []");
     project.write("tsconfig.json", &tsconfig);
     let report = project.build(&["stamp", "probe-fail"], |_| {});
-    assert!(report.fatal.is_empty(), "{:?}", report.fatal);
-    assert_eq!(errors(&report), vec!["error failures.ts: probe: fail was called"]);
-    assert!(!project.out_exists());
-    let report = project.build(&["stamp", "probe"], |_| {});
-    assert_eq!(
-        report.fatal,
-        vec![
-            "MacroManager could not find symbol for Promise
-You may need to update your @rbxts/compiler-types!"
-        ]
-    );
+    assert_eq!(report.fatal.len(), 1, "{:?}", report.fatal);
+    assert!(report.fatal[0].starts_with("The types of roblox-ts are missing: "), "{:?}", report.fatal);
     assert_eq!(diagnostics(&report), Vec::<String>::new());
     assert!(!project.out_exists());
 }
 
-/// Stock roblox-ts runs its TypeScript transformers (the plugins here) before checking anything: when one reports an
-/// error, only their diagnostics are reported, not the checker's of a later file, nor roblox-ts's.
+/// The errors of a plugin, of roblox-ts and of the checker are reported together.
 #[test]
-fn a_plugin_error_reports_only_the_plugins_diagnostics() {
+fn a_plugin_error_is_reported_with_the_others() {
     let Some(project) = Project::new("plugin-first") else { return };
     project.write(
         "src/shared/aaplugin.ts",
@@ -1079,9 +1064,14 @@ fn a_plugin_error_reports_only_the_plugins_diagnostics() {
     );
     project.write("src/shared/zzcheck.ts", "export const bad: number = \"x\";\n");
     let report = project.build(&["stamp", "probe"], |_| {});
-    let errors = errors(&report);
-    assert_eq!(errors.len(), 1, "{errors:?}");
-    assert!(errors[0].starts_with("error aaplugin.ts: rbxts-rs internal error: plugin `probe`: hoist"), "{errors:?}");
+    let errors = errors(&report).join("\n");
+    for expected in [
+        "error aaplugin.ts: rbxts-rs internal error: plugin `probe`: hoist",
+        "error aaplugin.ts: `null` is not supported!",
+        "error zzcheck.ts: Type 'string' is not assignable to type 'number'.",
+    ] {
+        assert!(errors.contains(expected), "{expected} in {errors}");
+    }
     assert!(!project.out_exists());
 }
 

@@ -14,7 +14,7 @@
 //! `--writeTransformedFiles`, `--luau`) as yargs does, builds on a thread with a 512 MiB stack, and returns
 //! roblox-ts's exit codes: 0 when the build succeeded, 1 otherwise. Output follows roblox-ts's CLI, in TypeScript 7's
 //! layout: on stdout, every diagnostic as TypeScript 7.1's `tsc` prints it ([`pretty_output`]: pretty with a code frame
-//! and an error summary, or plain; fatal errors and "Unable to find tsconfig.json!" as roblox-ts text diagnostics),
+//! and an error summary, or plain; fatal errors as roblox-ts text diagnostics),
 //! and argument errors as yargs's message alone. `-w` / `--watch` runs watch mode ([`watch`],
 //! docs/design.md, "Rebuilds"), with `--usePolling` and `--events json` (machine-readable build events on stdout).
 //!
@@ -43,8 +43,10 @@
 //! embedded at build time (`build.rs`). Lines may be added; the existing keys keep their meaning.
 #![warn(missing_docs)]
 
+mod json;
 pub mod locale_time;
 mod pretty;
+mod stdout;
 mod terminal;
 pub mod watch;
 pub mod yargs;
@@ -56,16 +58,17 @@ use rbxts_plugin::Plugin;
 use rbxts_plugin::erased::{DynPlugin, erase};
 use rbxts_project::{ProjectOptionLayer, ProjectType, STACK_SIZE, nodepath};
 use rbxts_transform::shared::diagnostics::text_diagnostic;
-use rbxts_transform::{CompileOptions, CompileReport, PluginOptions, compile_project_with};
+use rbxts_transform::{BuildSession, BuildSummary, CompileOptions, CompileReport, PluginOptions};
 use tsrs_ast::Diagnostic;
 use tsrs_compiler::sort_and_deduplicate_diagnostics;
 use tsrs_core::P;
 use tsrs_diagnostics::Category;
 
 const USAGE: &str = "\
-rbxtsc build [options]
+rbxtsc [build|check] [options]
 
-Build a project
+build   Build a project (without a command too)
+check   Report its errors, and write nothing
 
 Options:
   -p, --project                 project path                      [string] [default: \".\"]
@@ -79,6 +82,7 @@ Options:
   -w, --watch                   enable watch mode                              [boolean]
       --usePolling              use polling for watch mode                     [boolean]
       --events                  machine-readable watch events on stdout   [choices: \"json\"]
+      --json                    print one JSON object per error (docs/json.md)  [boolean]
       --luau                    emit files with .luau extension                [boolean]
       --timings                 print plugin hook and phase timings            [boolean]
       --checkers                type checkers (one thread each)    [number] [default: 4]
@@ -109,6 +113,10 @@ pub struct BuildArgs {
     pub use_polling: bool,
     /// `--events json`.
     pub events_json: bool,
+    /// `--json`: every error, and each build of a watcher, as a JSON object on a line of its own ([`json`]).
+    pub json: bool,
+    /// The command is `check`: errors are reported, and nothing is written.
+    pub check: bool,
     /// `--checkers <n>`.
     pub checkers: Option<usize>,
     /// The project options the command line sets (`--type`, `--includePath`, `--rojo`, …).
@@ -159,14 +167,14 @@ fn checkers_option(value: &yargs::Value) -> Result<usize, String> {
 /// Errors carry yargs's message.
 pub fn parse_args(args: impl IntoIterator<Item = String>, cwd: &str) -> Result<Command, String> {
     let args: Vec<String> = args.into_iter().collect();
-    let options = match yargs::parse(&args) {
+    let (check, options) = match yargs::parse(&args) {
         yargs::Parsed::Help => return Ok(Command::Help),
         yargs::Parsed::Version => return Ok(Command::Version),
         yargs::Parsed::BuildInfo => return Ok(Command::BuildInfo),
         yargs::Parsed::Fail(message) => return Err(message),
-        yargs::Parsed::Options(options) => options,
+        yargs::Parsed::Options { check, options } => (check, options),
     };
-    let mut out = BuildArgs { project: ".".to_owned(), ..BuildArgs::default() };
+    let mut out = BuildArgs { project: ".".to_owned(), check, ..BuildArgs::default() };
     for (name, value) in &options {
         // a boolean is truthy unless false (an object from `--verbose.x` is truthy too)
         let flag = !matches!(value, yargs::Value::Bool(false));
@@ -185,6 +193,7 @@ pub fn parse_args(args: impl IntoIterator<Item = String>, cwd: &str) -> Result<C
             }
             "verbose" => out.verbose = flag,
             "timings" => out.timings = flag,
+            "json" => out.json = flag,
             "noInclude" => out.options.no_include = Some(flag),
             "logTruthyChanges" => out.options.log_truthy_changes = Some(flag),
             "writeOnlyChanged" => out.options.write_only_changed = Some(flag),
@@ -206,6 +215,9 @@ pub fn parse_args(args: impl IntoIterator<Item = String>, cwd: &str) -> Result<C
             },
             _ => {}
         }
+    }
+    if out.check && out.watch {
+        return Err("`rbxtsc check` checks once. Use `rbxtsc build --watch`, which builds and reports too.".to_owned());
     }
     Ok(Command::Build(out))
 }
@@ -255,12 +267,17 @@ impl Cli {
     /// Runs with these arguments (without the program name) and returns the exit status: 0 or 1.
     pub fn run_with(self, args: Vec<String>) -> u8 {
         rbxts_project::use_tsrs_fast_preset();
+        let is_json = is_json(&args);
         let thread =
             std::thread::Builder::new().name("rbxtsc".into()).stack_size(STACK_SIZE).spawn(move || self.main(args));
         match thread.map(|t| t.join()) {
             Ok(Ok(status)) => status,
             Ok(Err(_)) => {
-                eprintln!("rbxtsc: the compiler crashed (a panic outside the per-file transform)");
+                let message = "the compiler crashed (a panic outside the per-file transform)";
+                eprintln!("rbxtsc: {message}");
+                if is_json {
+                    json::print(&json::error("crash", message));
+                }
                 1
             }
             Err(e) => {
@@ -272,33 +289,42 @@ impl Cli {
 
     fn main(self, args: Vec<String>) -> u8 {
         let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+        let is_json = is_json(&args);
         let build = match parse_args(args, &cwd) {
             Ok(Command::Build(build)) => build,
             Ok(Command::Help) => {
-                println!("{USAGE}");
+                stdout::line(USAGE);
                 return 0;
             }
             Ok(Command::Version) => {
-                println!("{}", rbxts_transform::shared::constants::COMPILER_VERSION);
+                stdout::line(rbxts_transform::shared::constants::COMPILER_VERSION);
                 return 0;
             }
             Ok(Command::BuildInfo) => {
-                print!("{}", self.build_info());
+                stdout::print(&self.build_info());
                 return 0;
+            }
+            Err(message) if is_json => {
+                json::print(&json::error("arguments", &message));
+                return 1;
             }
             Err(message) => {
                 // yargs's `.fail()` in roblox-ts's CLI: the message alone, on stdout
-                println!("{message}");
+                stdout::line(&message);
                 return 1;
             }
         };
         let tsconfig = match rbxts_project::setup::find_tsconfig_path(&build.project, &cwd) {
             Ok(path) => path,
-            Err(_) => {
+            Err(why) => {
                 // roblox-ts's `CLIError`, printed as tsc prints a diagnostic, without a summary (tsc prints none when
                 // it finds no project either)
-                let error = text_diagnostic("Unable to find tsconfig.json!", Category::Error);
-                print!("{}", pretty::format_reported(error, &format(&cwd)));
+                if build.json {
+                    json::print(&json::error("tsconfig", &why.to_string()));
+                    return 1;
+                }
+                let error = text_diagnostic(&why.to_string(), Category::Error);
+                stdout::print(&pretty::format_reported(error, &format(&cwd)));
                 return 1;
             }
         };
@@ -308,21 +334,34 @@ impl Cli {
             project_options: build.options.clone(),
             out_dir_override: None,
             write_partial: false,
-            no_write: false,
+            no_write: build.check,
             checkers: build.checkers,
         };
         if build.watch {
             return watch::run(&self.plugins, &build, options, &cwd);
         }
+        if build.check && rbxts_project::graph::has_references(&options.tsconfig) {
+            let message = "`rbxtsc check` can't check a project with references: it needs the declarations that the \
+                           projects it references are built to. Use `rbxtsc build`.";
+            match build.json {
+                true => json::print(&json::error("arguments", message)),
+                false => stdout::line(message),
+            }
+            return 1;
+        }
         let plugin_options = PluginOptions { plugins: &self.plugins, ..PluginOptions::default() };
         let terminal = terminal::on(&build);
         let start = std::time::Instant::now();
         let working = terminal::Working::new(terminal, "Compiling");
-        let report = compile_project_with(&options, &plugin_options);
+        let (report, summary) = BuildSession::new(options, &plugin_options, false).build(&[]);
         drop(working);
+        if build.json {
+            print_json(&report, &summary, 0, &cwd);
+            return u8::from(report.has_errors());
+        }
         print_report(&report, &cwd, &build);
         if terminal {
-            println!("{}", terminal::outcome(None, report.files.len(), watch::error_count(&report), start.elapsed()));
+            stdout::line(&terminal::outcome(None, report.files.len(), watch::error_count(&report), start.elapsed()));
         }
         u8::from(report.has_errors())
     }
@@ -376,6 +415,35 @@ pub fn format_diagnostic(diagnostic: P<Diagnostic>, cwd: &str) -> String {
     pretty::format_pretty(diagnostic, &pretty::Format::new(cwd, true, &code_slot))
 }
 
+/// Whether the arguments ask for JSON, also when they are wrong otherwise.
+fn is_json(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "--json")
+}
+
+/// The build's diagnostics with its fatal errors, in the order they are printed in.
+fn reported_diagnostics(report: &CompileReport) -> Vec<P<Diagnostic>> {
+    let mut diagnostics = report.diagnostics.clone();
+    for file in &report.files {
+        diagnostics.extend(file.diagnostics.iter().copied());
+    }
+    // roblox-ts's build returns `ts.sortAndDeduplicateDiagnostics(diagnostics)`: by file, position, code and message,
+    // whatever order the files were checked and transformed in
+    // the project graph's errors (thrown before any build) come in the order found: roblox-ts's watcher reports a
+    // `DiagnosticError`'s diagnostics as they are
+    let mut diagnostics = if report.thrown { diagnostics } else { sort_and_deduplicate_diagnostics(&diagnostics) };
+    // roblox-ts reports its fatal errors (`ProjectError`, `emitResultFailure`) as text diagnostics too
+    diagnostics.extend(report.fatal.iter().map(|message| text_diagnostic(message, Category::Error)));
+    diagnostics
+}
+
+/// Prints a build's errors and warnings, and its end, as JSON (`--json`).
+pub(crate) fn print_json(report: &CompileReport, summary: &BuildSummary, generation: u64, cwd: &str) {
+    let diagnostics = json::diagnostics(report, &reported_diagnostics(report), cwd);
+    diagnostics.iter().for_each(json::print);
+    let files = json::BuildFiles { all: summary.all, written: &summary.written, deleted: &summary.deleted };
+    json::print(&json::build_end(generation, report, json::counts(&diagnostics), &files));
+}
+
 /// Prints the build's outcome: warnings, plugin messages (`--verbose`), diagnostics and fatal errors as tsc's reporter
 /// prints diagnostics, tsc's error summary, and the plugin timings (`--timings`). Diagnostics and warnings are pretty
 /// or plain by the environment and the terminal ([`pretty_output`]); the summary follows as tsc prints it, with the
@@ -386,43 +454,32 @@ pub fn print_report(report: &CompileReport, cwd: &str, build: &BuildArgs) {
     let format = format(cwd);
     for warning in &report.warnings {
         if format.pretty {
-            println!("\u{1b}[33m{warning}\u{1b}[0m");
+            stdout::line(&format!("\u{1b}[33m{warning}\u{1b}[0m"));
         } else {
-            println!("{warning}");
+            stdout::line(warning);
         }
     }
     if build.verbose {
         for message in &report.plugin_messages {
-            println!("{message}");
+            stdout::line(message);
         }
     }
-    let mut diagnostics = report.diagnostics.clone();
-    for file in &report.files {
-        diagnostics.extend(file.diagnostics.iter().copied());
-    }
-    // roblox-ts's build returns `ts.sortAndDeduplicateDiagnostics(diagnostics)`: by file, position, code and message,
-    // whatever order the files were checked and transformed in
-    // the project graph's errors (thrown before any build) come in the order found: roblox-ts's watcher reports a
-    // `DiagnosticError`'s diagnostics as they are
-    let diagnostics = if report.thrown { diagnostics } else { sort_and_deduplicate_diagnostics(&diagnostics) };
-    // roblox-ts reports its fatal errors (`ProjectError`, `emitResultFailure`) as text diagnostics too
-    let fatal = report.fatal.iter().map(|message| text_diagnostic(message, Category::Error));
-    let reported: Vec<P<Diagnostic>> = diagnostics.iter().copied().chain(fatal).collect();
+    let reported = reported_diagnostics(report);
     let mut text: String = reported.iter().map(|d| pretty::format_reported(*d, &format)).collect();
     // then tsc's error summary
     let summary = if build.watch { watch::status_pretty() } else { should_be_pretty(report.pretty) };
     if summary {
         text.push_str(&pretty::error_summary(&reported, &format));
     }
-    print!("{text}");
+    stdout::print(&text);
     if build.verbose {
-        let errors = diagnostics.iter().filter(|d| d.category() == Category::Error).count();
+        let errors = reported.iter().filter(|d| d.category() == Category::Error).count() - report.fatal.len();
         let written = report.files.iter().filter(|f| f.written).count();
-        println!("{} files, {written} written, {errors} errors", report.files.len());
+        stdout::line(&format!("{} files, {written} written, {errors} errors", report.files.len()));
     }
     if build.timings {
-        print!("{}", format_plugin_timings(report));
-        println!("{}", format_phase_timings(report));
+        stdout::print(&format_plugin_timings(report));
+        stdout::line(&format_phase_timings(report));
     }
 }
 

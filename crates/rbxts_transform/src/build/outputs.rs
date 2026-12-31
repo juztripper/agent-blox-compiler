@@ -34,7 +34,9 @@ use std::path::{Path, PathBuf};
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use rbxts_project::setup::{ProjectType, validate_deployment_paths};
+use rbxts_project::links::is_dead_end;
+use rbxts_project::rojo::is_rojo_project_file_name;
+use rbxts_project::setup::{ProjectType, resolve_project_path, validate_deployment_paths};
 use rbxts_project::{ProjectServices, nodepath};
 
 use crate::plugins::lifecycle::{commit_staged, remove_file, stage_if_changed_timed, stage_new};
@@ -139,9 +141,9 @@ pub fn get_project_outputs(inputs: &OutputInputs<'_>) -> Result<ProjectOutputs, 
         dirs.iter().map(|d| nodepath::resolve(&[d])).collect()
     };
     for root in &outputs.roots {
-        let root_key = path_key(services, root);
+        let root_key = path_key(services, &resolve_project_path(root));
         for source in &root_dirs {
-            if is_descendant_key(&path_key(services, source), &root_key) {
+            if is_descendant_key(&path_key(services, &resolve_project_path(source)), &root_key) {
                 return Err(format!("Output directory \"{root}\" contains source directory \"{source}\"."));
             }
         }
@@ -196,7 +198,16 @@ pub fn get_project_outputs(inputs: &OutputInputs<'_>) -> Result<ProjectOutputs, 
         .collect();
     let project_dir_key = path_key(services, &services.data.project_path);
 
-    // (path, is a directory); entries' types come from the directory listing (links are followed, as `statSync`)
+    // a directory or not, from the directory listing (links are followed, as `statSync`); None for a link that leads
+    // nowhere or back
+    let is_dir_entry = |entry: &std::fs::DirEntry| {
+        let file_type = entry.file_type().ok()?;
+        if !file_type.is_symlink() {
+            return Some(file_type.is_dir());
+        }
+        (!is_dead_end(&entry.path())).then(|| std::fs::metadata(entry.path()).is_ok_and(|m| m.is_dir()))
+    };
+    // (path, is a directory)
     let mut stack: Vec<(String, bool)> =
         root_dirs.iter().map(|d| (d.clone(), std::fs::metadata(d).is_ok_and(|m| m.is_dir()))).collect();
     let mut assets = Vec::new();
@@ -210,14 +221,8 @@ pub fn get_project_outputs(inputs: &OutputInputs<'_>) -> Result<ProjectOutputs, 
     let roots: Vec<String> =
         stack.iter().filter(|(d, is_dir)| *is_dir && !skipped(d)).map(|(d, _)| d.clone()).collect();
     let listings = super::parallel::prefetch(&roots, |dir, entry| {
-        let file_type = entry.file_type().ok()?;
-        let is_dir = if file_type.is_symlink() {
-            std::fs::metadata(entry.path()).is_ok_and(|m| m.is_dir())
-        } else {
-            file_type.is_dir()
-        };
         let path = nodepath::join(&[dir, &entry.file_name().to_string_lossy()]);
-        (is_dir && !skipped(&path)).then_some(path)
+        (is_dir_entry(entry)? && !skipped(&path)).then_some(path)
     });
     while let Some((input, is_dir)) = stack.pop() {
         let key = path_key(services, &input);
@@ -232,12 +237,7 @@ pub fn get_project_outputs(inputs: &OutputInputs<'_>) -> Result<ProjectOutputs, 
             let Some(entries) = listings.entries(&input) else { continue };
             let mut children = Vec::new();
             for entry in entries {
-                let Ok(file_type) = entry.file_type() else { continue };
-                let is_dir = if file_type.is_symlink() {
-                    std::fs::metadata(entry.path()).is_ok_and(|m| m.is_dir())
-                } else {
-                    file_type.is_dir()
-                };
+                let Some(is_dir) = is_dir_entry(&entry) else { continue };
                 children.push((nodepath::join(&[&input, &entry.file_name().to_string_lossy()]), is_dir));
             }
             // pushed in reverse, so the walk visits them in directory order
@@ -246,9 +246,8 @@ pub fn get_project_outputs(inputs: &OutputInputs<'_>) -> Result<ProjectOutputs, 
             continue;
         }
         let base = nodepath::basename(&input);
-        let is_deployment_config = path_key(services, nodepath::dirname(&input)) == project_dir_key
-            && base.len() > ".project.json".len()
-            && base.ends_with(".project.json");
+        let is_deployment_config =
+            path_key(services, nodepath::dirname(&input)) == project_dir_key && is_rojo_project_file_name(base);
         if config_keys.contains(&key) || build_infos.contains(&key) || is_deployment_config {
             continue;
         }
@@ -452,7 +451,7 @@ pub fn write_outputs(
 /// Makes the missing parent directories of `paths`, each once: the directories of one depth in parallel, shallowest
 /// first, a missing ancestor with them. One `create_dir` per directory both looks and makes (a clean build's outDir
 /// is made in one pass). Returns the directories made and the first failure (the directory, the error). A directory
-/// there already is left alone; a file in its place fails the staging of the files below it.
+/// there already is left alone.
 fn make_dirs<'a>(paths: impl Iterator<Item = &'a Path>) -> (Vec<PathBuf>, Result<(), (PathBuf, io::Error)>) {
     let mut by_depth: std::collections::BTreeMap<usize, Vec<&Path>> = Default::default();
     let mut seen: FxHashSet<&Path> = FxHashSet::default();
@@ -480,7 +479,10 @@ fn make_dir(dir: &Path, made: &std::sync::Mutex<Vec<PathBuf>>) -> io::Result<()>
             made.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(dir.to_path_buf());
             Ok(())
         }
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists && dir.is_dir() => Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            Err(io::Error::other("a file or a broken link is in its place"))
+        }
         Err(e) => Err(e),
     };
     match create(dir) {
@@ -737,13 +739,9 @@ pub fn output_roots(
 pub fn list(services: &ProjectServices, roots: &[String], out_dir_override: Option<&str>) -> Listing {
     let include = path_key(services, &effective_include_path(services, out_dir_override));
     let mut listing = Listing { roots: roots.to_vec(), ..Listing::default() };
-    // a root that is a link is not entered (roblox-ts's `existsSync` + `readdirSync` would follow it; its clean of
-    // the link's contents would delete files outside the project)
-    let mut stack: Vec<String> = roots
-        .iter()
-        .filter(|r| std::fs::symlink_metadata(r.as_str()).is_ok_and(|m| m.file_type().is_dir()))
-        .cloned()
-        .collect();
+    // a root that is a link is entered, as in roblox-ts (`get_project_outputs` refuses one that leads to the sources)
+    let mut stack: Vec<String> =
+        roots.iter().filter(|r| std::fs::metadata(r.as_str()).is_ok_and(|m| m.is_dir())).cloned().collect();
     // the directories the walk enters, listed ahead in parallel (the walk below visits them in its own order)
     let listings = super::parallel::prefetch(&stack, |dir, entry| {
         let name = entry.file_name().to_string_lossy().into_owned();

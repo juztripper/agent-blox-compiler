@@ -67,7 +67,7 @@ pub fn transform_prefix_unary_expression(state: &mut TransformState<'_>, prereqs
         Kind::MinusToken => {
             let operand_type = state.get_type(unary.operand);
             if !is_definitely_type(state, operand_type, &[&is_number_type]) {
-                state.add_diagnostic(errors::no_non_number_unary_minus(node));
+                state.add_type_diagnostic(errors::no_non_number_unary_minus(node), &[operand_type]);
             }
             create::unary(UnaryOperator::Neg, transform_expression(state, prereqs, unary.operand))
         }

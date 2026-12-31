@@ -113,7 +113,7 @@ const fn spec(name: &'static str, kind: Kind, alias: Option<&'static str>, defau
 }
 
 /// roblox-ts's options (`build.ts`, plus yargs's `help` and `version`), and rbxts-rs's own: `--timings`,
-/// `--events` with watch mode, `--checkers` (untyped, so that yargs-parser reads its number as for `type`) and
+/// `--events` with watch mode, `--json`, `--checkers` (untyped, so that yargs-parser reads its number as for `type`) and
 /// `--build-info` (a boolean that ends the command line as `--version` does).
 const BUILD_OPTIONS: &[Spec] = &[
     spec("help", Kind::Bool, Some("h"), None),
@@ -135,6 +135,7 @@ const BUILD_OPTIONS: &[Spec] = &[
     spec("luau", Kind::Bool, None, None),
     spec("timings", Kind::Bool, None, None),
     spec("events", Kind::Str, None, None),
+    spec("json", Kind::Bool, None, None),
     spec("checkers", Kind::Untyped, None, None),
 ];
 
@@ -160,8 +161,13 @@ pub enum Parsed {
     BuildInfo,
     /// yargs's failure message (the CLI prints it and exits with 1).
     Fail(String),
-    /// The options given or defaulted, by declared name.
-    Options(Vec<(String, Value)>),
+    /// What to build.
+    Options {
+        /// rbxts-rs: the command is `check`.
+        check: bool,
+        /// The options given or defaulted, by declared name.
+        options: Vec<(String, Value)>,
+    },
 }
 
 /// One yargs-parser run.
@@ -614,7 +620,8 @@ pub fn parse(args: &[String]) -> Parsed {
     // the top level knows only help and version; its first positional picks the command
     let mut top = Parser::new(TOP_LEVEL_OPTIONS);
     top.parse(args);
-    let command = top.positionals.first().is_some_and(|p| p == "build");
+    let check = top.positionals.first().is_some_and(|p| p == "check");
+    let command = check || top.positionals.first().is_some_and(|p| p == "build");
 
     let mut parser = Parser::new(BUILD_OPTIONS);
     parser.parse(args);
@@ -669,7 +676,7 @@ pub fn parse(args: &[String]) -> Parsed {
         .iter()
         .filter_map(|spec| parser.get(spec.name).map(|v| (spec.name.to_owned(), v.clone())))
         .collect();
-    Parsed::Options(options)
+    Parsed::Options { check, options }
 }
 
 #[cfg(test)]

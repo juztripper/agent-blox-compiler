@@ -149,7 +149,7 @@ pub(crate) fn lower_binary(
         let right_ok = is_definitely_type(state, right_type, &[&is_string_type])
             || is_definitely_type(state, left_type, &[&is_number_type]);
         if !left_ok || !right_ok {
-            state.add_diagnostic(errors::no_non_number_string_relation_operator(anchor));
+            state.add_type_diagnostic(errors::no_non_number_string_relation_operator(anchor), &[left_type, right_type]);
         }
     }
     Ok(create_binary_from_operator(state, prereqs, left_value, left_type, op, right_value, right_type))

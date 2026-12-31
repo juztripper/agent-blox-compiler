@@ -23,10 +23,17 @@ same, letter for letter.
 | `<_Component />` | a host element named `_Component` | the component, as TypeScript checks it |
 | JSX entity that is no character (`&#x110000;`) | the compiler crashes | an error at its place |
 | A Rojo project in a folder of the sources | the first build writes other import paths than the second, and a deleted one still counts | the same paths in every build |
+| Rojo projects without a `name`, with comments or named `*.project.jsonc` | refused; a nested one without a name gives a wrong path | read as Rojo reads them |
 | Packages behind a link (pnpm, Bun, workspaces) | Roblox's types aren't recognised, which changes the output | the same output as without links |
+| Runtime library (`include`) | the one of the roblox-ts that runs; a `.lua` file of an older release stays beside it | always the one that this compiler's Luau needs, whichever roblox-ts is in `node_modules`; the older file goes |
+| `rbxtsc -p` with a path that doesn't exist | builds the project in a folder above it | an error |
+| `with { type: "json" }` after the import of a JSON file | an error | ignored, because it changes nothing |
 | Error for a `@ts-ignore` comment | underlines everything after it too | underlines the comment |
 
 ## Clearer errors
+
+A build reports the errors of every file, type errors and roblox-ts's own together. roblox-ts stops at the first file
+with an error of its own.
 
 Errors about the project say which file and folder they are about, and what to change. This is what a missing runtime
 folder looks like in roblox-ts and here:
@@ -39,6 +46,17 @@ Rojo project contained no data for include folder!
 The Rojo project "…/default.project.json" is missing the folder "…/include", which holds the runtime library.
 Suggestion: Add "include": { "$path": "include" } to ReplicatedStorage, or change the folder with --includePath.
 ```
+
+TypeScript's errors about what Roblox doesn't have say what to write instead, and leave out its advice to change `lib`
+or to install `@types/node`:
+
+```
+src/shop.ts(4,18): error TS2339: Property 'length' does not exist on type 'Item[]'.
+  Suggestion: Write `items.size()`.
+```
+
+Errors in the tsconfig have a place and say what is wrong with it (`"outDir": 5`, a missing comma, no input files). As
+with `tsc` they are reported alone, without the errors that follow from them.
 
 Errors about unsupported syntax, such as `#name`, getters or regular expressions, say what to write instead. Errors about
 a name say which name it is.

@@ -1,0 +1,7 @@
+{
+	"steps": [
+		{ "name": "C1 C.ts beside c.ts, which other files import", "do": [{ "write": { "file": "src/shared/C.ts", "text": "export const other = 1;\n" } }], "expect": "error" },
+		{ "name": "C2 another file edited", "do": [{ "append": { "file": "src/shared/inner3.ts", "text": "export const more = 1;\n" } }], "expect": "error" },
+		{ "name": "C3 C.ts gone", "do": [{ "delete": "src/shared/C.ts" }] }
+	]
+}

@@ -11,14 +11,12 @@
 //!     `@types`, `typeRoots` and `paths` locations; setup's own reads: the project's package.json lookup, the
 //!     type-root packages' package.json), the nearest existing directory at or above it. A missing `node_modules`
 //!     counts too (a fresh clone, then an install). Also watched recursively: the folders the Rojo resolvers search
-//!     for nested project files (`$path` folders, in the output roots too) and the runtime include files' source
-//!     (`node_modules/roblox-ts/include`).
+//!     for nested project files (`$path` folders, in the output roots too).
 //! - **What counts.** In the output roots, this watcher's own writes and deletions never do. A JSON file the load
 //!   read whose text is the same again under the same name never does (a package manager rewriting package.json as
 //!   it was; a case-only rename does count). Config files and build inputs always; under the output roots (never a
 //!   root holding the project, a source root or the tsconfig) or the include folder only an output that is no longer
-//!   as the build left it (a Rojo project file there is a copy, read at its source); then: anything in the include
-//!   source; a
+//!   as the build left it (a Rojo project file there is a copy, read at its source); then: a
 //!   path the load read, or a missing directory on the way to one; an entry added, removed or renamed in a module
 //!   directory (not dot entries: `.package-lock.json`, `.cache`); a Rojo project file in the project directory; in a folder a Rojo
 //!   resolver searches (type roots included), a project file, or a folder holding one or holding one it read;
@@ -37,7 +35,8 @@
 //!   created, since the build started; for a module, package or root directory its own modification time (an entry
 //!   added, removed or renamed whatever the entry's times: an archive extracted with old times), unless this watcher
 //!   wrote into it; a path the load read that is there now and was not, or the other way round; a program file
-//!   whose time or size is not the one it was parsed at. Any of those starts another rebuild. A build that loads no
+//!   whose time or size is not the one it was parsed at. Any of those starts another rebuild. A watched directory
+//!   that was removed or renamed is watched anew, also when another one took its place within the burst (a checkout). A build that loads no
 //!   project keeps the last good watches, plus what its failed load read. A watch that cannot be made is reported
 //!   once (with the listing's error: notify calls an access denial a missing path) and tried again quietly at each
 //!   update; it is compared with the build when first wanted and when made at last, not at each failed retry. A path
@@ -56,6 +55,7 @@
 //!   folders above the project are watched for a `node_modules` appearing, and can be busy for good. A rename is its two paths (the session sees a deletion and an addition).
 //! - **Errors.** A panic in a rebuild is reported and the session starts over with a clean build; the watcher
 //!   keeps running.
+//! - **`--json`:** the events below and every diagnostic as a JSON line, and nothing else on stdout (docs/json.md).
 //! - **`--events json`:** one JSON line per build on stdout: `{"event":"build-start","gen":N,"changes":[…]}` and
 //!   `{"event":"build-end","gen":N,"ok":…,"errors":N,"written":[…],"deleted":[…]}`.
 //! - **Memory.** Each rebuild frees the program it replaced, with its checkers and what they made
@@ -67,7 +67,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -81,7 +81,7 @@ use rbxts_transform::build::state::StateFile;
 use rbxts_transform::{BuildSession, BuildSummary, CompileOptions, CompileReport, PluginOptions};
 use tsrs_diagnostics::Category;
 
-use crate::{BuildArgs, print_report, terminal};
+use crate::{BuildArgs, json, print_json, print_report, stdout, terminal};
 
 #[path = "watch_inputs.rs"]
 mod inputs;
@@ -122,13 +122,19 @@ pub(crate) fn status_pretty() -> bool {
     STATUS_PRETTY.get().copied().unwrap_or_else(crate::pretty_output)
 }
 
+/// `--json`: no status lines, whose place the events take.
+static IS_JSON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
 /// A watch status line, in roblox-ts's layout (`[time] message`): the time grey only when the status lines are
 /// coloured ([`status_pretty`]), so piped watch output without a tsconfig `"pretty": true` carries no escape codes.
 fn status(message: &str) {
+    if IS_JSON.get() == Some(&true) {
+        return;
+    }
     if status_pretty() {
-        println!("[\u{1b}[90m{}\u{1b}[0m] {message}", time_now());
+        stdout::line(&format!("[\u{1b}[90m{}\u{1b}[0m] {message}", time_now()));
     } else {
-        println!("[{}] {message}", time_now());
+        stdout::line(&format!("[{}] {message}", time_now()));
     }
 }
 
@@ -160,6 +166,7 @@ pub fn run(
         _ => crate::should_be_pretty(rbxts_project::setup::read_tsconfig_pretty(&options.tsconfig)),
     };
     let _ = STATUS_PRETTY.set(status_pretty);
+    let _ = IS_JSON.set(build.json);
     if std::env::var(CHILD_ENV).is_err() && memory_limit().is_some() {
         return supervise();
     }
@@ -276,8 +283,6 @@ struct Watched {
     /// Path keys of the JSON files the last load read, with their spelling and the hash of their text: an event
     /// leaving the same text under the same name does not count.
     texts: FxHashMap<String, (String, u64)>,
-    /// Path keys of the runtime include files' source folder (watched recursively; anything in it counts).
-    include_sources: Vec<String>,
     /// Path keys of `node_modules`, its scope directories and the type roots: the directory itself, and any entry
     /// added, removed or renamed in it (but dot entries) counts, whether it exists yet or not.
     module_dirs: FxHashSet<String>,
@@ -302,6 +307,9 @@ struct Watched {
     stamps: FxHashMap<String, Vec<Loaded>>,
     /// The plugins' recorded inputs.
     inputs: inputs::InputWatches,
+    /// The links to files among the sources, by the path key of the file that each leads to. An event names that file,
+    /// which counts as the link.
+    file_links: FxHashMap<String, Vec<String>>,
     /// Path keys of the plugin state files the last committed build left: an event counts when the file no longer
     /// holds what that build left (deleted or edited; this watcher's own write never counts), wherever it is (an
     /// output root included), before every other rule.
@@ -685,7 +693,6 @@ impl Watched {
             || listed(&self.open_dirs)
             || parent == self.project_dir
             || below(&self.root_keys)
-            || below(&self.include_sources)
             || below(&self.rojo_dirs)
             || below(&self.ignored_roots)
             || self.in_package(path_key)
@@ -695,6 +702,55 @@ impl Watched {
     /// Whether a path key is in a package directory.
     fn in_package(&self, path_key: &str) -> bool {
         self.package_of(path_key).is_some()
+    }
+
+    /// The links among the sources, which no watch of the folder around them follows for good: a linked file, whose own
+    /// folder is watched, and a linked folder, which is watched like a source root (one made while watching has no
+    /// watch otherwise).
+    fn add_links(&mut self, root_dirs: &[String], program_files: &[String]) {
+        let mut links = Vec::new();
+        let mut entered = FxHashSet::default();
+        let mut stack: Vec<String> = root_dirs.iter().map(|r| nodepath::resolve(&[r])).collect();
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let Ok(file_type) = entry.file_type() else { continue };
+                if name == "node_modules" || name == ".git" || file_type.is_file() {
+                    continue;
+                }
+                let path = nodepath::join(&[&dir, &name]);
+                if !file_type.is_symlink() {
+                    stack.push(path);
+                } else if let Some(real) = link_target(Path::new(&path)) {
+                    let first = !real.is_dir() || entered.insert(real.clone());
+                    if first && real.is_dir() {
+                        stack.push(path.clone());
+                    }
+                    links.push((path, real));
+                }
+            }
+        }
+        // the program's files beside the source roots (a folder of declarations)
+        let roots: Vec<String> = root_dirs.iter().map(|r| key(&nodepath::resolve(&[r]))).collect();
+        for file in program_files {
+            let k = key(file);
+            if !roots.iter().any(|root| is_under(&k, root))
+                && package_root(file).is_none()
+                && std::fs::symlink_metadata(file).is_ok_and(|m| m.file_type().is_symlink())
+                && let Some(real) = link_target(Path::new(file))
+            {
+                links.push((file.clone(), real));
+            }
+        }
+        for (link, real) in links {
+            if real.is_dir() {
+                self.recursive.insert(link);
+            } else if let Some(folder) = real.parent() {
+                self.flat.insert(path_text(folder));
+                self.file_links.entry(key(&path_text(&real))).or_default().push(link);
+            }
+        }
     }
 
     /// One watch per directory, whatever its spelling; none for a directory inside a recursive watch, which goes to
@@ -876,20 +932,8 @@ fn watched_set(session: &BuildSession<'_>) -> Option<Watched> {
     for (log, reads) in logs.iter().zip(reads) {
         watched.add_reads(log, reads, &mut dirs);
     }
+    watched.add_links(&root_dirs, &program_files);
     watched.add_rojo_dirs(session.rojo_partitions(), &mut dirs);
-    // the runtime include files: the package.json paths their source lookup looks at, and the source folder
-    if let Some((probed, source)) = session.include_inputs() {
-        for path in &probed {
-            watched.cover(path, &mut dirs);
-        }
-        if let Some(source) = source {
-            watched.include_sources.push(key(&source));
-            watched.cover(&source, &mut dirs);
-            if is_dir(&source) {
-                watched.recursive.insert(source);
-            }
-        }
-    }
     watched.add_loaded(session);
     watched.inputs = inputs::InputWatches::of(session);
     watched.recursive.extend(watched.inputs.recursive.iter().cloned());
@@ -958,6 +1002,7 @@ fn add_referenced_project(watched: &mut Watched, session: &BuildSession<'_>, dir
     for (log, reads) in logs.iter().zip(reads) {
         watched.add_reads(log, reads, dirs);
     }
+    watched.add_links(&root_dirs, &program_files);
     watched.add_rojo_dirs(session.rojo_partitions(), dirs);
     watched.add_loaded(session);
     let inputs = inputs::InputWatches::of(session);
@@ -1004,7 +1049,8 @@ fn relevant(path: &str, folder_modify: bool, watched: &Watched, own: &Own) -> bo
         if let Some(stamp) = watched.committed_outputs.get(&k) {
             return !folder_modify && stamp.check(path, rbxts_transform::build::outputs::Found::at(path)).is_none();
         }
-        return false;
+        // a folder of outputs that is gone in one piece (renamed)
+        return !Path::new(path).exists() && watched.committed_outputs.keys().any(|output| is_under(output, &k));
     }
     if folder_modify {
         return watched.plugin_package_dirs.contains(&k);
@@ -1015,10 +1061,6 @@ fn relevant(path: &str, folder_modify: bool, watched: &Watched, own: &Own) -> bo
     // this watcher's own artifacts and state files, as it wrote them
     if is_own(path, &k, own) {
         return false;
-    }
-    // the runtime include files' source: every file in it is copied
-    if watched.include_sources.iter().any(|source| is_under(&k, source)) {
-        return true;
     }
     // package names never start with a dot: `node_modules/.package-lock.json`, `.cache`, `.bin` are churn
     let in_module_dir = watched.module_dirs.contains(parent);
@@ -1096,6 +1138,25 @@ struct Subscriptions {
 }
 
 impl Subscriptions {
+    /// Whether an event at `path` ends its watch: the watched directory itself was removed or renamed. A watch follows
+    /// the directory, not its path, so one made there since (a git checkout replaces the source folder within a
+    /// burst) has none.
+    fn ends_watch(&self, path: &str, kind: &EventKind) -> bool {
+        matches!(kind, EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_)))
+            && [true, false].iter().any(|&recursive| self.active.contains(&(path.to_owned(), recursive)))
+    }
+
+    /// Ends the watches of the directories `is_lost` holds for (by path key), so that the next update makes them again.
+    fn forget(&mut self, is_lost: impl Fn(&str) -> bool) {
+        let (lost, active): (FxHashSet<Watch>, _) =
+            std::mem::take(&mut self.active).into_iter().partition(|(dir, _)| is_lost(&key(dir)));
+        self.active = active;
+        for (dir, _) in &lost {
+            // a renamed directory is still watched, under its old path
+            let _ = self.watcher.unwatch(Path::new(watch_path(&self.aliases, dir)));
+        }
+    }
+
     /// An event's path under an alias's real path, spelled as the build spells it.
     fn spelled(&self, path: String) -> String {
         if self.aliases.is_empty() {
@@ -1198,7 +1259,11 @@ impl Subscriptions {
                         if self.failed.insert(watch.clone()) {
                             // notify reports an access denial as a missing path: the listing says why
                             let cause = std::fs::read_dir(dir).err().map_or_else(|| e.to_string(), |io| io.to_string());
-                            eprintln!("rbxtsc: cannot watch {dir}: {cause}");
+                            let message = format!("cannot watch {dir}: {cause}");
+                            eprintln!("rbxtsc: {message}");
+                            if IS_JSON.get() == Some(&true) {
+                                json::print(&json::error("watch", &message));
+                            }
                         }
                         false
                     }
@@ -1371,7 +1436,7 @@ fn watch(
     let mut watched = Watches { good: minimal_set(&session), failed: None };
     if terminal::on(build) {
         if generation == 0 {
-            println!("{}", terminal::heading("rbxtsc", &project_name(&session.options.tsconfig)));
+            stdout::line(&terminal::heading("rbxtsc", &project_name(&session.options.tsconfig)));
         }
     } else {
         status("Starting compilation in watch mode...");
@@ -1388,11 +1453,24 @@ fn watch(
         // paths that changed before their directory was watched (already judged) start a rebuild of their own
         let mut burst = None;
         let mut paths: Vec<String> = if stale.is_empty() {
-            let collected = collect(&receiver, |path| {
+            let mut lost: Vec<String> = Vec::new();
+            let collected = collect(&receiver, build.use_polling, |path, kind| {
                 let path = subscriptions.spelled(path);
-                watched.current().may_count(&key(&path)).then_some(path)
+                let k = key(&path);
+                let ends_watch = subscriptions.ends_watch(&path, kind);
+                let links = watched.current().file_links.get(&k).cloned().unwrap_or_default();
+                let counts = ends_watch || watched.current().may_count(&k);
+                if ends_watch {
+                    lost.push(k);
+                }
+                links.into_iter().chain(counts.then_some(path)).collect()
             });
             let Some((events, first)) = collected else { return 0 };
+            // after lost events, any watched directory may have been replaced
+            let rescan = events.iter().any(|(path, _)| path == RESCAN);
+            if rescan || !lost.is_empty() {
+                subscriptions.forget(|dir| rescan || lost.iter().any(|gone| is_under(dir, gone)));
+            }
             let filter = Instant::now();
             // a directory watched from now on is compared with the disk from here (the answers below read it)
             let since = SystemTime::now();
@@ -1407,12 +1485,10 @@ fn watch(
             let mut paths: Vec<String> = relevant.into_iter().map(|(p, _)| p).collect();
             // what only a plugin's recorded input may care about: with a rebuild anyway, or when an answer changed
             let candidates = inputs::candidates(dropped, &watched.current().inputs, &own);
-            if !candidates.is_empty() {
-                if !paths.is_empty() || session.recorded_inputs_changed(Some(&candidates)) {
-                    paths.extend(candidates);
-                } else {
-                    stale = inputs::refresh(&session, &mut subscriptions, &mut watched, &own, since);
-                }
+            if !paths.is_empty() || (!candidates.is_empty() && session.recorded_inputs_changed(Some(&candidates))) {
+                paths.extend(candidates);
+            } else if !candidates.is_empty() || !lost.is_empty() {
+                stale = inputs::refresh(&session, &mut subscriptions, &mut watched, &own, since);
             }
             burst = Some(Burst { debounce: filter - first, filter: filter.elapsed() });
             paths
@@ -1435,6 +1511,9 @@ fn watch(
         let (again, lost);
         (stale, again, lost) =
             rebuild(&mut session, &mut subscriptions, &mut watched, build, cwd, generation, &paths, &mut own, burst);
+        if stdout::closed() {
+            return 0; // whoever started the watcher is gone
+        }
         follow_up = (!follow_up || lost) && !again.is_empty();
         if follow_up {
             stale.extend(again);
@@ -1452,7 +1531,7 @@ fn watch(
 }
 
 /// Waits for an event that may count, then for the burst to end (each such event restarts the wait); the paths of the
-/// burst as `counted` spells them (`None` for a path that cannot count: its event is dropped), sorted, each flagged
+/// burst as `counted` spells them (none for an event that cannot count: it is dropped), sorted, each flagged
 /// when all its events were modifications of an existing directory (see [`relevant`]). A directory created,
 /// moved in or renamed is a plain event (on Windows a directory moved in is one event for the directory). Whether a
 /// path is a directory is looked at once the burst ended, not while it runs: opening a directory being deleted leaves
@@ -1460,11 +1539,12 @@ fn watch(
 /// `None` when the watcher stopped.
 fn collect(
     receiver: &Receiver<notify::Result<Event>>,
-    counted: impl Fn(String) -> Option<String>,
+    polling: bool,
+    mut counted: impl FnMut(String, &EventKind) -> Vec<String>,
 ) -> Option<(Vec<(String, bool)>, Instant)> {
     let mut paths: BTreeMap<String, bool> = BTreeMap::new();
     // adds what an event says to the burst; whether it says anything
-    let add = |event: notify::Result<Event>, paths: &mut BTreeMap<String, bool>| match event {
+    let mut add = |event: notify::Result<Event>, paths: &mut BTreeMap<String, bool>| match event {
         _ if debug() && {
             eprintln!("[rbxtsc watch] event {event:?}");
             false
@@ -1472,6 +1552,9 @@ fn collect(
         {
             false
         }
+        // polling loses no events: its errors are entries that it cannot read (a link to nowhere, a folder of another
+        // user), and come again at every poll
+        Err(_) if polling => false,
         // events were lost (an overflowing buffer): everything may have changed
         Err(_) => {
             paths.insert(RESCAN.to_owned(), false);
@@ -1488,7 +1571,7 @@ fn collect(
             );
             // a path's flag: every event of it so far was a modification
             let mut counts = false;
-            for path in event.paths.iter().filter_map(|path| counted(path_text(path))) {
+            for path in event.paths.iter().flat_map(|path| counted(path_text(path), &event.kind)) {
                 let entry = paths.entry(path).or_insert(modify);
                 *entry &= modify;
                 counts = true;
@@ -1523,6 +1606,14 @@ fn collect(
 fn path_text(path: &Path) -> String {
     let text = path.to_string_lossy();
     text.strip_prefix(r"\\?\").unwrap_or(&text).to_owned()
+}
+
+/// Where a link leads, also when nothing is there now (a checkout in progress in another repository).
+fn link_target(link: &Path) -> Option<PathBuf> {
+    std::fs::canonicalize(link).ok().or_else(|| {
+        let target = link.parent()?.join(std::fs::read_link(link).ok()?);
+        Some(std::fs::canonicalize(target.parent()?).ok()?.join(target.file_name()?))
+    })
 }
 
 /// The path a wanted directory is watched at (its real path for an alias, [`Subscriptions::aliases`]).
@@ -1560,8 +1651,8 @@ fn rebuild(
     burst: Option<Burst>,
 ) -> (Vec<String>, Vec<String>, bool) {
     let rebuild_start = Instant::now();
-    if build.events_json {
-        println!("{{\"event\":\"build-start\",\"gen\":{generation},\"changes\":{}}}", json_list(paths));
+    if build.events_json || build.json {
+        stdout::line(&format!("{{\"event\":\"build-start\",\"gen\":{generation},\"changes\":{}}}", json_list(paths)));
     }
     let since = SystemTime::now();
     let terminal = terminal::on(build);
@@ -1600,6 +1691,8 @@ fn rebuild(
         // installed yet)
         None => {
             let mut set = watched.good.clone();
+            // but not its texts: a package.json deleted and written again as it was is a change to a load without it
+            set.texts.clear();
             for log in session.read_logs() {
                 set.add_log(&log, &mut FxHashMap::default());
             }
@@ -1642,14 +1735,17 @@ fn rebuild(
                 .or_else(|| panic.downcast_ref::<&str>().map(|s| (*s).to_owned()))
                 .unwrap_or_else(|| "panic".to_owned());
             eprintln!("\u{1b}[31mrbxtsc: the build crashed:\u{1b}[0m {message}\nThe next build starts clean.");
-            if build.events_json {
-                println!(
+            if build.json {
+                json::print(&json::error("crash", &message));
+            }
+            if build.events_json || build.json {
+                stdout::line(&format!(
                     "{{\"event\":\"build-end\",\"gen\":{generation},\"ok\":false,\"errors\":1,\"crash\":{},\"written\":[],\"deleted\":[]}}",
                     json_string(&message)
-                );
+                ));
             }
             if terminal {
-                println!("{}", terminal::outcome(change.as_ref(), 0, 1, rebuild_start.elapsed()));
+                stdout::line(&terminal::outcome(change.as_ref(), 0, 1, rebuild_start.elapsed()));
             } else {
                 status("Found 1 error. Watching for file changes.");
             }
@@ -1657,15 +1753,19 @@ fn rebuild(
         }
     };
     let report_start = Instant::now();
-    print_report(&report, cwd, build);
     let errors = error_count(&report);
+    if build.json {
+        print_json(&report, &summary, generation, cwd);
+        return (stale, summary.setup_inputs_changed, !summary.lost_state_files.is_empty());
+    }
+    print_report(&report, cwd, build);
     if build.events_json {
         print_end(generation, &report, &summary, errors);
     }
     if build.timings {
         let ms = |d: Duration| format!("{:.1}", d.as_secs_f64() * 1e3);
         let burst = burst.map_or_else(String::new, |b| format!("debounce {} filter {} ", ms(b.debounce), ms(b.filter)));
-        println!(
+        stdout::line(&format!(
             "watch: {burst}build {} own {} watch set {} update and scan {} recheck {} report {} (to the status line {})",
             ms(built - rebuild_start),
             ms(own_time),
@@ -1674,28 +1774,36 @@ fn rebuild(
             ms(recheck),
             ms(report_start.elapsed()),
             ms(rebuild_start.elapsed())
-        );
+        ));
     }
     if terminal {
-        println!("{}", terminal::outcome(change.as_ref(), report.files.len(), errors, rebuild_start.elapsed()));
+        stdout::line(&terminal::outcome(change.as_ref(), report.files.len(), errors, rebuild_start.elapsed()));
         if change.is_none() {
-            println!("{}\n", terminal::note("Watching for changes"));
+            stdout::line(&format!("{}\n", terminal::note("Watching for changes")));
         }
     } else {
-        status(&format!("Found {errors} error{}. Watching for file changes.", if errors == 1 { "" } else { "s" }));
+        let unwatched = match subscriptions.failed.len() {
+            0 => String::new(),
+            1 => " Changes in 1 folder are not seen.".to_owned(),
+            folders => format!(" Changes in {folders} folders are not seen."),
+        };
+        status(&format!(
+            "Found {errors} error{}. Watching for file changes.{unwatched}",
+            if errors == 1 { "" } else { "s" }
+        ));
     }
     (stale, summary.setup_inputs_changed, !summary.lost_state_files.is_empty())
 }
 
 fn print_end(generation: u64, report: &CompileReport, summary: &BuildSummary, errors: usize) {
     let ok = !report.has_errors();
-    println!(
+    stdout::line(&format!(
         "{{\"event\":\"build-end\",\"gen\":{generation},\"ok\":{ok},\"errors\":{errors},\"all\":{},\"transformed\":{},\"written\":{},\"deleted\":{}}}",
         summary.all,
         report.files.len(),
         json_list(&summary.written),
         json_list(&summary.deleted)
-    );
+    ));
 }
 
 #[cfg(test)]

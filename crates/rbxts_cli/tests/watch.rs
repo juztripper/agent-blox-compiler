@@ -172,9 +172,15 @@ fn unlink(link: &Path) {
 
 /// Starts `rbxtsc -w --events json` on `root` and waits for its initial build.
 fn start(root: &Path) -> Watcher {
+    start_with(root, &[])
+}
+
+/// [`start`] with more arguments.
+fn start_with(root: &Path, args: &[&str]) -> Watcher {
     let mut child = Command::new(env!("CARGO_BIN_EXE_rbxtsc"))
         .args(["-w", "--events", "json", "-p"])
         .arg(root)
+        .args(args)
         .env("RBXTS_WATCH_MEMORY_LIMIT_MB", "0")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -967,36 +973,6 @@ fn rojo_project_files_among_the_sources_are_seen() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// The runtime include files come from the project's `node_modules/roblox-ts/include`: the package installed, a
-/// file in it edited, a file added there, each copied into the project's include folder without a source edit.
-#[test]
-fn the_runtime_include_source_is_watched() {
-    let Some((base, root, links)) = linked_project("rbinc") else { return };
-    let watcher = start(&root);
-    assert_eq!(watcher.build_end(0)["ok"], true);
-    let package = root.join("node_modules/roblox-ts");
-    let staged = base.join("roblox-ts");
-    write(&staged.join("package.json"), "{ \"name\": \"roblox-ts\", \"version\": \"3.0.0\" }\n");
-    write(&staged.join("include/RuntimeLib.lua"), "-- runtime v1\nreturn {}\n");
-    write(&staged.join("include/Promise.lua"), "-- promise v1\nreturn {}\n");
-    std::fs::rename(&staged, &package).unwrap();
-    watcher.until_ok();
-    watcher.still_ok("installed");
-    let runtime = root.join("include/RuntimeLib.lua");
-    assert!(std::fs::read_to_string(&runtime).unwrap_or_default().starts_with("-- runtime v1"));
-    std::fs::write(package.join("include/RuntimeLib.lua"), "-- runtime v2\nreturn {}\n").unwrap();
-    watcher.until_ok();
-    assert!(std::fs::read_to_string(&runtime).unwrap().starts_with("-- runtime v2"), "edited in place");
-    std::fs::write(package.join("include/Extra.lua"), "-- extra\nreturn {}\n").unwrap();
-    watcher.until_ok();
-    assert!(root.join("include/Extra.lua").is_file(), "a new file in the include source");
-    for link in links {
-        unlink(&link);
-    }
-    drop(watcher);
-    let _ = std::fs::remove_dir_all(&base);
-}
-
 /// Project references (`rbxts_transform`'s `references` watch fixture): an edit in the deepest referenced project
 /// rebuilds it, its declarations and the root (a type change there turns the root's `+` into `..`), and the
 /// declarations the build writes into the referenced projects' output folders start no rebuild of their own.
@@ -1275,4 +1251,149 @@ fn the_tsconfig_pretty_option_colours_the_watch_status_lines_and_prints_the_summ
     assert!(escape(change) && escape(second.last().unwrap()), "the status lines stay coloured: {second:#?}");
     assert!(second.iter().any(|l| l.starts_with("Found 1 error")), "the error summary stays: {second:#?}");
     drop(watcher);
+}
+
+/// A watch follows a directory, not its path: `src`, a package and the output folder removed or renamed, with another
+/// one at the same path within the burst (a git checkout, a stash, an install), are watched again.
+#[test]
+fn a_replaced_directory_is_watched_again() {
+    let Some((base, root, links)) = linked_project("replaced") else { return };
+    let package = root.join("node_modules/@rbxts/vpkg");
+    write(&package.join("package.json"), "{ \"name\": \"@rbxts/vpkg\", \"main\": \"i.lua\", \"types\": \"i.d.ts\" }\n");
+    write(&package.join("i.d.ts"), "export declare const v: Array<number>;\n");
+    write(&package.join("i.lua"), "return { v = {} }\n");
+    let uses = "import { v } from \"@rbxts/vpkg\";\nexport const w = v.size();\n";
+    write(&root.join("src/shared/usePkg.ts"), uses);
+    let watcher = start(&root);
+    assert_eq!(watcher.build_end(0)["ok"], true);
+    watcher.settle();
+
+    let replace = |dir: &Path, by_copy: bool| {
+        let other = base.join("other");
+        if by_copy {
+            copy_dir(dir, &other);
+            std::fs::remove_dir_all(dir).unwrap();
+            std::fs::rename(&other, dir).unwrap();
+        } else {
+            std::fs::rename(dir, &other).unwrap();
+            copy_dir(&other, dir);
+            std::fs::remove_dir_all(&other).unwrap();
+        }
+        watcher.settle();
+    };
+    for (i, by_copy) in [true, false].into_iter().enumerate() {
+        replace(&root.join("src"), by_copy);
+        write(&root.join(format!("src/shared/new{i}.ts")), "export const n = 1;\n");
+        watcher.until_ok();
+        assert!(root.join(format!("out/shared/new{i}.luau")).is_file(), "a file made after src was replaced");
+
+        replace(&package, by_copy);
+        let (types, size) = [("Map<string, number>", "ReadonlyMap.size"), ("Array<number>", "#v")][i];
+        std::fs::write(package.join("i.d.ts"), format!("export declare const v: {types};\n")).unwrap();
+        watcher.until_ok();
+        let luau = std::fs::read_to_string(root.join("out/shared/usePkg.luau")).unwrap();
+        assert!(luau.contains(size), "the types edited after the package was replaced:\n{luau}");
+    }
+
+    std::fs::remove_dir_all(root.join("out")).unwrap();
+    watcher.until_ok();
+    watcher.settle();
+    std::fs::remove_file(root.join("out/shared/new0.luau")).unwrap();
+    watcher.until_ok();
+    assert!(root.join("out/shared/new0.luau").is_file(), "an output deleted after the folder was made again");
+    std::fs::rename(root.join("out"), base.join("moved")).unwrap();
+    watcher.until_ok();
+    assert!(root.join("out/shared/new0.luau").is_file(), "the output folder moved away");
+    for link in links {
+        unlink(&link);
+    }
+    drop(watcher);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Polling reports a link to nowhere (the lock file that Emacs makes for an unsaved file), in the sources or above the
+/// project, at every poll: that is no change.
+#[cfg(unix)]
+#[test]
+fn polling_builds_once_beside_a_link_to_nowhere() {
+    let Some((base, root, links)) = linked_project("poll-dangling") else { return };
+    std::os::unix::fs::symlink("me@host.123:456", root.join("src/shared/.#a.ts")).unwrap();
+    std::os::unix::fs::symlink("nowhere", base.join("dangling")).unwrap();
+    let watcher = start_with(&root, &["--usePolling"]);
+    assert_eq!(watcher.build_end(0)["ok"], true);
+    watcher.assert_quiet(Duration::from_millis(1500));
+    write(&root.join("src/shared/new.ts"), "export const n = 1;\n");
+    watcher.until_ok();
+    assert!(root.join("out/shared/new.luau").is_file());
+    watcher.assert_quiet(Duration::from_millis(1500));
+    for link in links {
+        unlink(&link);
+    }
+    drop(watcher);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Edits behind links in the sources: a linked file, written in place, replaced and gone for a while, and a folder
+/// linked while watching.
+#[cfg(unix)]
+#[test]
+fn edits_behind_links_in_the_sources_are_seen() {
+    let Some((base, root, links)) = linked_project("src-links") else { return };
+    let link = |to: &Path, at: &str| std::os::unix::fs::symlink(to, root.join(at)).unwrap();
+    let outside = base.join("outside");
+    write(&outside.join("one.ts"), "export const o = 1;\n");
+    write(&outside.join("lib/z.ts"), "export const z = 1;\n");
+    link(&outside.join("one.ts"), "src/shared/one.ts");
+    let watcher = start(&root);
+    assert_eq!(watcher.build_end(0)["ok"], true);
+    watcher.settle();
+    let output = |name: &str| std::fs::read_to_string(root.join("out/shared").join(name)).unwrap();
+
+    write(&outside.join("one.ts"), "export const o = 2;\n");
+    watcher.until_ok();
+    assert!(output("one.luau").contains("local o = 2"));
+    write(&outside.join("new.ts"), "export const o = 3;\n");
+    std::fs::rename(outside.join("new.ts"), outside.join("one.ts")).unwrap();
+    watcher.until_ok();
+    assert!(output("one.luau").contains("local o = 3"));
+    std::fs::remove_file(outside.join("one.ts")).unwrap();
+    watcher.until_ok();
+    write(&outside.join("one.ts"), "export const o = 4;\n");
+    watcher.until_ok();
+    assert!(output("one.luau").contains("local o = 4"));
+
+    link(&outside.join("lib"), "src/shared/lib");
+    watcher.until_ok();
+    write(&outside.join("lib/z.ts"), "export const z = 2;\n");
+    watcher.until_ok();
+    assert!(output("lib/z.luau").contains("local z = 2"));
+    write(&outside.join("unrelated.ts"), "");
+    watcher.assert_quiet(Duration::from_millis(500));
+    for link in links {
+        unlink(&link);
+    }
+    drop(watcher);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A file that a load needs, deleted and written again with the same text, as a checkout does.
+#[test]
+fn a_package_json_that_comes_back_is_seen() {
+    let Some((base, root, links)) = linked_project("package-json") else { return };
+    let watcher = start(&root);
+    assert_eq!(watcher.build_end(0)["ok"], true);
+    watcher.settle();
+    for name in ["package.json", "tsconfig.json"] {
+        let file = root.join(name);
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(watcher.settle().unwrap()["ok"], false, "{name}");
+        std::fs::write(&file, text).unwrap();
+        assert_eq!(watcher.settle().unwrap()["ok"], true, "{name}");
+    }
+    for link in links {
+        unlink(&link);
+    }
+    drop(watcher);
+    let _ = std::fs::remove_dir_all(&base);
 }

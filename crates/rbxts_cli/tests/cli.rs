@@ -204,12 +204,11 @@ fn a_context_sensitive_yield_differs_from_stock_as_documented() {
     assert_eq!(ours, headers(&stock));
 }
 
-/// roblox-ts's `compileFiles` adds every file's checker diagnostics but transforms file by file, in transform order,
-/// and transforms nothing after the first error: `b.ts`'s roblox-ts error and `d.ts`'s checker error are reported,
-/// `c.ts`'s roblox-ts error is not (it comes after `b.ts`'s).
+/// The errors of every file at once: roblox-ts's in `b.ts` and `c.ts`, the checker's in `d.ts`. roblox-ts stops at the
+/// first file with one of its own.
 #[test]
-fn diagnostics_stop_at_the_first_file_with_an_error_as_stock() {
-    same_diagnostics_as_stock("diagnostics_first_error");
+fn the_errors_of_every_file_are_reported() {
+    diagnostics_as_expected("diagnostics_every_file");
 }
 
 /// A type-root package without declarations, with `"types": ["*"]` (every type root package, stock's rule without
@@ -219,15 +218,9 @@ fn a_type_root_package_without_declarations_reports_as_stock() {
     same_diagnostics_as_stock("automatic_types_no_declarations");
 }
 
-/// `"types": []`: roblox-ts makes its MacroManager before checking anything, so the compiler types it cannot find
-/// are its only error (no TS2318).
-#[test]
-fn empty_types_stop_at_the_macro_manager_as_stock() {
-    same_diagnostics_as_stock("types_empty");
-}
-
-/// `baseUrl`, which TypeScript 7 removed: TS5102 (with TypeScript 7's hint, the `paths` entry to write instead),
-/// and TS2307 for each import only it resolved. Not emulated (docs/tsrs.md). `expected-stdout.txt` is rbxts-rs's.
+/// `baseUrl`, which TypeScript 7 removed: TS5102 (with TypeScript 7's hint, the `paths` entry to write instead) alone,
+/// without a TS2307 for each import that only it resolved. Not emulated (docs/tsrs.md). `expected-stdout.txt` is
+/// rbxts-rs's.
 #[test]
 fn base_url_is_a_tsconfig_error() {
     diagnostics_as_expected("base_url_removed");
@@ -240,37 +233,6 @@ fn base_url_is_a_tsconfig_error() {
 fn root_dirs_without_root_dir_is_a_tsconfig_error() {
     let Some(root) = diagnostics_as_expected("root_dirs_no_root_dir") else { return };
     assert!(!root.path().join("out").exists(), "nothing is written");
-}
-
-/// `"types": []` and no source to transform (a declaration file alone): stock still makes its MacroManager, so its
-/// error is the build's.
-#[test]
-fn empty_types_without_sources_stop_at_the_macro_manager_as_stock() {
-    same_diagnostics_as_stock("types_empty_no_sources");
-}
-
-/// A tsconfig without `types` whose sources import no package: TypeScript 7 loads no type-root package, so roblox-ts
-/// finds no compiler types, and rbxtsc warns first with the line to add (`expected-stdout.txt` is rbxts-rs's). With
-/// that line the project builds.
-#[test]
-fn a_tsconfig_without_types_gets_the_line_to_add() {
-    let Some(root) = diagnostics_as_expected("types_missing") else { return };
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/types_missing");
-    let expected = std::fs::read_to_string(fixture.join("expected-stdout.txt")).unwrap();
-    assert!(expected.contains("Add \"types\": [\"types\", \"compiler-types\"]"), "the warning names the line");
-    let tsconfig = std::fs::read_to_string(root.path().join("tsconfig.json")).unwrap();
-    let fixed =
-        tsconfig.replacen("\"typeRoots\": [", "\"types\": [\"types\", \"compiler-types\"],\n\t\t\"typeRoots\": [", 1);
-    assert_ne!(fixed, tsconfig);
-    std::fs::write(root.path().join("tsconfig.json"), fixed).unwrap();
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_rbxtsc"))
-        .arg("build")
-        .current_dir(root.path())
-        .output()
-        .unwrap();
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "");
-    assert_eq!(output.status.code(), Some(0));
-    assert!(root.path().join("out/init.luau").is_file());
 }
 
 /// The tsconfig's `"pretty"` decides only whether the error summary is printed, as in tsc 7.1 (its diagnostic reporter

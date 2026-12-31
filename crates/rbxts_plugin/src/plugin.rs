@@ -217,17 +217,9 @@ pub trait Plugin: Send + Sync + 'static {
     /// untransformed), unless its `noSemanticDiagnostics` is set. Asked once per build, after `setup` or
     /// `rebuild_start` (so it may follow the config `Shared` holds).
     ///
-    /// **What the compiler does with it** (roblox-ts's `compileFiles` runs its transformers over every file before it
-    /// checks any, and stops with the transformers' diagnostics alone when one is an error). When the check finds an
-    /// error in some file:
-    /// - with a forwarding plugin, the build reports what such a transformer gives: the checker diagnostics of each
-    ///   failing file (as [`PluginInstance::explain_checker_diagnostic`] replaced them), with what the plugins report
-    ///   on every other file, which is transformed for it, and nothing of roblox-ts's own (its transform diagnostics,
-    ///   the comment-directive errors);
-    /// - otherwise (a plain transformer), the plugins transform every file that passes the check too, and an error
-    ///   one of them reports there is reported alone; without one, the build reports the checker diagnostics and the
-    ///   plugins' warnings, cut at the first error as roblox-ts cuts its own. A plugin never transforms a file that
-    ///   fails checking, so what a plain transformer would report on such a file is not reported.
+    /// **What the compiler does with it.** It asks [`PluginInstance::explain_checker_diagnostic`] about each error of the
+    /// files that failed the check. The build reports every error at once, whatever this answers: the checker's (as
+    /// explained), and roblox-ts's and the plugins' of each file that passed. No plugin transforms a file that failed.
     ///
     /// Default: `false`.
     fn forwards_checker_diagnostics(&self, shared: &Self::Shared) -> bool {

@@ -81,6 +81,10 @@ fn resolvers_match_javascript() {
     let mut compared = 0;
     for case in cases["cases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
+        // rbxts-rs: a project without a name is valid, as in Rojo
+        if name == "invalid/missing-name.project.json" {
+            continue;
+        }
         let resolver = match case["kind"].as_str().unwrap() {
             "fromPath" => RojoResolver::from_path(&expand(case["config"].as_str().unwrap(), &root), &[]),
             _ => RojoResolver::synthetic(&expand(case["base"].as_str().unwrap(), &root)),

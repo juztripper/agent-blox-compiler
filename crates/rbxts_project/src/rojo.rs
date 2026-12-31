@@ -32,10 +32,18 @@ fn is_script_ext(ext: &str) -> bool {
     ext == LUAU_EXT
 }
 
-/// `/^.+\.project\.json$/`: at least one character (other than a line terminator) before the suffix.
+/// rbxts-rs: the project file of a folder, also with the name that newer Rojo versions read.
+const DEFAULT_NAMES: [&str; 2] = [ROJO_DEFAULT_NAME, "default.project.jsonc"];
+
+/// A project file's name without `.project.json` or `.project.jsonc`.
+fn project_file_stem(name: &str) -> Option<&str> {
+    name.strip_suffix(".project.json").or_else(|| name.strip_suffix(".project.jsonc"))
+}
+
+/// `/^.+\.project\.json$/`: at least one character (other than a line terminator) before the suffix. rbxts-rs: or
+/// `.project.jsonc`.
 pub fn is_rojo_project_file_name(name: &str) -> bool {
-    name.strip_suffix(".project.json")
-        .is_some_and(|stem| !stem.is_empty() && !stem.contains(['\n', '\r', '\u{2028}', '\u{2029}']))
+    project_file_stem(name).is_some_and(|stem| !stem.is_empty() && !stem.contains(['\n', '\r', '\u{2028}', '\u{2029}']))
 }
 
 /// A Roblox instance path from the DataModel (or from a package root), one instance name per element.
@@ -253,6 +261,9 @@ struct Builder {
     config_stack: Vec<String>,
     /// The same files as written, for error messages.
     config_paths: Vec<String>,
+    /// rbxts-rs: the folder read is one of packages. A project file in it that can't be read is a warning: Rojo reads
+    /// it only when the project mounts the package, and then the project's own resolver reports it.
+    is_packages: bool,
 }
 
 /// Whether a directory entry is a file or a directory, following links as `fs.statSync(fs.realpathSync(p))` does.
@@ -268,13 +279,15 @@ impl RojoResolver {
     /// `*.project.json` (or the old `roblox-project.json`) in directory order, warning when there are several.
     pub fn find_rojo_config_file_path(project_path: &str) -> Result<FoundRojoConfig, RojoError> {
         let mut warnings = Vec::new();
-        let default_path = nodepath::join(&[project_path, ROJO_DEFAULT_NAME]);
-        if recorded::exists(&default_path) {
-            return Ok(FoundRojoConfig { path: Some(default_path), warnings });
+        for name in DEFAULT_NAMES {
+            let default_path = nodepath::join(&[project_path, name]);
+            if recorded::exists(&default_path) {
+                return Ok(FoundRojoConfig { path: Some(default_path), warnings });
+            }
         }
         let mut candidates = Vec::new();
         for name in read_dir_names(project_path)? {
-            if name != ROJO_DEFAULT_NAME && (name == ROJO_OLD_NAME || is_rojo_project_file_name(&name)) {
+            if !DEFAULT_NAMES.contains(&name.as_str()) && (name == ROJO_OLD_NAME || is_rojo_project_file_name(&name)) {
                 candidates.push(nodepath::join(&[project_path, &name]));
             }
         }
@@ -300,7 +313,10 @@ impl RojoResolver {
     pub fn synthetic(base_path: &str) -> Result<RojoResolver, RojoError> {
         let mut tree = Map::new();
         tree.insert("$path".into(), Value::String(base_path.into()));
-        Self::from_tree(base_path, &Value::Object(tree), &[])
+        let mut b = Builder::new(&[]);
+        b.is_packages = true;
+        b.parse_tree(base_path, "", &Value::Object(tree), true)?;
+        Ok(b.finish())
     }
 
     /// [`RojoResolver::synthetic`] for the output folder of the project itself.
@@ -534,6 +550,7 @@ impl Builder {
             search_stack: Vec::new(),
             config_stack: Vec::new(),
             config_paths: Vec::new(),
+            is_packages: false,
         }
     }
 
@@ -575,9 +592,17 @@ impl Builder {
             self.warnings.push(format!("RojoResolver: Path does not exist \"{rojo_config_file_path}\""));
             return Ok(());
         };
-        let text = recorded::read_to_string(&file).map_err(|e| io_error("cannot read", &file, &e))?;
-        let config: Value =
-            serde_json::from_str(&text).map_err(|e| RojoError(format!("invalid JSON in \"{file}\": {e}")))?;
+        let config = recorded::read_to_string(&file)
+            .map_err(|e| io_error("cannot read", &file, &e))
+            .and_then(|text| parse_jsonc(&text).map_err(|e| RojoError(format!("invalid JSON in \"{file}\": {e}"))));
+        let config = match config {
+            Ok(config) => config,
+            Err(error) if self.is_packages => {
+                self.warnings.push(format!("RojoResolver: {error}"));
+                return Ok(());
+            }
+            Err(error) => return Err(error),
+        };
         match validate_rojo_config(&config) {
             Ok(()) => {
                 let key = rojo_config_file_path.to_lowercase();
@@ -586,7 +611,8 @@ impl Builder {
                 }
                 self.config_stack.push(key);
                 self.config_paths.push(rojo_config_file_path.to_owned());
-                let name = config["name"].as_str().unwrap_or_default().to_owned();
+                let name = config["name"].as_str().unwrap_or_else(|| default_project_name(rojo_config_file_path));
+                let name = name.to_owned();
                 let result =
                     self.parse_tree(nodepath::dirname(rojo_config_file_path), &name, &config["tree"], do_not_push);
                 self.config_stack.pop();
@@ -679,11 +705,12 @@ impl Builder {
         }
         let directory = self.read_at(&item_path).path().filter(|d| recorded::metadata(d).is_ok_and(|m| m.is_dir()));
         if let Some(directory) = &directory {
-            let project_file = nodepath::join(&[&item_path, ROJO_DEFAULT_NAME]);
-            if !matches!(self.read_at(&project_file), ReadAt::Nowhere)
-                && read_dir_names(directory)?.iter().any(|n| n == ROJO_DEFAULT_NAME)
-            {
-                return self.parse_config(&project_file, true);
+            let names = read_dir_names(directory)?;
+            for name in DEFAULT_NAMES.into_iter().filter(|name| names.iter().any(|n| n == name)) {
+                let project_file = nodepath::join(&[&item_path, name]);
+                if !matches!(self.read_at(&project_file), ReadAt::Nowhere) {
+                    return self.parse_config(&project_file, true);
+                }
             }
         }
         self.partitions.push(Partition { fs_path: item_path.clone(), rbx_path: self.rbx_path.clone() });
@@ -700,16 +727,16 @@ impl Builder {
         let Some(read_at) = read_at.path() else { return Ok(()) };
         let mut entries = read_dir_entries(&read_at)?;
         if is_copy {
-            // without what the build does not copy, and links that lead nowhere
+            // without what the build does not copy
             entries.retain(|(name, entry)| {
                 name != "node_modules"
                     && name != ".git"
                     && !matches!(self.read_at(&nodepath::join(&[directory, name])), ReadAt::Nowhere)
-                    && crate::links::metadata(&entry.path()).is_ok()
+                    && !(entry.file_type().is_ok_and(|t| t.is_symlink()) && crate::links::is_dead_end(&entry.path()))
             });
         }
-        if entries.iter().any(|(name, _)| name == ROJO_DEFAULT_NAME) {
-            return self.parse_config(&nodepath::join(&[directory, ROJO_DEFAULT_NAME]), false);
+        if let Some(project_file) = DEFAULT_NAMES.into_iter().find(|name| entries.iter().any(|(n, _)| n == name)) {
+            return self.parse_config(&nodepath::join(&[directory, project_file]), false);
         }
         if let Some(item) = item {
             self.rbx_path.push(item.to_owned());
@@ -732,7 +759,7 @@ impl Builder {
         }
         // *.project.json
         for (name, kind, _) in &kinds {
-            if *kind == Kind::File && name.as_str() != ROJO_DEFAULT_NAME && is_rojo_project_file_name(name) {
+            if *kind == Kind::File && is_rojo_project_file_name(name) {
                 self.parse_config(&nodepath::join(&[directory, name]), false)?;
             }
         }
@@ -765,6 +792,23 @@ impl Builder {
     }
 }
 
+/// rbxts-rs: JSON with comments and trailing commas, which newer Rojo versions read in every project file. The error is
+/// strict JSON's, which has a line and a column.
+fn parse_jsonc(text: &str) -> Result<Value, serde_json::Error> {
+    serde_json::from_str(text).or_else(|error| crate::setup::parse_json_with_comments(text).ok_or(error))
+}
+
+/// rbxts-rs: what Rojo (7.4.1 and newer) calls a project without a `name`: its folder's name for
+/// `default.project.json`, else the file's.
+fn default_project_name(path: &str) -> &str {
+    let file = nodepath::basename(path);
+    if DEFAULT_NAMES.contains(&file) {
+        nodepath::basename(nodepath::dirname(path))
+    } else {
+        project_file_stem(file).unwrap_or(file)
+    }
+}
+
 /// Validation against the package's `rojo-schema.json` (draft 7, checked with Ajv's defaults: stop at the first
 /// error, except that `anyOf` reports every branch). The error text is Ajv's `errorsText`.
 pub fn validate_rojo_config(config: &Value) -> Result<(), String> {
@@ -793,13 +837,12 @@ fn validate_root(config: &Value, errors: &mut Vec<(String, String)>) {
         errors.push((String::new(), "must be object".into()));
         return;
     };
-    for required in ["name", "tree"] {
-        if !root.contains_key(required) {
-            errors.push((String::new(), format!("must have required property '{required}'")));
-            return;
-        }
+    // rbxts-rs: `name` is optional, as in Rojo itself since 7.4.1
+    if !root.contains_key("tree") {
+        errors.push((String::new(), "must have required property 'tree'".into()));
+        return;
     }
-    if !root["name"].is_string() {
+    if root.get("name").is_some_and(|name| !name.is_string()) {
         errors.push(("/name".into(), "must be string".into()));
         return;
     }
@@ -877,7 +920,9 @@ mod tests {
 
     #[test]
     fn schema_errors_read_like_ajv() {
-        assert_eq!(validate_rojo_config(&json!({"tree": {}})), Err("data must have required property 'name'".into()));
+        assert_eq!(validate_rojo_config(&json!({"tree": {}})), Ok(()));
+        assert_eq!(validate_rojo_config(&json!({})), Err("data must have required property 'tree'".into()));
+        assert_eq!(validate_rojo_config(&json!({"name": 1, "tree": {}})), Err("data/name must be string".into()));
         assert_eq!(validate_rojo_config(&json!([])), Err("data must be object".into()));
         assert_eq!(
             validate_rojo_config(&json!({"name": "x", "tree": {"A": {"$path": 5}}})),
@@ -915,6 +960,22 @@ mod tests {
         }
     }
 
+    /// Such as one in a package's own tests. A project that mounts the package reports it.
+    #[test]
+    fn a_broken_project_file_in_a_package_stops_nothing() {
+        let dir = std::env::temp_dir().join(format!("rbxts-rs-rojo-broken-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let at = |path: &str| nodepath::resolve(&[&dir.to_string_lossy(), path]);
+        fs::create_dir_all(at("@rbxts/package/tests")).unwrap();
+        fs::write(at("@rbxts/package/tests/default.project.json"), "{ \"name\": ").unwrap();
+        fs::write(at("default.project.json"), r#"{ "name": "x", "tree": { "$path": "@rbxts" } }"#).unwrap();
+        let resolver = RojoResolver::synthetic(&at("@rbxts")).unwrap();
+        assert_eq!(resolver.get_rbx_path_from_file_path(&at("@rbxts/package/a.luau")).unwrap(), ["package", "a"]);
+        assert_eq!(resolver.warnings().len(), 1);
+        assert!(RojoResolver::from_path(&at("default.project.json"), &[]).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn projects_that_the_build_copies_are_read_at_their_source() {
         let dir = std::env::temp_dir().join(format!("rbxts-rs-rojo-copies-{}", std::process::id()));
@@ -950,6 +1011,31 @@ mod tests {
             assert_eq!(path("out/b.luau"), "All.b");
             assert_eq!(path("out/tests/sub/a.luau"), tests);
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Names as `rojo sourcemap` 7.4.4 gives them.
+    #[test]
+    fn projects_without_a_name_and_with_comments() {
+        let dir = std::env::temp_dir().join(format!("rbxts-rs-rojo-names-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let at = |path: &str| nodepath::resolve(&[&dir.to_string_lossy(), path]);
+        fs::create_dir_all(at("src/lib/inner")).unwrap();
+        fs::create_dir_all(at("src/new/inner")).unwrap();
+        fs::write(at("default.project.json"), "{ /* all */ \"tree\": { \"S\": { \"$path\": \"src\" }, }, }").unwrap();
+        fs::write(at("src/lib/default.project.json"), r#"{ "tree": { "$path": "inner" } }"#).unwrap();
+        fs::write(at("src/new/default.project.jsonc"), "{ // comment\n\"tree\": { \"$path\": \"inner\" } }").unwrap();
+        fs::write(at("src/foo.project.json"), r#"{ "tree": { "$path": "../other" } }"#).unwrap();
+        let resolver = RojoResolver::from_path(&at("default.project.json"), &[]).unwrap();
+        assert_eq!(resolver.warnings(), Vec::<String>::new().as_slice());
+        let path = |file: &str| resolver.get_rbx_path_from_file_path(&at(file)).unwrap().join(".");
+        assert_eq!(path("src/lib/inner/a.luau"), "S.lib.a");
+        assert_eq!(path("src/new/inner/a.luau"), "S.new.a");
+        assert_eq!(path("other/a.luau"), "S.foo.a");
+
+        fs::write(at("default.project.json"), "{ \"tree\": { \"S\": \n x } }").unwrap();
+        let error = RojoResolver::from_path(&at("default.project.json"), &[]).unwrap_err();
+        assert!(error.0.ends_with("default.project.json\": expected value at line 2 column 2"), "{}", error.0);
         let _ = fs::remove_dir_all(&dir);
     }
 

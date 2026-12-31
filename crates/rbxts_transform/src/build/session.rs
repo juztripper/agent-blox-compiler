@@ -595,23 +595,6 @@ impl<'p> BuildSession<'p> {
             .collect()
     }
 
-    /// The runtime include copy's inputs, for a watcher: the package.json paths the include source lookup looks at
-    /// (`node_modules/roblox-ts` from the project folder upwards), and the include source folder when it is a
-    /// package's (every file in it is copied). None when the last loaded project gets no include copy.
-    pub fn include_inputs(&self) -> Option<(Vec<String>, Option<String>)> {
-        use crate::project::copy_include::{IncludeSource, include_source_lookup, wants_include};
-        let data = &self.last.as_ref()?.services.data;
-        if !wants_include(&data.options, data.is_package) {
-            return None;
-        }
-        let (probed, source) = include_source_lookup(&data.project_path);
-        let source = match source {
-            IncludeSource::Package(dir) => Some(dir),
-            IncludeSource::Embedded => None,
-        };
-        Some((probed, source))
-    }
-
     /// Whether a file would be one of the last loaded project's root files (its tsconfig's `files` and `include`).
     pub fn include_matcher(&self) -> Option<rbxts_project::IncludeMatcher> {
         self.last.as_ref().map(|last| last.project.include_matcher())
@@ -764,7 +747,7 @@ impl<'p> BuildSession<'p> {
         touched.iter().any(|path| {
             let k = key(path);
             k.contains("/node_modules/")
-                || k.ends_with(".project.json")
+                || rbxts_project::rojo::is_rojo_project_file_name(nodepath::basename(&k))
                 || exact.contains(&k)
                 || roots.iter().any(|root| under(&k, root))
                 || reads.iter().any(|(read, seen)| {
@@ -815,7 +798,6 @@ impl<'p> BuildSession<'p> {
             Ok(project) => project,
             Err(diagnostics) => {
                 report.diagnostics = diagnostics;
-                report.fatal.push("the tsconfig could not be used".to_owned());
                 return None;
             }
         };
@@ -840,6 +822,7 @@ impl<'p> BuildSession<'p> {
         }) {
             Ok(setup) => setup,
             Err(error) => {
+                report.diagnostics = detach(project.option_errors(), Vec::new()).0;
                 report.fatal = error.messages;
                 report.timings.setup = start.elapsed();
                 // no checker of the program was made, and nothing refers to it
@@ -1085,6 +1068,13 @@ impl<'p> BuildSession<'p> {
         }
         if let Some(fatal) = &loaded.setup_fatal {
             report.fatal.push(fatal.clone());
+            return (report, summary, committed, Some(loaded));
+        }
+        // rbxts-rs: errors of the compiler options are reported alone, as `tsc` does. What follows from them (every
+        // import that only a removed `baseUrl` resolved) would hide them
+        let option_errors = project.option_errors();
+        if !option_errors.is_empty() {
+            report.diagnostics.extend(option_errors);
             return (report, summary, committed, Some(loaded));
         }
         if project.program.options().assume_changes_only_affect_direct_dependencies.is_true() {
@@ -1406,10 +1396,16 @@ impl<'p> BuildSession<'p> {
         // 3. check the files to transform
         let start = Instant::now();
         let ctx = Context::background();
-        // the checker diagnostics are `checked_from..checked_to` (a plugin error drops them: `first_error_cut`)
+        // the diagnostics of the checks start here
         let checked_from = report.diagnostics.len();
         report.diagnostics.extend(project.program_diagnostics());
         report.diagnostics.extend(project.check_files(&ctx, &to_transform));
+        // what the loader reports at an import (two files whose names differ only in case) changes when another file
+        // comes or goes, and not only in the files that are checked again
+        let checked: FxHashSet<P<SourceFile>> = to_transform.iter().copied().collect();
+        for &file in files.iter().filter(|file| !checked.contains(file)) {
+            report.diagnostics.extend(project.program.get_include_processor_diagnostics(file));
+        }
         // roblox-ts's own check (`getCustomPreEmitDiagnostics`), which no TypeScript transformer sees
         let mut directive_diagnostics: FxHashSet<P<Diagnostic>> = FxHashSet::default();
         if !services.data.options.allow_comment_directives {
@@ -1517,68 +1513,39 @@ impl<'p> BuildSession<'p> {
             check_failed = report.diagnostics.iter().any(|d| d.category() == Category::Error);
             to_transform = files.clone();
         }
-        // roblox-ts's `compileFiles` makes its MacroManager (`createTransformServices`) after its TypeScript transformers
-        // ran and before it checks any file: compiler types it cannot find (`"types": []`, an outdated
-        // `@rbxts/compiler-types`) fail the build with that error alone, unless a transformer (a plugin here) reported
-        // an error, whose diagnostics are reported instead (`stop_report`). So the plugins still run: the explanations
-        // and the transform below use a MacroManager without the missing symbols, and the report is replaced after
-        // them. An empty project is asked too (stock fails it); a rebuild with nothing to transform is not (its
-        // program's global types are the last build's, which made one).
-        let macro_error: Option<Vec<String>> = if !to_transform.is_empty() || files.is_empty() {
+        // the compiler types that the macros need (`createTransformServices`): without them (`"types": []`, an outdated
+        // `@rbxts/compiler-types`) every file fails, and that is the build's only error. An empty project is asked too;
+        // a rebuild with nothing to transform is not (its program's global types are the last build's)
+        if !to_transform.is_empty() || files.is_empty() {
             let mut checker = match to_transform.first() {
                 Some(&file) => project.program.get_type_checker_for_file_exclusive(&ctx, file),
                 None => project.program.get_type_checker(&ctx),
             };
-            crate::classes::macro_manager::MacroManager::new(&mut checker).err().map(|error| error.messages)
-        } else {
-            None
-        };
-        // no plugin can report an error: the MacroManager's is the build's only one
-        if let Some(error) = &macro_error
-            && run.is_none()
-        {
-            let checked = checked_from..report.diagnostics.len();
-            stop_report(&mut report, checked, false, Some(error));
-            return (report, summary, committed, Some(loaded));
+            if let Err(error) = crate::classes::macro_manager::MacroManager::new(&mut checker) {
+                report.diagnostics.truncate(checked_from);
+                report
+                    .fatal
+                    .extend(project.missing_types(&tsconfig_path).map_or(error.messages, |missing| vec![missing]));
+                return (report, summary, committed, Some(loaded));
+            }
         }
-        // roblox-ts's `compileFiles` runs its TypeScript transformers (the plugins) over every file, then checks and
-        // transforms file by file, in transform order, and stops transforming at the first error: the files before the
-        // first one the check failed are transformed (their diagnostics are reported, up to the first transform error),
-        // nothing is written (`first_error_cut`). The plugins transform every file that passes the check (none of them
-        // transforms a file that fails it); without plugins, only the files before the first failing one are. A rebuild
-        // transforms those of them it would transform anyway and reports the cached lists of the others; the transform
-        // order of the first failing file is `checked_prefix`, the files no plugin transforms are `check_failing`.
-        // A plugin that forwards checker diagnostics (`Plugin::forwards_checker_diagnostics`, as Flamework's TS
-        // transformer) reports those of each file the checker failed as its own (`forwarded`): the build reports the
-        // plugins' diagnostics alone, these among them.
-        // An error of the program as a whole (`program_error`: the tsconfig's, the options', one without a file, one in a
-        // declaration file) is in every file's `getPreEmitDiagnostics`, roblox-ts's check and the one a forwarding
-        // transformer makes: every file fails roblox-ts's check (from the first, nothing is transformed) and a
-        // forwarding plugin's, which forwards it with each file's own; a plain plugin still transforms the files whose
-        // own check passed (stock's transformers run before any check).
-        let checked_to = report.diagnostics.len();
-        let mut checked_prefix: Option<u32> = None;
-        let mut check_failing: FxHashSet<P<SourceFile>> = FxHashSet::default();
-        let mut forwarded = false;
-        let mut ts_failing: FxHashSet<P<SourceFile>> = FxHashSet::default();
-        let mut explanations: FxHashSet<P<Diagnostic>> = FxHashSet::default();
+        // rbxts-rs: every error of the build is reported at once: the checker's, and roblox-ts's and the plugins' of
+        // every file that the checker passed. A file that failed the check is not transformed (its types are wrong),
+        // and nothing is after an error of the program as a whole (a global type is missing). roblox-ts reports the
+        // plugins' errors alone, and its own up to the first file with an error.
+        let mut failing: FxHashSet<P<SourceFile>> = FxHashSet::default();
         if check_failed {
             let is_error = |d: &P<Diagnostic>| d.category() == Category::Error;
-            let checked = &report.diagnostics[checked_from..checked_to];
-            let program_error =
-                checked.iter().any(|d| is_error(d) && d.file().is_none_or(|f| !file_indices.contains_key(&f)));
-            // the project files the checker failed, in the order of their first error (roblox-ts's own
-            // comment-directive errors aside, which no TypeScript transformer sees): only these have a checker
-            let ts_failing_order: Vec<P<SourceFile>> = {
-                let mut seen = FxHashSet::default();
-                checked
-                    .iter()
-                    .filter(|d| is_error(d) && !directive_diagnostics.contains(*d))
-                    .filter_map(|d| d.file())
-                    .filter(|f| file_indices.contains_key(f) && seen.insert(*f))
-                    .collect()
-            };
-            ts_failing = ts_failing_order.iter().copied().collect();
+            // the project files that failed, in the order of their first error
+            let mut failing_order: Vec<P<SourceFile>> = Vec::new();
+            let mut program_error = false;
+            for d in report.diagnostics[checked_from..].iter().filter(|d| is_error(d)) {
+                match d.file().filter(|file| file_indices.contains_key(file)) {
+                    Some(file) if failing.insert(file) => failing_order.push(file),
+                    Some(_) => {}
+                    None => program_error = true,
+                }
+            }
             if let Some(run) = &run {
                 let forwards: Vec<bool> = run
                     .active
@@ -1586,24 +1553,15 @@ impl<'p> BuildSession<'p> {
                     .zip(&run.shared)
                     .map(|(plugin, shared)| plugin.plugin.forwards_checker_diagnostics(shared))
                     .collect();
-                if forwards.contains(&true) && program_error {
-                    ts_failing.extend(files.iter().copied());
-                }
-                // what such a transformer forwards are the located diagnostics: without a located error, roblox-ts's
-                // own check reports the build's (an error without a file)
-                let located_error = report.diagnostics[checked_from..checked_to]
-                    .iter()
-                    .any(|d| is_error(d) && d.file().is_some() && !directive_diagnostics.contains(d));
-                if forwards.contains(&true) && located_error {
-                    forwarded = true;
-                    explanations = explain_failures(
+                if forwards.contains(&true) {
+                    explain_failures(
                         &mut report,
                         project,
                         services,
                         &run.active,
                         &run.shared,
                         &forwards,
-                        &ts_failing_order,
+                        &failing_order,
                         &directive_diagnostics,
                         &run.times,
                         &ctx,
@@ -1611,55 +1569,13 @@ impl<'p> BuildSession<'p> {
                     );
                 }
             }
-            // a plugin error raised while explaining: a plugin error as any other (`first_error_cut`)
-            let explain_error = report.diagnostics[checked_to..].iter().any(is_error);
-            // with a MacroManager error, the build reports that error or the plugins' whatever the check found, and
-            // stock's transformers see every file before the MacroManager is made: every file is transformed, for the
-            // plugins' diagnostics (a file's internal error still stops the transform there)
-            if macro_error.is_none() {
-                // an error of the program as a whole: every file fails, from the first on
-                let first = if program_error {
-                    files.iter().map(|f| file_indices[f].0).min()
-                } else {
-                    let failing: FxHashSet<P<SourceFile>> =
-                        report.diagnostics.iter().filter(|d| is_error(d)).filter_map(|d| d.file()).collect();
-                    files.iter().filter(|f| failing.contains(*f)).map(|f| file_indices[f].0).min()
-                };
-                // without plugins, the files before the first failing one; with plugins, every file the checker passed
-                let transforms = |first: u32| match &run {
-                    None => files.iter().any(|f| file_indices[f].0 < first),
-                    Some(_) => files.iter().any(|f| !ts_failing.contains(f)),
-                };
-                let Some(first) = first.filter(|&first| transforms(first)) else {
-                    // no file is transformed: the cut the transform's path makes (`first_error_cut`), made here
-                    let checked = checked_from..checked_to;
-                    if self.options.write_partial {
-                        // every diagnostic, uncut
-                    } else if forwarded {
-                        keep_forwarded(
-                            &mut report,
-                            checked,
-                            &files,
-                            &ts_failing,
-                            &directive_diagnostics,
-                            &explanations,
-                        );
-                    } else {
-                        stop_report(&mut report, checked, explain_error, None);
-                    }
-                    return (report, summary, committed, Some(loaded));
-                };
-                if self.options.write_partial {
-                    return (report, summary, committed, Some(loaded));
-                }
-                if run.is_some() {
-                    check_failing = ts_failing.clone();
-                    to_transform.retain(|f| !check_failing.contains(f));
-                } else {
-                    to_transform.retain(|f| file_indices[f].0 < first);
-                }
-                checked_prefix = Some(first);
+            let mut checked = report.diagnostics.split_off(checked_from);
+            crate::shared::hints::add_hints(project.program, &ctx, &mut checked);
+            report.diagnostics.extend(checked);
+            if program_error || self.options.write_partial {
+                return (report, summary, committed, Some(loaded));
             }
+            to_transform.retain(|file| !failing.contains(file));
         }
 
         // 5. transform
@@ -1672,9 +1588,6 @@ impl<'p> BuildSession<'p> {
         let mut file_inputs: Vec<FileInputs> = Vec::with_capacity(to_transform.len());
         // per transformed file, what plugins reported into its diagnostics
         let mut plugin_reported: Vec<Vec<P<Diagnostic>>> = Vec::with_capacity(to_transform.len());
-        // with the internal errors of plugins' misuse of the seam: the plugins' side of `first_error_cut`
-        let mut plugin_side: Vec<Vec<P<Diagnostic>>> = Vec::with_capacity(to_transform.len());
-        let mut cut = crate::compile::ErrorCut::None;
         let stopped_at: Option<u32>;
         let hook_times = {
             // every file on the checker that checked it, one thread per checker (`checker_groups`)
@@ -1697,7 +1610,6 @@ impl<'p> BuildSession<'p> {
                 file_diagnostics: &file_diagnostics,
                 file_indices: &file_indices,
                 claims_all,
-                partial_macros: macro_error.is_some(),
             });
             let transformed = checker_groups::transform_files(project, services, &ctx, plugins.as_ref(), &to_transform);
             if let Some(fatal) = transformed.setup_fatal {
@@ -1713,7 +1625,11 @@ impl<'p> BuildSession<'p> {
             let mut once = Vec::with_capacity(to_transform.len());
             let mut classify = Vec::new();
             for (&file, transformed) in to_transform.iter().zip(transformed.files) {
-                let Some(transformed) = transformed else { continue };
+                let Some(mut transformed) = transformed else { continue };
+                if check_failed {
+                    transformed.diagnostics.retain(|d| !transformed.follow_ups.contains(d));
+                    transformed.internal_errors.clear();
+                }
                 let file_name = file.get().file_name().to_owned();
                 let out_path = output_path(services, &file_name, self.options.out_dir_override.as_deref());
                 new_parts.push(transformed.parts);
@@ -1722,7 +1638,6 @@ impl<'p> BuildSession<'p> {
                 file_inputs.push(transformed.inputs);
                 once.push(transformed.once);
                 classify.extend(transformed.classify);
-                plugin_side.push([&transformed.plugin_diagnostics[..], &transformed.plugin_failures].concat());
                 plugin_reported.push(transformed.plugin_diagnostics);
                 report.files.push(FileOutcome {
                     file_name,
@@ -1735,34 +1650,11 @@ impl<'p> BuildSession<'p> {
                 asts.push(transformed.ast);
                 done.push(file);
             }
-            if !self.options.write_partial {
-                let orders: Vec<u32> = done.iter().map(|f| file_indices[f].0).collect();
-                let is_error = |d: &P<Diagnostic>| d.category() == Category::Error;
-                // what plugins reported while explaining checker diagnostics, and classify_symbol's refusals
-                // (checker diagnostics a plugin forwards are its errors)
-                let elsewhere =
-                    forwarded || report.diagnostics[checked_to..].iter().any(is_error) || classify.iter().any(is_error);
-                cut = crate::compile::first_error_cut(
-                    &mut report.files,
-                    &orders,
-                    &plugin_side,
-                    elsewhere,
-                    checked_prefix,
-                );
-                if cut == crate::compile::ErrorCut::Plugin {
-                    if forwarded {
-                        let range = checked_from..checked_to;
-                        keep_forwarded(&mut report, range, &files, &ts_failing, &directive_diagnostics, &explanations);
-                    } else {
-                        report.diagnostics.drain(checked_from..checked_to);
-                    }
-                }
-            }
             drop_reported_earlier(
                 report.files.iter_mut().map(|f| &mut f.diagnostics).zip(once.iter().map(Vec::as_slice)),
             );
             report.diagnostics.extend(crate::compile::classify_diagnostics(classify));
-            if macro_error.is_none() {
+            if !check_failed {
                 report.fatal.extend(transformed.stopped);
             }
             to_transform = done;
@@ -1777,21 +1669,11 @@ impl<'p> BuildSession<'p> {
             let transformed: FxHashSet<P<SourceFile>> = to_transform.iter().copied().collect();
             for &file in &files {
                 if !transformed.contains(&file)
-                    && (if run.is_some() {
-                        !check_failing.contains(&file)
-                    } else {
-                        checked_prefix.is_none_or(|first| file_indices[&file].0 < first)
-                    })
+                    && !failing.contains(&file)
                     && stopped_at.is_none_or(|stop| file_indices[&file].0 < stop)
                     && let Some(old) = c.files.get(&file.path().to_string())
                 {
-                    // cut as the files transformed now (`first_error_cut`)
-                    let order = file_indices[&file].0;
-                    let mut diagnostics = old.diagnostics.clone();
-                    if !cut.keeps(order) {
-                        diagnostics.retain(|d| old.plugin_diagnostics.contains(d));
-                    }
-                    cached.push((order, diagnostics, &old.plugin_diagnostics));
+                    cached.push((file_indices[&file].0, old.diagnostics.clone(), &old.plugin_diagnostics));
                 }
             }
         }
@@ -1820,22 +1702,8 @@ impl<'p> BuildSession<'p> {
             crate::compile::drop_plugin_duplicates(&mut owners)
         };
         report.diagnostics.extend(cached.into_iter().flat_map(|(_, diagnostics, _)| diagnostics));
-        // the transform ran on a MacroManager without the missing symbols for the plugins' sake alone: besides their
-        // error, which stock reports instead, nothing it reported is stock's (internal errors of a missing symbol
-        // included), only the MacroManager's error
-        if let Some(error) = &macro_error {
-            if cut == crate::compile::ErrorCut::Plugin {
-                for file in &mut report.files {
-                    file.internal_errors.clear();
-                }
-            } else {
-                report.files.clear();
-                stop_report(&mut report, checked_from..checked_to, false, Some(error));
-            }
-        }
-
         let any_errors = report.has_errors();
-        if (any_errors && !self.options.write_partial) || checked_prefix.is_some() {
+        if (any_errors && !self.options.write_partial) || check_failed {
             if let Some(run) = &run {
                 record_timings(&mut report, &run.active, &run.times, hook_times.as_ref());
             }
@@ -2146,16 +2014,10 @@ impl<'p> BuildSession<'p> {
         } else {
             Vec::new()
         };
-        // the runtime files (`copyInclude`), read before the first write too
-        let include = match (success && !self.options.no_write)
+        // the runtime files (`copyInclude`)
+        let include = (success && !self.options.no_write)
             .then(|| prepare_copy_include(services, self.options.out_dir_override.as_deref()))
-        {
-            Some(Err(message)) => {
-                report.fatal.push(message);
-                return (report, summary, committed, Some(loaded));
-            }
-            prepared => prepared.and_then(Result::ok).flatten(),
-        };
+            .flatten();
         // each output's stamp as this build leaves it (none without writes)
         let mut output_stamps: FxHashMap<String, outputs::Stamp> = FxHashMap::default();
         if !self.options.no_write {
@@ -2246,7 +2108,7 @@ impl<'p> BuildSession<'p> {
                 for file in &include.files {
                     let stamp = outputs::Stamp {
                         size: file.bytes.len() as u64,
-                        hash: outputs::content_hash(&file.bytes),
+                        hash: outputs::content_hash(file.bytes),
                         modified: 0,
                     };
                     output_stamps.insert(path_key_of(services, &file.output), stamp);
@@ -2666,50 +2528,6 @@ impl<'p> BuildSession<'p> {
 /// `plugin` mapped onto the same copies (`plugin` is a sublist of `diagnostics`, compared by identity). What a
 /// committed file keeps outlives its program, which a watch session frees once a later build replaces it: the
 /// transform's diagnostics were made while a checker was held, in that checker's region.
-/// The report of a build that stops without a usable transform, as roblox-ts's `compileFiles` (its TypeScript
-/// transformers, then its MacroManager, then the check): when a plugin reported an error, its diagnostics alone (the
-/// checker diagnostics, `checked_from..` until the plugins' explanations, go; so do the explanations that replaced
-/// some of them, `explain_failures`); else, after a MacroManager error, that error alone. `plugin_error` is a plugin
-/// error among the diagnostics after the checker's (the explanations' own).
-fn stop_report(
-    report: &mut CompileReport,
-    checked: std::ops::Range<usize>,
-    plugin_error: bool,
-    macro_error: Option<&Vec<String>>,
-) {
-    if plugin_error {
-        report.diagnostics.drain(checked);
-    } else if let Some(error) = macro_error {
-        report.diagnostics.truncate(checked.start);
-        report.fatal.extend(error.iter().cloned());
-    }
-}
-
-/// What a build whose plugin forwards checker diagnostics (`Plugin::forwards_checker_diagnostics`) keeps of the
-/// checker's (`checked`): what such a TypeScript transformer reports, the located diagnostics of the files the checker
-/// failed (`failing`), as explained (`explanations`), and the ones located outside the project files (TypeScript's
-/// global diagnostics, which each failing file's `getPreEmitDiagnostics` holds). Not the comment-directive errors
-/// (`directives`, roblox-ts's own check), the ones without a location, nor those of the files that passed.
-fn keep_forwarded(
-    report: &mut CompileReport,
-    checked: std::ops::Range<usize>,
-    files: &[P<SourceFile>],
-    failing: &FxHashSet<P<SourceFile>>,
-    directives: &FxHashSet<P<Diagnostic>>,
-    explanations: &FxHashSet<P<Diagnostic>>,
-) {
-    let passed: FxHashSet<P<SourceFile>> = files.iter().copied().filter(|f| !failing.contains(f)).collect();
-    let start = checked.start;
-    let kept: Vec<P<Diagnostic>> = report
-        .diagnostics
-        .drain(checked)
-        .filter(|d| {
-            !directives.contains(d) && d.file().is_some_and(|file| explanations.contains(d) || !passed.contains(&file))
-        })
-        .collect();
-    report.diagnostics.splice(start..start, kept);
-}
-
 fn detach(diagnostics: Vec<P<Diagnostic>>, plugin: Vec<P<Diagnostic>>) -> (Vec<P<Diagnostic>>, Vec<P<Diagnostic>>) {
     use tsrs_ast::DiagnosticExt;
     let mut copies: FxHashMap<P<Diagnostic>, P<Diagnostic>> = FxHashMap::default();

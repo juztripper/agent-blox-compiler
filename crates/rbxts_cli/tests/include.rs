@@ -107,7 +107,6 @@ fn text_error(message: &str) -> String {
 fn copies_the_runtime_files_only_when_changed() {
     let Some(node_modules) = node_modules() else { return };
     let fixture = Fixture::new("default", &node_modules);
-    // no roblox-ts package anywhere above the project: the embedded files
     assert_eq!(fixture.build(&[]), (0, String::new()));
     assert_eq!(fixture.files("include"), ["Promise.luau", "RuntimeLib.luau"]);
     assert_eq!(std::fs::read(fixture.game.join("include/RuntimeLib.luau")).unwrap(), embedded("RuntimeLib.luau"));
@@ -133,23 +132,26 @@ fn copies_the_runtime_files_only_when_changed() {
     assert_eq!(std::fs::read(fixture.game.join("include/RuntimeLib.lua")).unwrap(), embedded("RuntimeLib.luau"));
 }
 
+/// Another package can bring an old roblox-ts, whose `TS.try` swallows errors: its runtime files are never taken, and
+/// the ones that a release wrote as `.lua` go.
 #[test]
-fn takes_the_files_of_the_roblox_ts_package_the_project_resolves() {
+fn a_roblox_ts_package_does_not_give_the_runtime_files() {
     let Some(node_modules) = node_modules() else { return };
     let fixture = Fixture::new("package", &node_modules);
-    // a roblox-ts package above the project (the project's own node_modules has none), as Node finds it
     let package = fixture.root.join("node_modules/roblox-ts");
-    std::fs::create_dir_all(package.join("include/nested")).unwrap();
-    std::fs::write(package.join("package.json"), r#"{ "name": "roblox-ts" }"#).unwrap();
-    std::fs::write(package.join("include/RuntimeLib.lua"), "-- runtime 3.0.0\r\n").unwrap();
-    std::fs::write(package.join("include/Promise.lua"), "-- promise\n").unwrap();
-    std::fs::write(package.join("include/nested/extra.luau"), "-- extra\n").unwrap();
+    std::fs::create_dir_all(package.join("include")).unwrap();
+    std::fs::write(package.join("package.json"), r#"{ "name": "roblox-ts", "version": "2.3.0" }"#).unwrap();
+    std::fs::create_dir_all(fixture.game.join("include")).unwrap();
+    for name in ["RuntimeLib.lua", "Promise.lua"] {
+        std::fs::write(package.join("include").join(name), "-- 2.3.0\n").unwrap();
+        std::fs::write(fixture.game.join("include").join(name), "-- 2.3.0\n").unwrap();
+    }
 
     // `-p <dir>` from elsewhere
     let game = fixture.game.to_string_lossy().into_owned();
     assert_eq!(fixture.run(&fixture.root, &["-p", &game]), (0, String::new()));
-    assert_eq!(fixture.files("include"), ["Promise.lua", "RuntimeLib.lua", "nested/extra.luau"]);
-    assert_eq!(std::fs::read(fixture.game.join("include/RuntimeLib.lua")).unwrap(), b"-- runtime 3.0.0\r\n");
+    assert_eq!(fixture.files("include"), ["Promise.luau", "RuntimeLib.luau"]);
+    assert_eq!(std::fs::read(fixture.game.join("include/RuntimeLib.luau")).unwrap(), embedded("RuntimeLib.luau"));
 }
 
 #[test]
@@ -273,6 +275,65 @@ fn what_the_clean_would_delete_is_an_error() {
     rbxts_test_support::unlink_dir(&linked);
 }
 
+/// An output folder that is a link (to another drive, a RAM disk) is cleaned like any other. One that leads to the
+/// sources, which the clean would delete, is an error.
+#[test]
+fn a_linked_output_folder_is_cleaned() {
+    let Some(node_modules) = node_modules() else { return };
+    let fixture = Fixture::new("linked-out", &node_modules);
+    let out = fixture.game.join("out");
+    std::fs::create_dir_all(fixture.root.join("disk/old")).unwrap();
+    std::fs::write(fixture.root.join("disk/old/deleted.server.luau"), "").unwrap();
+    rbxts_test_support::link_dir(&out, &fixture.root.join("disk"));
+    assert_eq!(fixture.build(&[]), (0, String::new()));
+    let extra = fixture.game.join("src/server/extra.server.ts");
+    std::fs::write(&extra, "print(1);\n").unwrap();
+    assert_eq!(fixture.build(&[]), (0, String::new()));
+    assert!(fixture.root.join("disk/server/extra.server.luau").is_file());
+    std::fs::remove_file(&extra).unwrap();
+    assert_eq!(fixture.build(&[]), (0, String::new()));
+    assert_eq!(fixture.files("out"), ["server/main.server.luau", "shared/greet.luau"]);
+    assert!(!fixture.root.join("disk/old").exists());
+    rbxts_test_support::unlink_dir(&out);
+
+    rbxts_test_support::link_dir(&out, &fixture.game.join("src"));
+    let tsconfig = std::fs::read_to_string(fixture.game.join("tsconfig.json")).unwrap();
+    std::fs::write(fixture.game.join("tsconfig.json"), tsconfig.replacen('{', "{ \"include\": [\"src\"],", 1)).unwrap();
+    let expected = text_error(&format!(
+        "Output directory \"{}\" contains source directory \"{}\".",
+        out.display(),
+        fixture.game.join("src").display()
+    ));
+    assert_eq!(fixture.build(&[]), (1, expected));
+    assert!(fixture.game.join("src/server/main.server.ts").is_file());
+    rbxts_test_support::unlink_dir(&out);
+}
+
+/// Links among the sources that lead nowhere (Emacs makes one for an unsaved file) or back are left out.
+#[cfg(unix)]
+#[test]
+fn links_to_nowhere_and_back_are_skipped() {
+    use std::os::unix::fs::symlink;
+    let Some(node_modules) = node_modules() else { return };
+    let fixture = Fixture::new("dead-ends", &node_modules);
+    let at = |path: &str| fixture.game.join("src").join(path);
+    symlink("me@host.123", at("shared/.#data.luau")).unwrap();
+    symlink("nothing", at("shared/nothing")).unwrap();
+    symlink(".", at("shared/loop")).unwrap();
+    symlink("..", at("up")).unwrap();
+    std::fs::create_dir_all(at("a")).unwrap();
+    std::fs::create_dir_all(at("b")).unwrap();
+    std::fs::write(at("a/a.txt"), "").unwrap();
+    std::fs::write(at("b/b.txt"), "").unwrap();
+    symlink("../b", at("a/to_b")).unwrap();
+    symlink("../a", at("b/to_a")).unwrap();
+    assert_eq!(fixture.build(&[]), (0, String::new()));
+    assert_eq!(
+        fixture.files("out"),
+        ["a/a.txt", "a/to_b/b.txt", "b/b.txt", "b/to_a/a.txt", "server/main.server.luau", "shared/greet.luau"]
+    );
+}
+
 #[test]
 fn errors_write_nothing_and_print_as_roblox_ts() {
     let Some(node_modules) = node_modules() else { return };
@@ -301,18 +362,21 @@ fn command_line_parity() {
     assert_eq!(fixture.run(&fixture.root, &["-p", "game"]), (0, String::new()));
     assert_eq!(fixture.run(&fixture.root, &["build", "-p", &tsconfig]), (0, String::new()));
     assert_eq!(fixture.build(&["--optimizedLoops", "--allowCommentDirectives"]), (0, String::new()));
-    // a `-p` that does not exist inside the project finds the project's tsconfig upwards, as `ts.findConfigFile`
-    assert_eq!(fixture.build(&["-p", "nonexistent"]), (0, String::new()));
+    // a folder without a tsconfig finds the one above it, as `ts.findConfigFile`
+    assert_eq!(fixture.build(&["-p", "src"]), (0, String::new()));
     // `-p` without a value is the working directory
     assert_eq!(fixture.build(&["-p"]), (0, String::new()));
 
     // no tsconfig.json here or above: a `CLIError`, without a summary
-    let unable = "\u{1b}[91merror\u{1b}[0m\u{1b}[90m TS roblox-ts: \u{1b}[0mUnable to find tsconfig.json!\n";
     let elsewhere = fixture.root.join("elsewhere");
     std::fs::create_dir_all(&elsewhere).unwrap();
     if !elsewhere.ancestors().any(|dir| dir.join("tsconfig.json").exists()) {
-        let missing = elsewhere.join("nested").to_string_lossy().into_owned();
-        assert_eq!(fixture.run(&elsewhere, &["-p", &missing]), (1, unable.to_owned()));
+        let unable = format!(
+            "\u{1b}[91merror\u{1b}[0m\u{1b}[90m TS roblox-ts: \u{1b}[0mUnable to find a tsconfig.json in \"{}\" or in a \
+             folder above it.\n",
+            elsewhere.display()
+        );
+        assert_eq!(fixture.run(&elsewhere, &[]), (1, unable));
     }
 
     // yargs's errors: the message alone

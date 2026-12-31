@@ -54,7 +54,7 @@ pub fn add_unsupported_iteration_diagnostic(state: &mut TransformState<'_>, node
     } else {
         errors::no_unsupported_iteration(node)
     };
-    state.add_diagnostic(diagnostic);
+    state.add_type_diagnostic(diagnostic, &[t]);
 }
 
 /// `length += 1; array[length] = value`

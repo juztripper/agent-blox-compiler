@@ -1,0 +1,10 @@
+declare const text: string;
+declare const part: "a" | "b" | undefined;
+declare const count: number;
+print(text.length, text.toUpperCase(), text.toLowerCase(), text.trim(), text.charAt(0), text.charCodeAt(0));
+print(text.indexOf("a"), text.includes("a"), text.startsWith("a"), text.endsWith("a"));
+print(text.slice(1), text.substring(1, 2), text.substr(1), text.replace("a", "b"), text.replaceAll("a", "b"));
+print(text.padStart(2, "0"), text.padEnd(2), text.repeat(3), text.concat("a"), text.match(/a/), text.toString());
+print(text.trimStart(), text.trimEnd(), text.localeCompare("a"), text.at(0), text.search("a"), part?.length);
+print(String.fromCharCode(65), count.toFixed(2), count.toString(), Number.MAX_VALUE, count.toLocaleString());
+print(`${text}`.length, "literal".toUpperCase());

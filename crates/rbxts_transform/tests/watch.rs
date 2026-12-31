@@ -249,11 +249,11 @@ fn plugin_diagnostic_duplicates_rebuild_as_clean_builds() {
     run_script("plugindiag", "plugindiag-errors", "plugindiag-errors-inc", &["stamp", "probe"], true);
 }
 
-/// Stock's first-error rule (`firsterror-s*.script.json`, over `plugindiag` with a ReplicatedFirst file whose
-/// runtime-library warning is cut after an earlier error): check and roblox-ts errors early and late, a cached file's
-/// warnings after the first error, plugin errors with roblox-ts and check errors (only the plugins' diagnostics).
+/// Errors that come and go (`firsterror-s*.script.json`, over `plugindiag` with a ReplicatedFirst file that has a
+/// runtime-library warning): check and roblox-ts errors early and late, a cached file's warnings beside them, plugin
+/// errors with roblox-ts and check errors.
 #[test]
-fn first_error_cuts_rebuild_as_clean_builds() {
+fn errors_in_several_files_rebuild_as_clean_builds() {
     for script in ["firsterror-s1", "firsterror-s2", "firsterror-s3", "firsterror-s4"] {
         run_script("plugindiag", script, script, &["stamp", "probe"], false);
         run_script("plugindiag", script, &format!("{script}-inc"), &["stamp", "probe"], true);
@@ -271,6 +271,15 @@ fn a_tsconfig_error_rebuilds_as_clean_builds() {
     run_script("plugindiag", "configerror", "configerror-fwd-inc", &["stamp", "probe-forward"], true);
     run_script("plugindiag", "configerror", "configerror", &["stamp", "probe"], false);
     run_script("plugindiag", "configerror", "configerror-plain-inc", &[], true);
+}
+
+/// A file whose name differs from another one's only in case (`casing.script.json`) is an error at the imports of that
+/// one, in files that did not change.
+#[cfg(target_os = "linux")]
+#[test]
+fn names_that_differ_only_in_case_rebuild_as_clean_builds() {
+    run_script("basic", "casing", "casing", &[], false);
+    run_script("basic", "casing", "casing-inc", &[], true);
 }
 
 /// An internal error stops the transform at its file (`stopped.script.json`: a plugin panic in an early file): the
