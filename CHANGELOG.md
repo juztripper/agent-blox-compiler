@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: 1.0.0-rc.1
+## 1.0.0-rc.1
 
 The first version of agent-blox-compiler, and everything that it does other than [rbxts-rs 0.3.1](https://github.com/apemallet/rbxts-rs/releases/tag/v0.3.1),
 which it is a copy of. [Differences from roblox-ts](docs/differences.md) explains most of these lines.
@@ -23,6 +23,7 @@ Both roblox-ts and rbxts-rs 0.3.1 built these, and then the game did something e
 - A variable named like the one of the `for` loop no longer changes the counter.
 - `forEach`, `map`, `filter` and the like visit what was in the list at the start, not what the callback adds.
 - `list[0]` of an `ArrayLike` and `0 in list` mean the first item.
+- `do { … } while (!done())` can stand before a line that starts with `(`. The script did not load.
 
 **Errors, promises, generators**
 
@@ -30,6 +31,8 @@ Both roblox-ts and rbxts-rs 0.3.1 built these, and then the game did something e
   text out of a number.
 - A generator is closed when a loop leaves it early, and its `finally` runs.
 - A generator can wait, for example with `task.wait`, and can have `...rest`. `yield*` works with lists, sets, maps and strings.
+- `next()` without a value gives the generator `undefined`. Before, it gave nothing at all, which could be an error.
+- Several `Promise.delay(1)` end in the order in which they began. The last one was first.
 - `finally` of an async function runs when it is cancelled. An error in the `finally` of a promise no longer hits somebody else.
 
 **Names and modules**
@@ -39,8 +42,8 @@ Both roblox-ts and rbxts-rs 0.3.1 built these, and then the game did something e
 
 **Only in rbxts-rs 0.3.1**
 
-- A variable called `_`, `_k` or `_i` had a wrong value next to `map`, `forEach` and the like, because the loop used the same name.
-  roblox-ts never did this.
+- A variable called `_` had a wrong value in the callback of `forEach`, `filter`, `find` and `some`. So had a parameter called `_k` in
+  `map((_k) => …)`, and one called `_i` in `findIndex((_i) => …)`. roblox-ts never did this.
 - `[...list, item]` has the values of the list and nothing else. It took the other fields and the metatable of the list with it.
 
 ### Programs that did not build
@@ -53,7 +56,7 @@ Both roblox-ts and rbxts-rs 0.3.1 built these, and then the game did something e
 ### Errors
 
 - TypeScript's errors about what Roblox does not have say what to write: `.length`, `setTimeout`, `Math`, `JSON` and many more.
-- All errors of all files come at once. Before, one type error hid the errors about what roblox-ts does not support.
+- A type error in one file no longer hides what roblox-ts does not support in another file. In the same file it still does.
 - A file that Luau can't load is an error of the build, for example one with more than 200 local variables. Before, it failed in
   the game.
 - Mistakes in the tsconfig have a line, and say which option is wrong.

@@ -1,7 +1,8 @@
 # Differences from roblox-ts
 
 Every difference that we know between what your game does here and what it does with roblox-ts. roblox-ts means its `master`
-branch, which is newer than its last release, 3.0.0. What is not listed here is the same, letter for letter.
+branch, which is newer than its last release, 3.0.0. What is not listed here should do the same. If it does not, that is a bug:
+[tell us](https://github.com/juztripper/agent-blox-compiler/issues).
 
 Some of these bugs were fixed by rbxts-rs first. [The changelog](../CHANGELOG.md) says which ones this copy added.
 
@@ -30,6 +31,7 @@ Some of these bugs were fixed by rbxts-rs first. [The changelog](../CHANGELOG.md
 | A function called above its declaration, or declared after a `return` | is nil, or is never written | is written before the first statement that may call it |
 | `declare function f` below its use | a local hides the global | the global is used |
 | `continue` in a `do … while` whose condition needs statements of its own (`++i < 5`) | skips them, so the loop may never end, or the script doesn't load | the condition is tested in full |
+| `do { … } while (!done())`, and then a line that starts with `(` | the script doesn't load, because Luau can't tell where the call ends | there is a `;` between them |
 | A variable named like the loop's, in a block that continues a `for` loop | its value becomes the counter, so rounds are skipped | the counter keeps its value |
 | `for (let f = () => f(); …)` | `f` is nil in the function | the function can call itself |
 | `for` loop with a class in its body whose property starts with the counter (`value = i`) | instances made later get the last value | every round has its own value |
@@ -66,7 +68,7 @@ Some of these bugs were fixed by rbxts-rs first. [The changelog](../CHANGELOG.md
 
 | | roblox-ts | here |
 | --- | --- | --- |
-| Variables, functions, classes and imports named `end`, `$value`, `größe`, `type` or `table`, which Luau reserves, can't have or needs for the output | an error; in `catch (error)` and some loops the wrong code or a crash | they have another name in the Luau (`_end`). Exports, properties and class names keep it |
+| Variables, functions, classes and imports named `end`, `$value`, `größe`, `type`, `table` or `exports`, which Luau reserves, can't have or needs for the output | an error; in `catch (error)` and some loops the wrong code or a crash | they have another name in the Luau (`_end`). Exports, properties and class names keep it |
 | Names of temporary variables | can collide with names in your code | never do |
 | An import below code that uses it | is `nil` while the file loads | is loaded before that code |
 | `import { count }` of an `export let` that its module changes later | a copy from when the module loaded | is read from the module each time. A file that exports it again gets a warning, because that is a copy |
@@ -81,9 +83,11 @@ Some of these bugs were fixed by rbxts-rs first. [The changelog](../CHANGELOG.md
 | | roblox-ts | here |
 | --- | --- | --- |
 | Parameters of a generator with a default, a pattern or `...rest` | are read at the first `next()` instead of the call, and `...rest` makes the file fail to load | are read at the call |
-| `yield*` over a list, set, map, string or iterable function | calls a `next` that they don't have | yields each value; over a union of such types, an error |
+| `yield*` over a list, set, map, string or iterable function | calls a `next` that they don't have | yields each value; over a union of such types, an error, and so is using what `yield*` itself gives for a list |
 | A generator that waits (`task.wait`, `InvokeServer`, a promise's `expect`) | each wait counts as a `yield` of `undefined`, and the real value is lost | `next()` waits too. Generators use `TS.makeGenerator`, and loops over them call `next` themselves, because Luau doesn't let the iterator of `for … in` wait |
 | `break` or `return` in a loop over a generator | the generator stays where it is, and its `finally` never runs | the generator is closed, as in JavaScript: its `finally` runs, and it has no more values. Not when an error leaves the loop, when the loop is in a generator that is closed itself, or for `const [first] = generator()` |
+| `next()` without a value, after which the generator uses the `yield` (`tostring(yield 1)`) | the `yield` gives nothing at all, which can be an error | the `yield` is `undefined` |
+| Several `Promise.delay(1)` that end at the same time | the last one ends first | they end in the order in which they began |
 | `finally` in an async function that is cancelled | never runs | runs, in a thread of its own |
 | An error in a promise's `finally` handler | goes to whoever settled the promise, and other handlers and `await`s don't run | rejects the promise that `finally` returned |
 | A promise that is cancelled from its own code, or has an `onCancel` hook that throws | an error, and `finally` handlers and other promises don't hear of it | is cancelled as from anywhere else |
@@ -177,8 +181,8 @@ local function step(projectiles: { { position: Vector3, velocity: Vector3, drag:
 
 ## Clearer errors
 
-A build reports the errors of every file, type errors and roblox-ts's own together. roblox-ts stops at the first file
-with an error of its own. `--json` writes them [for programs](json.md), and `rbxtsc check` reports them and writes no
+A build reports the errors of every file. roblox-ts stops at the first file with an error of its own. In one file, type errors
+come first, and roblox-ts's own errors when those are gone. `--json` writes them [for programs](json.md), and `rbxtsc check` reports them and writes no
 files.
 
 Errors about unsupported syntax, such as `#name`, getters or regular expressions, say what to write instead. So do code
@@ -187,7 +191,7 @@ that roblox-ts compiles to something else, such as `Symbol.iterator` (a global t
 Roblox doesn't have do too, without its advice to change `lib` or to install `@types/node`:
 
 ```
-src/shop.ts(4,18): error TS2339: Property 'length' does not exist on type 'Item[]'.
+src/shop.ts(5,22): error TS2339: Property 'length' does not exist on type 'Item[]'.
   Suggestion: Write `items.size()`.
 ```
 
@@ -347,7 +351,7 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
 
 ## Less work at runtime
 
-Times are from a live game, or from Luau's own command line program where it says "Luau alone".
+All times are from Luau's own command line program, "Luau alone". In Roblox they can be others, and nobody has measured there yet.
 
 - <a name="faster-lists"></a>A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every`,
   `mapFiltered` or `reduce`, and of `forEach` on a set or map, becomes the body of the loop. Such a loop over a list takes
