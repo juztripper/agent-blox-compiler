@@ -15,6 +15,8 @@ pub(crate) enum Visit<'a> {
     Body {
         /// With `self`.
         parameters: usize,
+        /// The parameters without `self`.
+        names: &'a mut [AnyIdentifier],
         /// The visitor may change them.
         statements: &'a mut Vec<Stmt>,
     },
@@ -66,13 +68,17 @@ fn walk_statement(statement: &mut Stmt, f: &mut dyn FnMut(Visit<'_>)) {
             }
             walk_expr(&mut d.name, f);
             f(Visit::Declared(&d.parameters));
-            f(Visit::Body { parameters: d.parameters.len(), statements: &mut d.statements });
+            f(Visit::Body { parameters: d.parameters.len(), names: &mut d.parameters, statements: &mut d.statements });
             walk_statements(&mut d.statements, f);
         }
         Stmt::MethodDeclaration(m) => {
             walk_expr(&mut m.expression, f);
             f(Visit::Declared(&m.parameters));
-            f(Visit::Body { parameters: m.parameters.len() + 1, statements: &mut m.statements });
+            f(Visit::Body {
+                parameters: m.parameters.len() + 1,
+                names: &mut m.parameters,
+                statements: &mut m.statements,
+            });
             walk_statements(&mut m.statements, f);
         }
         Stmt::VariableDeclaration(v) => {
@@ -131,7 +137,11 @@ fn walk_expr(expr: &mut Expr, f: &mut dyn FnMut(Visit<'_>)) {
         Expr::Parenthesized(p) => walk_expr(&mut p.expression, f),
         Expr::Function(function) => {
             f(Visit::Declared(&function.parameters));
-            f(Visit::Body { parameters: function.parameters.len(), statements: &mut function.statements });
+            f(Visit::Body {
+                parameters: function.parameters.len(),
+                names: &mut function.parameters,
+                statements: &mut function.statements,
+            });
             walk_statements(&mut function.statements, f);
         }
         Expr::Binary(b) => {

@@ -170,7 +170,7 @@ fn narrow_block(statements: &mut Vec<Stmt>, after: Option<&Expr>) -> Vec<usize> 
 /// each of the file's statements is then, if that changed.
 pub fn narrow_locals(statements: &mut Vec<Stmt>) -> Option<Vec<usize>> {
     walk_statements(statements, &mut |visit| {
-        if let Visit::Body { parameters, statements } = visit
+        if let Visit::Body { parameters, statements, .. } = visit
             && is_crowded(statements, parameters)
         {
             narrow_block(statements, None);

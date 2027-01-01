@@ -9,6 +9,8 @@ pub(crate) struct Proto {
     pub num_params: u8,
     pub num_upvalues: u8,
     pub line_defined: u32,
+    /// The instructions and the constants, as they stand in the bytecode.
+    pub code: Vec<u8>,
     /// The debug locals (debug level 2): name, start and end pc, register. Empty below debug level 2.
     pub locals: Vec<(String, u32, u32, u8)>,
 }
@@ -127,6 +129,7 @@ pub(crate) fn read(bytecode: &[u8]) -> Result<Vec<Proto>, String> {
             let type_size = r.count()?;
             r.skip(type_size)?;
         }
+        let code_start = r.offset;
         let code_size = r.count()?;
         r.skip(code_size.checked_mul(4).ok_or("code size overflows")?)?;
         let constant_count = r.count()?;
@@ -169,6 +172,7 @@ pub(crate) fn read(bytecode: &[u8]) -> Result<Vec<Proto>, String> {
         for _ in 0..r.count()? {
             r.var_int()?;
         }
+        let code = r.data[code_start..r.offset].to_vec();
         let line_defined = r.var_int()?;
         let _debug_name = r.var_int()?;
         if r.byte()? != 0 {
@@ -206,7 +210,7 @@ pub(crate) fn read(bytecode: &[u8]) -> Result<Vec<Proto>, String> {
             let end = start.checked_add(size).filter(|&end| end <= bytecode.len() && end >= r.offset);
             r.offset = end.ok_or("a prototype's size disagrees with its contents")?;
         }
-        protos.push(Proto { max_stack_size, num_params, num_upvalues, line_defined, locals });
+        protos.push(Proto { max_stack_size, num_params, num_upvalues, line_defined, code, locals });
     }
     let main = r.var_int()?;
     if main as usize >= protos.len() {

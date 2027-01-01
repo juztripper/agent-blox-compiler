@@ -14,6 +14,7 @@ use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::diagnostics::{errors, warnings};
 use crate::util::luau_directives::{check_directives, is_directive};
 use crate::util::native_functions::find_native_functions;
+use crate::util::parameter_types::check_parameter_types;
 use crate::util::symbols::{
     changes_after_load, get_original_symbol_of_node, is_symbol_mutable, is_symbol_of_value, local_identifier,
 };
@@ -271,6 +272,7 @@ pub fn transform_source_file(state: &mut TransformState<'_>, node: P<SourceFile>
 
     // rbxts-rs: Luau's limits, once the file is written as text
     crate::plugins::spill::check_main_chunk(state, &mut statements);
+    check_parameter_types(state, &mut statements);
 
     statements
 }

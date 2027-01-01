@@ -44,6 +44,7 @@ pub mod luau_directives;
 pub mod narrow_locals;
 pub mod native_functions;
 pub mod offset;
+pub mod parameter_types;
 pub mod pointer;
 pub mod symbols;
 pub mod traversal;

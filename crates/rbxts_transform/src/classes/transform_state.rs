@@ -104,6 +104,10 @@ pub struct TransformState<'a> {
     pub dropped_breaks: FxHashSet<P<Node>>,
     /// rbxts-rs: the functions with `/** @native */` (`util::native_functions`).
     pub native_functions: FxHashSet<P<Node>>,
+    /// rbxts-rs: the file has `//!native`.
+    pub is_native_file: bool,
+    /// rbxts-rs: a function of the file has types (`util::parameter_types`).
+    pub has_parameter_types: bool,
     /// rbxts-rs: the arrow functions `(item) => expression` whose value nobody takes: the callbacks of `forEach`.
     pub unused_results: FxHashSet<P<Node>>,
     get_type_cache: FxHashMap<P<Node>, P<Type>>,
@@ -179,6 +183,8 @@ impl<'a> TransformState<'a> {
             if_chain_switches: FxHashSet::default(),
             dropped_breaks: FxHashSet::default(),
             native_functions: FxHashSet::default(),
+            is_native_file: false,
+            has_parameter_types: false,
             unused_results: FxHashSet::default(),
             get_type_cache: FxHashMap::default(),
             uses_runtime_lib: false,

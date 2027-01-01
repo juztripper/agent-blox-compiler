@@ -119,6 +119,24 @@ The tag has to start its line, and it is for this function alone: functions in i
 the compiler makes of a `try` or a generator. Above anything else, such as a class, it is an error that says where it belongs.
 A callback with the tag stays a function and is not written into the loop of its `map` or `filter`.
 
+In native code, `//!native` or `@native`, the parameters of a function have types if one of them is or holds a `Vector3`.
+Without them Luau's native code takes the operands for numbers, as
+[Roblox's page](https://create.roblox.com/docs/luau/native-code-gen) says. Luau alone: functions that calculate with vectors
+take a quarter to 85 % of the time, moving 100 projectiles half. Outside native code types change nothing.
+
+```lua
+@native
+local function step(projectiles: { { position: Vector3, velocity: Vector3, drag: number } }, dt: number)
+```
+
+- Only `Vector3`, `number`, and lists, maps and objects of these, with the fields that the function names. Other types gain
+  nothing or make the code slower, and a function without vectors gains nothing either.
+- They are hints. Whatever a value really is, also after a cast, the function does the same as without them: native code checks
+  each value, and a build keeps the types only where Luau's compiler makes the same instructions with and without them. It
+  does not for `0.5 * dt`, which it turns around for a number. Write `dt * 0.5`, and the function keeps its types.
+- Other variables, the fields of `self` and what functions return have no types. In a hot loop it helps to give `this.bodies`
+  to a function of the module as an argument.
+
 ## Clearer errors
 
 A build reports the errors of every file, type errors and roblox-ts's own together. roblox-ts stops at the first file

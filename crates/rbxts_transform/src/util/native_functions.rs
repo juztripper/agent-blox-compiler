@@ -96,8 +96,13 @@ fn target_of(node: P<Node>) -> Target {
     }
 }
 
-/// Finds the functions with the tag in the file, and reports the tags that are above something else.
+/// Finds out whether the file is native, and the functions with the tag in it, and reports the tags that are above something else.
 pub fn find_native_functions(state: &mut TransformState<'_>) {
+    state.is_native_file = tsrs_scanner::get_leading_comment_ranges(state.source_file_text, 0).any(|range| {
+        let (start, end) = (range.text_range.pos(), range.text_range.end());
+        let (start, end) = (start.expect_source("comment") as usize, end.expect_source("comment") as usize);
+        state.source_file_text[start..end].trim_end() == "//!native"
+    });
     if !state.source_file_text.contains(TAG) {
         return;
     }

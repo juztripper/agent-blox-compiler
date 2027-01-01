@@ -448,6 +448,9 @@ impl Renderer<'_> {
 
     /// `(a, b, ...)` (`renderParameters`).
     fn parameters(&mut self, parameters: &[AnyIdentifier], has_dot_dot_dot: bool) {
+        if parameters.iter().any(|parameter| parameter.facts().parameter_type().is_some()) {
+            return self.typed_parameters(parameters, has_dot_dot_dot);
+        }
         self.out.push('(');
         for (i, p) in parameters.iter().enumerate() {
             if i > 0 {
@@ -462,6 +465,36 @@ impl Renderer<'_> {
             self.out.push_str("...");
         }
         self.out.push(')');
+    }
+
+    /// rbxts-rs: `(projectiles: { { position: Vector3 } }, dt: number)`, in lines of their own where that gets long.
+    fn typed_parameters(&mut self, parameters: &[AnyIdentifier], has_dot_dot_dot: bool) {
+        const MAX_WIDTH: usize = 100;
+        const TAB_WIDTH: usize = 4;
+        let start = self.out.len();
+        let mut written: Vec<String> = Vec::with_capacity(parameters.len() + 1);
+        for parameter in parameters {
+            self.any_identifier(parameter);
+            let name = self.out.split_off(start);
+            written.push(match parameter.facts().parameter_type() {
+                Some(parameter_type) => format!("{name}: {parameter_type}"),
+                None => name,
+            });
+        }
+        if has_dot_dot_dot {
+            written.push("...".to_owned());
+        }
+        let line = self.out.rfind('\n').map_or(0, |end| end + 1);
+        let before: usize = self.out[line..].bytes().map(|b| if b == b'\t' { TAB_WIDTH } else { 1 }).sum();
+        let (open, separator, close) = if before + written.join(", ").len() + 2 <= MAX_WIDTH {
+            ("(".to_owned(), ", ".to_owned(), ")".to_owned())
+        } else {
+            let indent = "\t".repeat(self.indent);
+            (format!("(\n{indent}\t"), format!(",\n{indent}\t"), format!("\n{indent})"))
+        };
+        self.out.push_str(&open);
+        self.out.push_str(&written.join(&separator));
+        self.out.push_str(&close);
     }
 
     fn any_identifier(&mut self, id: &AnyIdentifier) {

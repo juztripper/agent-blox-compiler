@@ -154,6 +154,11 @@ fn create_new_function(class_name: &AnyIdentifier, constructor: &MethodDeclarati
             }
             _ => parameter.clone(),
         })
+        // (it only passes them on)
+        .map(|mut parameter| {
+            parameter.facts_mut().set_parameter_type(None);
+            parameter
+        })
         .collect();
     let mut arguments: Vec<Expr> = parameters.iter().cloned().map(Expr::from).collect();
     if constructor.has_dot_dot_dot {
