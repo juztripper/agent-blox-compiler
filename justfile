@@ -46,7 +46,7 @@ licenses:
 format:
     cargo fmt --all
 
-# the checks that need no other programs. GitHub also runs `just test-roblox-ts` and `just compare`
+# the checks that need neither Rojo nor Lune. GitHub also runs `just test-roblox-ts` and `just compare`
 [group("ci")]
 ci: links ci-format ci-lint ci-licenses setup ci-test
 
