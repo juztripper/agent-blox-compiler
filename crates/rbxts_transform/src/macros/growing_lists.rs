@@ -7,7 +7,7 @@
 use std::rc::Rc;
 
 use rbxts_luau::{AnyIdentifier, BinaryOperator, ElseBody, ForStatement, Stmt, create, globals};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use tsrs_ast::{Kind, ModifierFlags, Node, NodeFlags, Symbol};
 use tsrs_checker::SignatureKind;
 use tsrs_core::P;
@@ -20,9 +20,9 @@ use crate::util::traversal::{
     get_ancestor, has_syntactic_modifier, is_function_like, references_in, skip_downwards, skip_upwards, source_file_of,
 };
 use crate::util::types::{
-    get_first_construct_symbol, get_first_defined_symbol, has_type, is_array_type, is_generator_type,
+    get_first_construct_symbol, get_first_defined_symbol, has_type, is_definitely_type, is_generator_type,
     is_in_rbxts_types, is_iterable_function_lua_tuple_type, is_iterable_function_type, is_iterable_type,
-    is_possibly_type, is_roblox_userdata_type,
+    is_possibly_type, is_roblox_userdata_type, is_string_type,
 };
 
 /// What a function of this file does when it is called.
@@ -151,42 +151,18 @@ fn is_new_list(state: &mut TransformState<'_>, node: P<Node>) -> bool {
     }
 }
 
-/// The function of this file that a call of `callee` always calls: a function declaration, a constant, or a private
-/// method, which no other class can replace, also one that is written as a property and never gets another value.
+/// The function of this file that a call of `callee` always calls: a function declaration or a constant. Not a method, also
+/// if it is private: a spec or another file can give the object one of its own.
 fn function_named(state: &mut TransformState<'_>, callee: P<Node>) -> Option<P<Node>> {
     let callee = skip_downwards(callee);
-    let name = match callee.kind() {
-        Kind::Identifier => callee,
-        Kind::PropertyAccessExpression => callee.as_property_access_expression().name,
-        _ => return None,
-    };
-    let is_plain = callee.kind() == Kind::Identifier;
-    let declarations = state.checker.get_symbol_at_location_exported(name)?.declarations();
+    if callee.kind() != Kind::Identifier {
+        return None;
+    }
+    let declarations = state.checker.get_symbol_at_location_exported(callee)?.declarations();
     declarations.iter().find_map(|&declaration| {
         let function = match declaration.kind() {
-            Kind::FunctionDeclaration if is_plain => declaration,
-            Kind::MethodDeclaration
-                if has_syntactic_modifier(declaration, ModifierFlags::Private)
-                    && !has_syntactic_modifier(declaration, ModifierFlags::Decorator) =>
-            {
-                declaration
-            }
-            Kind::VariableDeclaration if is_plain && is_constant(declaration) => {
-                skip_downwards(declaration.initializer()?)
-            }
-            Kind::PropertyDeclaration
-                if has_syntactic_modifier(declaration, ModifierFlags::Private)
-                    && !has_syntactic_modifier(declaration, ModifierFlags::Decorator) =>
-            {
-                let function = skip_downwards(declaration.initializer()?);
-                let is_function = matches!(function.kind(), Kind::ArrowFunction | Kind::FunctionExpression);
-                let file = state.source_file.as_node();
-                let assigned = state.assigned_properties.get_or_insert_with(|| assigned_properties(file));
-                if !is_function || assigned.contains(name.text()) {
-                    return None;
-                }
-                function
-            }
+            Kind::FunctionDeclaration => declaration,
+            Kind::VariableDeclaration if is_constant(declaration) => skip_downwards(declaration.initializer()?),
             _ => return None,
         };
         (is_function_like(function) && function.body().is_some() && source_file_of(function) == state.source_file)
@@ -198,66 +174,43 @@ fn is_constant(declaration: P<Node>) -> bool {
     declaration.parent().is_some_and(|list| list.flags().intersects(NodeFlags::Const))
 }
 
-/// The list that `node` may add a value to: `list.push(…)`, `list.unshift(…)`, `list.insert(…)`, `list.move(…)` or `list[index] = …`,
-/// and the index.
-fn grown_list(node: P<Node>) -> Option<(P<Node>, Option<P<Node>>)> {
-    match node.kind() {
-        Kind::CallExpression => {
-            let callee = skip_downwards(node.expression().expect("a call has a callee"));
-            (callee.kind() == Kind::PropertyAccessExpression)
-                .then(|| callee.as_property_access_expression())
-                .filter(|callee| matches!(callee.name.text(), "push" | "unshift" | "insert" | "move"))
-                .map(|callee| (callee.expression, None))
+/// `a[b]` or `a.b` gets a value, in whatever way: `=`, `+=`, `++`, in a pattern, as the variable of a loop.
+fn is_target(access: P<Node>) -> bool {
+    tsrs_ast::is_assignment_target(skip_upwards(access))
+}
+
+/// `reference`, a list, is only read in its place, or loses values.
+fn never_grows(state: &mut TransformState<'_>, reference: P<Node>) -> bool {
+    let list = skip_upwards(reference);
+    let Some(parent) = list.parent() else { return false };
+    match parent.kind() {
+        Kind::ForOfStatement | Kind::SpreadElement => true,
+        Kind::ElementAccessExpression | Kind::PropertyAccessExpression => {
+            let access = skip_upwards(parent);
+            let call = access.parent().filter(|call| call.kind() == Kind::CallExpression);
+            match call.filter(|call| call.expression() == Some(access)) {
+                Some(call) => macro_name(state, call).is_some_and(|name| {
+                    name.starts_with("ReadonlyArray.") && name != "ReadonlyArray.move"
+                        || matches!(
+                            name,
+                            "ArrayLike.size"
+                                | "Array.clear"
+                                | "Array.pop"
+                                | "Array.remove"
+                                | "Array.shift"
+                                | "Array.sort"
+                                | "Array.unorderedRemove"
+                        )
+                }),
+                None => !is_target(parent),
+            }
         }
-        Kind::BinaryExpression => {
-            let assignment = node.as_binary_expression();
-            let target = skip_downwards(assignment.left());
-            (tsrs_ast::is_assignment_operator(assignment.operator_token.kind())
-                && target.kind() == Kind::ElementAccessExpression)
-                .then(|| target.as_element_access_expression())
-                .map(|target| (target.expression, Some(target.argument_expression)))
-        }
-        _ => None,
+        _ => false,
     }
 }
 
 fn is_assigned(reference: P<Node>) -> bool {
-    let target = skip_upwards(reference);
-    target.parent().is_some_and(|parent| match parent.kind() {
-        Kind::BinaryExpression => {
-            let binary = parent.as_binary_expression();
-            tsrs_ast::is_assignment_operator(binary.operator_token.kind()) && binary.left() == target
-        }
-        Kind::PrefixUnaryExpression | Kind::PostfixUnaryExpression => true,
-        Kind::ArrayLiteralExpression | Kind::PropertyAssignment | Kind::ShorthandPropertyAssignment => true,
-        _ => false,
-    })
-}
-
-/// The names of the properties that get a value somewhere in the file, besides where they are declared.
-fn assigned_properties(file: P<Node>) -> FxHashSet<&'static str> {
-    fn visit(node: P<Node>, names: &mut FxHashSet<&'static str>) {
-        let name = match node.kind() {
-            Kind::PropertyAccessExpression => Some(node.as_property_access_expression().name),
-            Kind::ElementAccessExpression => {
-                let key = skip_downwards(node.as_element_access_expression().argument_expression);
-                Some(key).filter(|&key| tsrs_ast::is_string_literal_like(key))
-            }
-            _ => None,
-        };
-        if let Some(name) = name
-            && tsrs_ast::is_assignment_target(skip_upwards(node))
-        {
-            names.insert(name.text());
-        }
-        node.for_each_child(&mut |child| {
-            visit(child, names);
-            false
-        });
-    }
-    let mut names = FxHashSet::default();
-    visit(file, &mut names);
-    names
+    tsrs_ast::is_assignment_target(skip_upwards(reference))
 }
 
 /// Takes only the item and its index, not the list, which comes last.
@@ -351,14 +304,15 @@ fn list_uses(state: &mut TransformState<'_>, symbol: P<Symbol>, scope: P<Node>) 
     if let Some(uses) = state.list_uses.get(&symbol) {
         return Rc::clone(uses);
     }
-    let uses = references_in(state, symbol, scope).into_iter().map(|reference| ListUse {
-        reference,
-        stays: symbol.value_declaration().and_then(|declaration| declaration.name()) == Some(reference)
-            || keeps_to_itself(state, reference),
-        is_hoisted: get_ancestor(reference, |a| a == scope || a.kind() == Kind::FunctionDeclaration) != Some(scope),
-        grows: get_ancestor(reference, |a| grown_list(a).is_some())
-            .and_then(grown_list)
-            .is_some_and(|(grown, _)| skip_downwards(grown) == reference),
+    let name = symbol.value_declaration().and_then(|declaration| declaration.name());
+    let uses = references_in(state, symbol, scope).into_iter().map(|reference| {
+        let stays = name == Some(reference) || keeps_to_itself(state, reference);
+        ListUse {
+            reference,
+            stays,
+            is_hoisted: get_ancestor(reference, |a| a == scope || a.kind() == Kind::FunctionDeclaration) != Some(scope),
+            grows: stays && name != Some(reference) && !never_grows(state, reference),
+        }
     });
     let uses = Rc::new(uses.collect::<Vec<_>>());
     state.list_uses.insert(symbol, Rc::clone(&uses));
@@ -385,7 +339,9 @@ fn look_at(state: &mut TransformState<'_>, node: P<Node>, index: Option<P<Symbol
         Kind::ForOfStatement | Kind::SpreadElement => {
             let values = node.expression().expect("it goes over something");
             let t = state.get_type(values);
-            reach.adds |= runs_iterator(state, t);
+            let has_own_variable = node.kind() == Kind::SpreadElement
+                || node.initializer().is_some_and(|variable| variable.kind() == Kind::VariableDeclarationList);
+            reach.adds |= !has_own_variable || runs_iterator(state, t);
         }
         Kind::ArrayBindingPattern => {
             let t = state.checker.get_type_at_location(node);
@@ -393,15 +349,12 @@ fn look_at(state: &mut TransformState<'_>, node: P<Node>, index: Option<P<Symbol
         }
         Kind::BinaryExpression => {
             let assignment = node.as_binary_expression();
-            if tsrs_ast::is_assignment_operator(assignment.operator_token.kind()) {
-                look_at_target(state, node, assignment.left(), index, reach);
-            }
+            let is_pattern =
+                matches!(assignment.left().kind(), Kind::ArrayLiteralExpression | Kind::ObjectLiteralExpression);
+            reach.adds |= is_pattern && tsrs_ast::is_assignment_operator(assignment.operator_token.kind());
         }
-        Kind::PrefixUnaryExpression => {
-            look_at_property(state, node.as_prefix_unary_expression().operand, reach);
-        }
-        Kind::PostfixUnaryExpression => {
-            look_at_property(state, node.as_postfix_unary_expression().operand, reach);
+        Kind::ElementAccessExpression | Kind::PropertyAccessExpression if is_target(node) => {
+            look_at_target(state, node, index, reach);
         }
         Kind::NewExpression => {
             let callee = skip_downwards(node.expression().expect("a class"));
@@ -425,40 +378,23 @@ fn runs_iterator(state: &mut TransformState<'_>, t: P<tsrs_checker::Type>) -> bo
     )
 }
 
-fn look_at_target(
-    state: &mut TransformState<'_>,
-    node: P<Node>,
-    target: P<Node>,
-    index: Option<P<Symbol>>,
-    reach: &mut Reach,
-) {
-    let target = skip_downwards(target);
-    match target.kind() {
-        Kind::ArrayLiteralExpression | Kind::ObjectLiteralExpression => reach.adds = true,
-        Kind::ElementAccessExpression => {
-            let (list, at) = grown_list(node).expect("an assignment to an element");
-            // `list[i] = …` with the index of the item
-            let at = skip_downwards(at.expect("an element has an index"));
-            let is_item = index.is_some()
-                && at.kind() == Kind::Identifier
-                && state.checker.get_symbol_at_location_exported(at) == index;
-            let t = state.get_type(list);
-            if !is_item && is_possibly_type(state, t, &[&is_array_type]) {
-                look_at_growth(state, node, list, reach);
-            }
-            look_at_property(state, target, reach);
+fn look_at_target(state: &mut TransformState<'_>, target: P<Node>, index: Option<P<Symbol>>, reach: &mut Reach) {
+    let receiver = target.expression().expect("an access has a receiver");
+    if target.kind() == Kind::ElementAccessExpression {
+        let key = skip_downwards(target.as_element_access_expression().argument_expression);
+        // `list[i] = …` with the index of the item
+        let is_item = index.is_some()
+            && key.kind() == Kind::Identifier
+            && state.checker.get_symbol_at_location_exported(key) == index;
+        // (also where the type says that it is an object: it can be a list that got another type)
+        let t = state.get_type(key);
+        if !is_item && !is_definitely_type(state, t, &[&is_string_type]) {
+            look_at_growth(state, target, receiver, reach);
         }
-        _ => look_at_property(state, target, reach),
     }
-}
-
-/// `part.Name = …` runs the listeners of the change.
-fn look_at_property(state: &mut TransformState<'_>, target: P<Node>, reach: &mut Reach) {
-    let target = skip_downwards(target);
-    if tsrs_ast::is_access_expression(target) {
-        let t = state.get_type(target.expression().expect("an access has a receiver"));
-        reach.adds |= has_type(state, t, is_roblox_userdata_type);
-    }
+    // `part.Name = …` runs the listeners of the change
+    let t = state.get_type(receiver);
+    reach.adds |= has_type(state, t, is_roblox_userdata_type);
 }
 
 fn look_at_growth(state: &mut TransformState<'_>, node: P<Node>, list: P<Node>, reach: &mut Reach) {
@@ -690,8 +626,7 @@ pub fn may_grow(state: &mut TransformState<'_>, method: &str, node: P<Node>) -> 
 pub fn skip_new(the_loop: &mut ForStatement) -> Stmt {
     let list = || vec![the_loop.expression.clone()];
     let is_plain = create::binary(create::call(globals::getmetatable(), list()), BinaryOperator::Eq, create::nil());
-    let length =
-        create::if_expr(is_plain, create::call(globals::table::maxn(), list()), create::number(f64::INFINITY));
+    let length = create::if_expr(is_plain, create::call(globals::table::maxn(), list()), create::number(f64::INFINITY));
     let last = temp_id("last");
     let Some(AnyIdentifier::Temporary(key)) = the_loop.ids.first() else { panic!("a loop over a list has a key") };
     let is_new = create::binary(key.clone().into(), BinaryOperator::Gt, last.clone().into());

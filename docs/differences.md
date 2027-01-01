@@ -111,10 +111,11 @@ end
 ```
 
 This takes 10 to 40 % of the time of a call that does nothing (Luau alone), so nothing beside one that does something. A
-list with a metatable, such as a draft of `@rbxts/immut`, is visited as with roblox-ts, because its values are elsewhere. A
-loop is plain where it is certain that the list stays as long as it is: the callback only calls functions of the same file
-whose calls are known too, Luau's libraries, and methods such as `FindFirstChild`, or nothing else has the list
-(`players.GetPlayers().forEach(…)`, `const names = list.map(…)`). A list with gaps is visited in full, in no order, as
+list with a metatable, such as a draft of `@rbxts/immut`, is visited as with roblox-ts, because its values are elsewhere.
+
+A loop is plain where it is certain that the list doesn't grow: nothing else has it (`players.GetPlayers().forEach(…)`,
+`const names = list.map(…)`), or all that the callback calls is known: functions of the same file, Luau's libraries and
+methods such as `FindFirstChild`. A method of a class isn't, also a private one, because anybody can replace it. A list with gaps is visited in full, in no order, as
 with roblox-ts. `reduce` takes the length at the start, as there, and gets `nil` for an item that its callback removed.
 
 ## More of TypeScript
@@ -371,7 +372,8 @@ Times are from a live game, or from Luau's own command line program where it say
   end
   ```
 - `new Map(list.map((item) => [item.id, item]))` and `new Set(list.map(…))` are filled in that loop. Without a list of
-  pairs between them this takes a third to half of the time (Luau alone).
+  pairs between them this takes a third to half of the time (Luau alone). A value that is missing is no entry
+  of the set, as with roblox-ts.
 - `list.filter(f).size()` and `isEmpty()` count without making a list, in 25 to 65 % of the time (Luau alone).
 - `[...list]` is `table.move(list, 1, #list, 1, {})`, and `[...list, item]` starts with a table of its full size:
 

@@ -1611,13 +1611,7 @@ impl<'p> BuildSession<'p> {
                 file_indices: &file_indices,
                 claims_all,
             });
-            let transformed = checker_groups::transform_files(
-                project,
-                services,
-                &ctx,
-                plugins.as_ref(),
-                &to_transform,
-            );
+            let transformed = checker_groups::transform_files(project, services, &ctx, plugins.as_ref(), &to_transform);
             if let Some(fatal) = transformed.setup_fatal {
                 report.fatal.extend(fatal);
                 return (report, summary, committed, Some(loaded));

@@ -105,7 +105,11 @@ end
 function Flock:places(bodies, target)
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#bodies)
+	local _last = if getmetatable(bodies) == nil then table.maxn(bodies) else math.huge
 	for _k, body in bodies do
+		if _k > _last then
+			continue
+		end
 		_newValue[_k] = Flock:between(self:moved(body, 2), target)
 	end
 	-- ▲ ReadonlyArray.map ▲

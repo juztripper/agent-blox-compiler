@@ -681,3 +681,22 @@ export function P<T extends object>(base: T): T {
 	const b = base as unknown as Record<string, unknown>;
 	return setmetatable({}, { __index: b, __newindex: (_: unknown, k: string, v: unknown) => { b[k] = v; }, __len: () => (base as unknown as unknown[]).size(), __iter: () => $tuple(next, base) } as never) as T;
 }
+
+//@ lists that their callback extends without a push
+//= fixed: list methods visit what the list had at the start
+const count = (extend: (list: number[], n: number) => void) => { const own = [1, 2, 3]; const seen: number[] = []; own.forEach((n) => { seen.push(n); if (own.size() < 9) extend(own, n); }); return seen.size(); };
+const a = [1, 2, 3]; let last = 0, n = 0; a.forEach((x) => { n++; if (a.size() < 9) [a[a.size()], last] = [x, x]; });
+const b = [1, 2, 3]; b.forEach((x) => { n++; if (b.size() < 9) ({ x: b[b.size()] } = { x }); });
+const c = [1, 2, 3]; c.forEach((x) => { n++; if (c.size() < 9) for (c[c.size()] of [7]) {} });
+const d = [1, 2, 3]; d.forEach((x) => { n++; if (d.size() < 9) d["push"](x); });
+const e = [1, 2, 3]; e.forEach((x) => { n++; if (e.size() < 9) e[e.size()] ??= x; });
+class F { list = [1, 2, 3]; run() { const record = this.list as unknown as Record<number, number>; this.list.forEach((x) => { n++; if (this.list.size() < 9) record[this.list.size()] = x; }); } } const f = new F(); if (1 in f.list) f.run();
+print(n, last, count((list, x) => list.push(x)), count((list, x) => { [list[list.size()]] = [x]; }));
+
+//@ private methods and functions that are replaced and then add to the list
+//= fixed: list methods visit what the list had at the start
+import { Bus } from "./bus";
+class Own { list = [1, 2, 3]; private add(n: number) {} constructor() { this.add = function (this: Own, n: number) { if (this.list.size() < 9) this.list.push(n); }; } run() { let visits = 0; this.list.forEach((n) => { visits++; this.add(n); }); return visits; } }
+const bus = new Bus(); bus["add"] = (n) => { if (bus.list.size() < 9) bus.list.push(n); }; print(new Own().run(), bus.run());
+//@@ bus
+export class Bus { list = [1, 2, 3]; private add = (n: number) => {}; run() { let visits = 0; this.list.forEach((n) => { visits++; this.add(n); }); return visits; } }

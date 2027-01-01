@@ -38,10 +38,10 @@ use crate::shared::diagnostics::errors;
 use crate::util::find_constructor::find_constructor;
 use crate::util::get_instance_fields::get_instance_fields;
 use crate::util::pointer::Pointer;
-use crate::util::unseen_constructor::{is_constructor_unseen, is_property_name};
 use crate::util::symbols::{get_extends_node, is_symbol_mutable};
 use crate::util::traversal::has_syntactic_modifier;
 use crate::util::types::get_error_type;
+use crate::util::unseen_constructor::{is_constructor_unseen, is_property_name};
 use crate::util::validate_method_assignment::validate_method_assignment;
 
 const MAGIC_TO_STRING_METHOD: &str = "toString";
