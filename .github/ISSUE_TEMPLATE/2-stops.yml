@@ -1,0 +1,36 @@
+name: The compiler stops, crashes or does not install
+description: An error that is wrong or hard to understand, a build that never ends, an installation that fails.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Did it work with roblox-ts, and this is your first build here? [The switch, step by step](https://github.com/juztripper/agent-blox-compiler/blob/main/docs/upgrading.md) has the usual errors.
+  - type: textarea
+    id: output
+    attributes:
+      label: What does it print?
+      description: All of it. Leave out names and folders that nobody should see.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: doing
+    attributes:
+      label: What did you do?
+      description: The command, and the code or the part of your tsconfig that it is about. Does it happen every time, or only with `-w`?
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Which computer?
+      options: [Windows, Mac, Linux, In the cloud]
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: What does `rbxtsc --build-info` print?
+      description: Leave it empty if nothing starts.
+      render: text

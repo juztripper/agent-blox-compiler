@@ -1,9 +1,9 @@
 # The one Rust version for builds, tests, Clippy, the bench and releases: an exact version that meets tsrs's
-# `rust-version`; the patch level is rbxts-rs's choice, so a tsrs that only bumps its
+# `rust-version`; the patch level is our choice, so a tsrs that only bumps its
 # own toolchain file's patch does not move it. rustup reads this file for commands run inside the repository. `cargo
-# install --git` run elsewhere does not, so the install commands in docs/installing.md name the version (`cargo +1.100.0 install
-# …`). When tsrs raises its `rust-version`, change `channel` here, `rust-version` in `Cargo.toml` and those
-# install commands together.
+# install --git` run elsewhere does not, so the install commands in README.md, docs/installing.md and
+# templates/compiler name the version (`cargo +1.100.0 install …`). When tsrs raises its `rust-version`, change all of
+# them, `channel` here and `rust-version` in `Cargo.toml` together.
 [toolchain]
 channel = "1.100.0"
 components = ["clippy", "rustfmt"]

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const NAME = "agent-blox-compiler";
 const HOME = `https://github.com/juztripper/${NAME}`;
-const NOTICES = ["LICENSE", "THIRD-PARTY-NOTICES.md"];
+const NOTICES = ["LICENSE", "THIRD-PARTY-NOTICES.md", "licenses"];
 
 export const version = () => /^version = "([^"]+)"/m.exec(fs.readFileSync(path.join(ROOT, "Cargo.toml"), "utf8"))[1];
 
@@ -43,7 +43,7 @@ export function packMain(systems, out, address) {
 
 export function packSystem(system, program, out) {
 	pack(`${NAME}-${system}`, out, (folder) => {
-		for (const file of NOTICES) fs.copyFileSync(path.join(ROOT, file), path.join(folder, file));
+		for (const file of NOTICES) fs.cpSync(path.join(ROOT, file), path.join(folder, file), { recursive: true });
 		fs.copyFileSync(program, path.join(folder, path.basename(program)));
 		const [platform, cpu] = system.split("-");
 		return {

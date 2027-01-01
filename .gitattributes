@@ -11,3 +11,17 @@ crates/rbxts_cli/tests/fixtures/*/stock-stdout.txt -text
 # rbxtsc's diagnostics of the forwarding cases and stock rbxtsc's stdout: compared byte for byte, line by line.
 crates/rbxts_cli/tests/fixtures/forwarding/expected/*.txt -text
 crates/rbxts_cli/tests/fixtures/forwarding/stock/*.txt -text
+
+# For GitHub's pages only. What programs under test are written in is not the language of this project, ...
+crates/*/tests/**/*.ts linguist-detectable=false
+crates/*/tests/**/*.tsx linguist-detectable=false
+crates/*/tests/**/*.lua linguist-detectable=false
+crates/*/tests/**/*.luau linguist-detectable=false
+bench/modules/** linguist-detectable=false
+tools/compare/programs/** linguist-detectable=false
+# ... and what a compiler is expected to write is folded in a diff.
+crates/*/tests/**/expected/** linguist-generated
+crates/*/tests/**/expected-*/** linguist-generated
+crates/*/tests/**/expected*.* linguist-generated
+crates/*/tests/**/stock-stdout.txt linguist-generated
+licenses/** linguist-generated

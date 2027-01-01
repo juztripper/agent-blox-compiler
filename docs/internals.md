@@ -1,6 +1,6 @@
-# How rbxts-rs works
+# How the compiler works
 
-This page says where everything is and how a build goes. [`design.md`](design.md) has the reasons.
+For people who work on the compiler: where everything is, and how a build goes. [`design.md`](design.md) has the reasons.
 
 ## Where everything is
 
@@ -15,8 +15,9 @@ This page says where everything is and how a build goes. [`design.md`](design.md
 | `crates/rbxts_bench` | `rbxts-bench`, which measures and compares builds |
 | `crates/rbxts_probe` | tests of the tsrs behaviour that we rely on |
 | `crates/rbxts_test_*` | plugins and helpers for tests |
-| `templates/compiler` | a compiler with a project's own plugins, to copy ([`installing.md`](installing.md)) |
-| `tools` | scripts for releases, for roblox-ts's tests, and for recording what roblox-ts answers |
+| `templates/compiler` | a compiler with a project's own plugins, to copy ([how](../templates/compiler/README.md)) |
+| `tools` | scripts that run roblox-ts's tests, compare with it, record what it answers, collect licenses, and find dead links |
+| `npm` | the packages of a release |
 
 ## A build
 
@@ -42,7 +43,7 @@ transformed, an error about a value whose type TypeScript could not find out is 
 ### Packages behind a link
 
 pnpm, Bun and workspaces link packages. roblox-ts recognises Roblox's types by the path of their files, which fails
-through a link and changes the output without a word. rbxts-rs compares the real path too (`is_in_rbxts_types` in
+through a link and changes the output without a word. This compiler compares the real path too (`is_in_rbxts_types` in
 `util/types.rs`). Windows can't follow a relative link inside of a junction, so `rbxts_project::links` does.
 
 ### JSON and declarations
@@ -93,7 +94,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 A plugin takes the entries of `plugins` in the tsconfig that it knows. An entry that no plugin takes gets roblox-ts's
-warning if its package isn't installed, and an error if it is, because rbxts-rs can't run it.
+warning if its package isn't installed, and an error if it is, because transformers don't run here.
 
 ## Tests
 

@@ -1,19 +1,23 @@
-# tsrs: how rbxts-rs depends on it, and how to update it
+# tsrs, the type checker underneath, and how to update it
 
-rbxts-rs links tsrs, the Rust port of TypeScript 7, directly as Rust crates in the same process. There is no wrapper,
-no IPC and no patched tsrs code. Everything roblox-ts-specific lives in rbxts-rs.
+For people who work on the compiler. If you only use it, [the differences that TypeScript 7 makes](differences.md#typescript-7) are all you need.
 
-## rbxts-rs follows TypeScript 7.1
-Stock roblox-ts runs on TypeScript 5. rbxts-rs reads and checks a project as TypeScript 7.1 does: its tsconfig rules,
+This compiler links tsrs, the Rust port of TypeScript 7, directly as Rust crates in the same process. There is no wrapper,
+no IPC and no patched tsrs code. Everything roblox-ts-specific lives in this compiler.
+
+## It follows TypeScript 7.1
+
+Stock roblox-ts runs on TypeScript 5. This compiler reads and checks a project as TypeScript 7.1 does: its tsconfig rules,
 module resolution and diagnostics are TypeScript 7.1's, by design. TypeScript 5
 behaviour is reproduced only where the emitted Luau or the plugin API needs it: where Luau would run otherwise, where
 it must agree with Luau stock roblox-ts compiled (npm packages ship such Luau), or where a plugin relies on it.
 Projects move their tsconfig to TypeScript 7.1 (`upgrading.md`), and
-TypeScript transformers are rewritten as rbxts-rs plugins anyway, so neither is a reason to keep TypeScript 5
+TypeScript transformers are rewritten as plugins anyway, so neither is a reason to keep TypeScript 5
 behaviour.
 
 ### The tsconfig: TypeScript 7.1's rules, not emulated
-rbxts-rs used to emulate three TypeScript 5 tsconfig behaviours. They are gone; TypeScript 7.1's own errors stand.
+
+Early versions of rbxts-rs emulated three TypeScript 5 tsconfig behaviours. They are gone; TypeScript 7.1's own errors stand.
 - **No `types`.** TypeScript 5 put every package of the type roots into the program when the tsconfig has no
   `types`; TypeScript 7 puts none, so `@rbxts/compiler-types` and `@rbxts/types` are missing. rbxtsc then says which
   tsconfig leaves them out, and the line to add (`Project::missing_types`).
@@ -30,6 +34,7 @@ rbxts-rs used to emulate three TypeScript 5 tsconfig behaviours. They are gone; 
   TS5102) are TypeScript 7's errors too.
 
 ### TypeScript 5 behaviour kept, and why
+
 | Layer | What it changes | Why it stays |
 |---|---|---|
 | `mark_ts5_context_sensitive_functions` (`rbxts_project`), read by `util/is_method.rs` | a function expression's or object literal method's contextual `this`: `function(self)` or `function()` in Luau, and the overload chosen | the Luau calling convention, which must match the Luau a callback slot expects (a stock-compiled package's included) |
@@ -37,6 +42,7 @@ rbxts-rs used to emulate three TypeScript 5 tsconfig behaviours. They are gone; 
 | Export order (`TransformState::get_module_exports`) | the order of export tables | tsrs's own symbol-table order, no code of ours; the insertion order can reach runtime through `pairs` |
 
 ### TypeScript 5 behaviour dropped
+
 Each only reproduced TypeScript 5's diagnostic cosmetics, an output with no effect, or (the last three) plugin
 behaviour, which follows TypeScript 7.1 too; TypeScript 7.1's stands.
 - TS2769's elaboration (`overload_errors.rs`): TypeScript 7 elaborates only the last overload (`The last overload gave
@@ -68,17 +74,18 @@ behaviour, which follows TypeScript 7.1 too; TypeScript 7.1's stands.
 None of the dropped layers changes Luau without plugins.
 
 ## Where tsrs comes from
-rbxts-rs builds on the official tsrs, <https://github.com/oxc-project/tsrs>, as a git dependency on a release tag.
+
+This compiler builds on the official tsrs, <https://github.com/oxc-project/tsrs>, as a git dependency on a release tag.
 
 - A crate that names tsrs crates itself must use the same URL and `tag`. Cargo does not enforce this: another spelling
   of the same commit silently builds a second copy of tsrs, and the only error comes where tsrs types cross the
   boundary (E0308, `tsrs_checker::Checker` vs `rbxts_plugin::ts::Checker`). Prefer the `rbxts_plugin::ts` re-exports,
   and check that `cargo tree -d` lists no tsrs crate.
-- A depending workspace inherits neither rbxts-rs's `Cargo.lock` (start its lock from this one) nor its profiles: copy
+- A depending workspace inherits neither this compiler's `Cargo.lock` (start its lock from this one) nor its profiles: copy
   `[profile.dev]` (opt-level 3) and `[profile.dev.package.luau0-src]` (`debug-assertions = false`, or Luau's asserts
   break into the debugger), and `rust-toolchain.toml`.
 - **Rule:** no patched tsrs. An item that is private is reached through a public one, or a small helper is copied into
-  rbxts-rs with a `// rbxts-rs:` comment:
+  the compiler with a `// rbxts-rs:` comment:
 
 | Private in tsrs | Reached through |
 |---|---|
@@ -89,6 +96,7 @@ rbxts-rs builds on the official tsrs, <https://github.com/oxc-project/tsrs>, as 
 | the pool's checker count and each file's checker | `for_each_checker_parallel` and `for_each_checker_group` (`rbxts_project::CheckerOwners`) |
 
 ## Updating tsrs
+
 Pin the version and update on purpose, never automatically. tsrs is pre-1.0, so a release can change its API.
 
 1. **Move the tag.** Take the release GitHub marks as latest (`gh release list -R oxc-project/tsrs`), not the last line
@@ -96,36 +104,36 @@ Pin the version and update on purpose, never automatically. tsrs is pre-1.0, so 
    every tsrs entry in `Cargo.toml`.
    - If the new tsrs raises `rust-version` (its `Cargo.toml`), move to that toolchain (the `channel` of tsrs's
      `rust-toolchain.toml` names a patch level; a later patch of the same minor alone is no reason to
-     move): `channel` in `rust-toolchain.toml`, `rust-version` in `Cargo.toml` and `installing.md`'s install
-     commands; `templates/compiler/rust-toolchain.toml` follows with the skeleton after the release tag. The exact
-     version, never `stable`: the toolchain file is part of the skeleton's config hash, and a moving channel would
-     change a release's bytes between builds.
+     move): `channel` in `rust-toolchain.toml`, `rust-version` in `Cargo.toml` and the install commands in
+     `README.md`, `docs/installing.md` and `templates/compiler`. The exact version, never `stable`.
 2. **Update `Cargo.lock`.** It started as a copy of tsrs's lock file, so the transitive versions match what tsrs tests
    with. Re-sync the shared dependencies with the new tsrs lock file: `cargo update -p <name>@<ours> --precise
-   <tsrs's>` for each registry package both lock files have at different versions. Packages only rbxts-rs uses keep
+   <tsrs's>` for each registry package both lock files have at different versions. Packages only this compiler uses keep
    their versions.
    Then compare the registry entries with the old lock, dependency lists included: `cargo update` also moves packages
    that nothing asked for, such as `windows-sys`. Put such lines back and check the lock with `cargo metadata
    --locked`.
+   Write the licenses again with `just licenses`.
 3. **Fix API breaks.** Build the workspace and fix every compile error: renamed or reshaped checker methods, AST
    accessors, flags and symbol lookups. This is mechanical, and the compiler finds all of it. An item upstream made
    private again is reached through a public equivalent (an `*_exported` wrapper, a getter), as above.
 4. **Catch behaviour changes.** These are the subtle part, because they compile cleanly but change the output. Run
    `just ci` and `just test-roblox-ts`. Then build a few large projects with `main` and with the update, and compare
    their outputs (`rbxts-bench build --parity <folder of main's output> --report <file>`). An update should change
-   nothing. For each file that differs, find the tsrs commit that caused it, then either adapt rbxts-rs (with a
+   nothing. For each file that differs, find the tsrs commit that caused it, then either adapt this compiler (with a
    `// rbxts-rs:` note) or report it upstream.
 5. **Re-measure** `rbxts-bench load` and a full build (see `bench/README.md`), so a performance regression doesn't
    slip in.
 6. **Check again before merging:** re-run parity on the result as it will merge.
 
 ## TypeScript 7 behaviour the port depends on
+
 Re-check these after an update; they are where tsrs's behaviour reaches our output.
 - `getTrueType()` without an argument is the *regular* true type (`regular_true_type`), not the fresh one. `??`
   lowering depends on it.
 - `get_exports_of_module` keeps the symbol table's insertion order, which is TypeScript 5's: the binder binds a
   block's function declarations first (`bind_each_statement_functions_first`), and `export *` adds its names after the
-  module's own. rbxts-rs uses that order for export tables and namespaces (`TransformState::get_module_exports`);
+  module's own. This compiler uses that order for export tables and namespaces (`TransformState::get_module_exports`);
   TypeScript 7's API sorts the exports with `compare_symbols_exported`, which is not used.
 - An omitted binding element (`[, a]`) is a nameless `BindingElement`.
 - `Node::text()` panics on a `QualifiedName`.
@@ -149,12 +157,12 @@ Re-check these after an update; they are where tsrs's behaviour reaches our outp
   512 MiB stack. Set only `checkers`: `single_threaded` also makes parsing and binding serial.
 
 ### The fast preset
-tsrs follows the TypeScript compiler's own settings unless its fast preset is on. rbxts-rs turns it on
+tsrs follows the TypeScript compiler's own settings unless its fast preset is on. This compiler turns it on
 (`rbxts_project::use_tsrs_fast_preset`), because type checking takes about 20 % less time with it. It has to be set
 before the first checker exists. `TSRS_FAST=0` turns it off, to compare with tsrs's reference settings.
 
 - The output is the same with and without it.
-- The files are assigned to checkers by a fixed rule, and rbxts-rs transforms each file on the checker that has it.
+- The files are assigned to checkers by a fixed rule, and this compiler transforms each file on the checker that has it.
 - What tsrs's own command line adds, work stealing and freeing files that were checked, stays off: the transform reads
   the trees afterwards.
 - **A limit on inference:** when a call's return type names none of its type parameters, tsrs gives up after 100,000
@@ -164,17 +172,18 @@ before the first checker exists. `TSRS_FAST=0` turns it off, to compare with tsr
 
 ### Messages of our own
 A message made with `tsrs_ast::new_ad_hoc_message` lives as long as the checker that was in use, and watch mode frees
-checkers. rbxts-rs keeps its messages across builds, so it makes them with
+checkers. This compiler keeps its messages across builds, so it makes them with
 `rbxts_transform::shared::diagnostics::new_ad_hoc_message`.
 
 ### Unpaired surrogates
-tsrs keeps half of a surrogate pair in a string's value in a form of its own, and rbxts-rs writes that form where it
+tsrs keeps half of a surrogate pair in a string's value in a form of its own, and this compiler writes that form where it
 writes a value and not the source text: enum members and tagged templates. Luau has no use for either.
 
-## TypeScript 5 behaviour rbxts-rs does not reproduce
+## TypeScript 5 behaviour that is not reproduced
+
 Known, accepted differences from stock roblox-ts on TypeScript 5, each inherent to TypeScript 7. A few make a build
 fail where stock's passes, and the entry says how to write it for both; one can change a diagnostic's text. The
-last section lists Luau behaviour that stock's output, and so rbxts-rs's, can meet.
+last section lists Luau behaviour that stock's output, and so this compiler's, can meet.
 
 - **Property order for plugins.** Plugins get a type's properties in TypeScript 7.1's order (`Cx::properties_of_type`,
   tsrs's `get_properties_of_type`), not TypeScript 5's. TypeScript 5 listed a class's or interface's inherited
@@ -197,7 +206,7 @@ last section lists Luau behaviour that stock's output, and so rbxts-rs's, can me
   rbxtsc reports `TS5083: Cannot read file` for the tsconfig. Build from a local path or a mapped drive letter.
 - **Grammar errors TypeScript 7 added.** TypeScript 7's checker reports some grammar errors TypeScript 5.9 does not,
   for example `error TS18064: Private identifiers cannot be used in destructuring patterns.` (`const { #x: v } = obj`).
-  A file with one fails to build in rbxts-rs, where stock roblox-ts reports its own diagnostic for the construct when
+  A file with one fails to build in this compiler, where stock roblox-ts reports its own diagnostic for the construct when
   it reaches the file (or nothing, when an earlier file's error stops it). Both refuse the code; only the message
   differs.
 - **Diagnostic message text and spans.** Every diagnostic matches stock in its code, file, exit code and the rule
@@ -233,21 +242,23 @@ last section lists Luau behaviour that stock's output, and so rbxts-rs's, can me
   reproduced; the test `rbxts_cli/tests/fixtures/yield_context_sensitive` keeps both stdouts (`stock-stdout.txt` is
   stock's). With the `this` parameter left out, or the parameter annotated, both agree.
 
-## Deliberate differences: roblox-ts bugs rbxts-rs fixes
+## Deliberate differences: bugs of roblox-ts that are fixed here
+
 Not TypeScript 7 matters, listed here too so every difference from stock is in one place: the output fixes in [`differences.md`](differences.md), and one in
 diagnostics.
 
 - **A comment directive's error span.** Without `--allowCommentDirectives`, roblox-ts reports each `@ts-ignore`,
   `@ts-expect-error` and `@ts-nocheck` comment. Stock's `createDiagnosticWithLocation` gives that diagnostic the
   length `range.end` instead of `end - pos` (a roblox-ts bug), so a comment after the file's first character is
-  underlined from the comment on, past it, to the end of the file once the comment is far enough down. rbxts-rs
+  underlined from the comment on, past it, to the end of the file once the comment is far enough down. This compiler
   underlines the comment (`rbxts_transform/src/compile.rs` `comment_directive_diagnostics`). Four files of roblox-ts's
   `src/diagnostics` show it (`noIndexWithoutCall.8`, `noLabeledStatement.2` and `.3`, `noPrivateIdentifier.3`): the
   same error, place and exit code, a shorter underline.
 
 ## Luau behaviour that roblox-ts output can meet
-**Project rule: rbxts-rs doesn't work around Luau behaviour.** Where stock's output meets the Luau behaviour below,
-rbxts-rs's does too: the `luau_o2` fixture pins it. Lune 0.10.5's Luau and Studio's differ in places, as noted.
+
+**Project rule: this compiler doesn't work around Luau behaviour.** Where stock's output meets the Luau behaviour below,
+this compiler's does too: the `luau_o2` fixture pins it. Lune 0.10.5's Luau and Studio's differ in places, as noted.
 
 - **Fast calls read a local argument late (by design).** Luau compiles a call of a builtin (`math.max`,
   `table.insert`, `bit32.bor`, `string.sub`, `tonumber`, `buffer.writestring`, …) with at most three arguments to a

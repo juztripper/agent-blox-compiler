@@ -11,6 +11,10 @@ runs:
         cd "$RUNNER_TEMP"
         gh release download v7.4.4 -R rojo-rbx/rojo -p 'rojo-*-linux-x86_64.zip'
         gh release download v0.8.8 -R lune-org/lune -p 'lune-*-linux-x86_64.zip'
+        sha256sum -c - <<'SUMS'
+        784e2cd42af3d565826c4910df94f45080fc7ed6206eb6808dbc79b516323652  rojo-7.4.4-linux-x86_64.zip
+        a17567d00eb7300418d9529501f4271a18662af7de17786cad50abbf56f387c5  lune-0.8.8-linux-x86_64.zip
+        SUMS
         mkdir roblox-tools
         for zip in rojo-*.zip lune-*.zip; do unzip -q "$zip" -d roblox-tools; done
         chmod +x roblox-tools/*

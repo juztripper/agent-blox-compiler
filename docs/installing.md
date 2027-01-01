@@ -1,30 +1,47 @@
 # Other ways to install
 
-Most projects should use the [npm package](../README.md#install).
-
-## Standalone programs
-
-Every [release](https://github.com/juztripper/agent-blox-compiler/releases) has a package for each system, with checksums in
-`SHA256SUMS`. Unpack the one for yours, for example `agent-blox-compiler-win32-x64.tgz`: it holds `rbxtsc`.
+Most projects should take the way on [the front page](../README.md#start).
 
 ## From source
 
-Requires [rustup](https://rustup.rs), a C and C++ compiler and, on macOS and Linux, CMake.
+You need [rustup](https://rustup.rs), a C and C++ compiler and, on macOS and Linux, CMake:
+
+| | |
+| --- | --- |
+| Windows | Visual Studio or its Build Tools, with “Desktop development with C++”. The installer of rustup offers them |
+| macOS | `xcode-select --install`, and CMake: `brew install cmake` |
+| Debian, Ubuntu | `sudo apt install build-essential cmake` |
+| Fedora | `sudo dnf install gcc-c++ cmake` |
 
 ```sh
 rustup toolchain install 1.100.0 --profile minimal
-cargo +1.100.0 install --locked --git https://github.com/juztripper/agent-blox-compiler rbxts_cli
+cargo +1.100.0 install --locked rbxts_cli --git https://github.com/juztripper/agent-blox-compiler
 ```
 
-The Rust version has to match `rust-toolchain.toml`.
+This takes ten minutes or so. Afterwards `rbxtsc` works in every terminal. A project that has roblox-ts installed
+[still takes that one](upgrading.md#3-install-it-and-build) for its scripts. The same command again updates this one, and
+`cargo uninstall rbxts_cli` takes it away.
+
+For Nix there is a [flake](../flake.nix), which comes from the original. We have not tried it.
+
+## A program without npm
+
+From the first release on, each [release](https://github.com/juztripper/agent-blox-compiler/releases) has a package for every
+system, and checksums in `SHA256SUMS`. Unpack yours, for example `agent-blox-compiler-win32-x64.tgz`. It holds `rbxtsc`. On Linux
+it needs glibc 2.28 or newer. With [GitHub's own program](https://cli.github.com) you can check that a package was built from this
+repository:
+
+```sh
+gh attestation verify agent-blox-compiler-win32-x64.tgz --repo juztripper/agent-blox-compiler
+```
 
 ## With plugins
 
-[Plugins](../crates/rbxts_plugin/README.md) are compiled into `rbxtsc`, so projects that use them need their own build.
-Copy `templates/compiler` and follow [the readme there](../templates/compiler/README.md). The template still builds
-version 0.1.8 of the original project.
+[Plugins](../crates/rbxts_plugin/README.md) are compiled into `rbxtsc`, so a project that uses them builds its own. Copy the folder
+[`templates/compiler`](../templates/compiler) and follow [its readme](../templates/compiler/README.md).
 
-## Checking a build
+## Which one do I have?
 
-`rbxtsc --build-info` prints the versions and commits of this compiler (as `rbxts-rs`) and of tsrs, the supported roblox-ts version and the
-included plugins. `rbxtsc --version` prints the roblox-ts version, just like roblox-ts does.
+`rbxtsc --build-info` prints the version and commit of this compiler, those of tsrs, the version of roblox-ts that it follows
+and the plugins in it. The names start with `rbxts-rs`, as in the original. `rbxtsc --version` prints the version of roblox-ts,
+because other tools ask for it.

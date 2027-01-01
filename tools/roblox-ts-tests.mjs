@@ -1,6 +1,6 @@
 // Runs roblox-ts's own tests with rbxtsc: builds its tests project, runs it in Lune, and builds each file that has to
 // be refused. `node tools/roblox-ts-tests.mjs [ref]`; needs git, npm, rojo and lune on the PATH, and `just build`.
-// Without a ref it takes `tools/roblox-ts-commit`, the last commit whose changes are in rbxts-rs.
+// Without a ref it takes `tools/roblox-ts-commit`, the last commit whose changes are in this compiler.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";

@@ -1,15 +1,19 @@
 # Third-party notices
 
-rbxts-rs is MIT-licensed (`LICENSE`). It is a port of roblox-ts and of packages roblox-ts uses, it bundles some of
+agent-blox-compiler is MIT-licensed (`LICENSE`). It is a copy of [rbxts-rs](https://github.com/apemallet/rbxts-rs) 0.3.1
+by apemallet, which is based on [rbxts-rs/rbxts-rs](https://github.com/rbxts-rs/rbxts-rs) by Catargo, and `LICENSE` has
+the copyright line of the rbxts-rs authors. It is a port of roblox-ts and of packages roblox-ts uses, it bundles some of
 their files, it builds on tsrs, a port of TypeScript, and it compiles in Luau's compiler. This file lists those works,
-what rbxts-rs takes from each, and their licenses. The Rust crates rbxts-rs depends on through Cargo (crates.io and
-git dependencies) are not copied into this repository; each carries its own license (`cargo metadata` lists them).
-Two of them are listed here too, because every binary contains their code and their notices go with it: tsrs and
-Luau (through `luau0-src`).
+what this compiler takes from each, and their licenses.
+
+The folder [`licenses`](licenses) has the full texts that go with every program that we give away: those of tsrs and
+TypeScript, and those of all Rust packages from crates.io, which are not copied into this repository.
+`node tools/licenses.mjs` writes it. The packages of a release hold this file and that folder.
 
 ## roblox-ts
 
-- **Source:** <https://github.com/roblox-ts/roblox-ts>, version 3.0.0 (master at 68648b0).
+- **Source:** <https://github.com/roblox-ts/roblox-ts>, version 3.0.0 and later, up to the commit in
+  [`tools/roblox-ts-commit`](tools/roblox-ts-commit).
 - **Used in:** `crates/rbxts_transform` (a port of `src/TSTransformer`, the diagnostics' texts in
   `src/Shared/diagnostics.ts` and the build pipeline of `src/Project`), `crates/rbxts_project` (`src/Project`'s
   setup), `crates/rbxts_cli` (`src/CLI`); `crates/rbxts_transform/include/RuntimeLib.luau` is roblox-ts's runtime
@@ -116,9 +120,9 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Source:** <https://github.com/oxc-project/tsrs>, a Rust port of TypeScript 7, pinned to a release in
   `Cargo.toml`.
 - **Used in:** every crate that reads TypeScript, as a Cargo git dependency (not copied into this repository).
-  Diagnostic texts rbxts-rs prints come from it.
-- **License:** Apache License 2.0: the `LICENSE` file of the tsrs repository
-  (<https://www.apache.org/licenses/LICENSE-2.0>). Its `NOTICE` file begins:
+  Diagnostic texts that this compiler prints come from it.
+- **License:** Apache License 2.0: [`licenses/tsrs-LICENSE.txt`](licenses/tsrs-LICENSE.txt). Its `NOTICE` file, with
+  TypeScript's notices for others, is [`licenses/tsrs-NOTICE.txt`](licenses/tsrs-NOTICE.txt). It begins:
 
 ```text
 tsrs
@@ -131,49 +135,30 @@ project. The tsrs binary embeds those lib.*.d.ts files. TypeScript's notices for
 unchanged from TypeScript's NOTICE.txt.
 ```
 
-Parts of `tsrs_core` derive from code by The Go Authors (`gocompat`'s tables from Go's `strconv`, and `glob`); they
-are under Go's BSD-style license, the tsrs repository's `licenses/Go-LICENSE`:
+Parts of `tsrs_core` derive from code by The Go Authors (`gocompat`'s tables from Go's `strconv`, and `glob`). They are
+under Go's BSD-style license: [`licenses/Go-LICENSE.txt`](licenses/Go-LICENSE.txt).
 
-```text
-Copyright 2009 The Go Authors.
+## mimalloc
 
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
+- **Source:** <https://github.com/microsoft/mimalloc>, from the sources in the `libmimalloc-sys2` crate. `mimalloc-safe`
+  (<https://crates.io/crates/mimalloc-safe>) connects it to Rust.
+- **Used in:** `crates/rbxts_cli`, as the memory allocator of every `rbxtsc` program.
+- **License:** MIT, Copyright (c) 2018-2025 Microsoft Corporation, Daan Leijen, and, for the two crates, Copyright 2019
+  Octavian Oncescu. Both texts are in [`licenses/rust-packages.txt`](licenses/rust-packages.txt).
 
-   * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
-   * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
-   * Neither the name of Google LLC nor the names of its
-contributors may be used to endorse or promote products derived from
-this software without specific prior written permission.
+## Rust's standard library
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
-
-A binary built from rbxts-rs includes tsrs, so a distributed binary carries tsrs's `LICENSE`, its full `NOTICE`
-(which includes TypeScript's notices for third-party material) and `licenses/Go-LICENSE`.
+- **Source:** <https://github.com/rust-lang/rust>. Every Rust program contains parts of it.
+- **License:** MIT, the same text as roblox-ts's above, with "Copyright (c) The Rust Project Contributors", or Apache
+  License 2.0.
 
 ## TypeScript
 
 - **Source:** <https://github.com/microsoft/TypeScript>, Copyright (c) Microsoft Corporation.
 - **Used in:** TypeScript's diagnostic message texts in test fixtures (stock roblox-ts's output, `stock-stdout.txt`,
   and rbxtsc's, `expected-stdout.txt`).
-- **License:** Apache License 2.0: <https://www.apache.org/licenses/LICENSE-2.0> (the `LICENSE.txt` of the
-  `typescript` npm package); third-party notices in its `ThirdPartyNoticeText.txt`.
+- **License:** Apache License 2.0, the same text as tsrs's; third-party notices in the `ThirdPartyNoticeText.txt` of the
+  `typescript` npm package.
 
 ## Luau
 
@@ -208,5 +193,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
-
-A distributed binary carries this notice.
