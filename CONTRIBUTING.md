@@ -12,7 +12,10 @@ just test     # run the tests
 just ci       # run them, and check format, links and licenses
 ```
 
-GitHub also runs roblox-ts's own tests, with `just test-roblox-ts`, and 2,000 small programs, with `just compare`. Both need [Rojo](https://github.com/rojo-rbx/rojo/releases/tag/v7.4.4) and [Lune 0.8.8](https://github.com/lune-org/lune/releases/tag/v0.8.8). With a newer Lune some tests fail.
+GitHub also runs two larger sets:
+
+- `just test-roblox-ts`, the tests of roblox-ts itself. They need [Rojo](https://github.com/rojo-rbx/rojo/releases/tag/v7.4.4) and [Lune 0.8.8](https://github.com/lune-org/lune/releases/tag/v0.8.8). With a newer Lune some of them fail.
+- `just compare`, 2,000 small programs. They need a [newer Lune](https://github.com/lune-org/lune/releases/tag/v0.11.2): `just compare --lune <path>`.
 
 Read on: [AGENTS.md](AGENTS.md) for people and agents, [internals](docs/internals.md), [design](docs/design.md), [comparing with roblox-ts](docs/comparing.md), [ideas for faster Luau](docs/luau-ideas.md), [updating tsrs](docs/tsrs.md), [measuring](bench/README.md).
 

@@ -26,7 +26,7 @@ test *filter:
 test-roblox-ts ref="": build
     node tools/roblox-ts-tests.mjs {{ ref }}
 
-# compare what small programs do with roblox-ts and JavaScript, e.g. `just compare --only switch`. Needs Lune 0.8.8
+# compare what small programs do with roblox-ts and JavaScript, e.g. `just compare --only switch`. Needs Lune 0.10.5 or newer
 [group("dev")]
 compare *args: build
     node tools/compare/compare.mjs {{ args }}

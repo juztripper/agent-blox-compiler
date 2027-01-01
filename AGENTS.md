@@ -42,7 +42,8 @@ what it is for, [`docs/internals.md`](docs/internals.md) how it works and where 
 - `just test [filter]`: the tests.
 - `just test-roblox-ts [ref]`: roblox-ts's own tests, built with rbxtsc. `tools/roblox-ts-commit` is the commit we are level with.
 - `just compare`: whoever changes the output runs it: 2,000 programs against roblox-ts and JavaScript ([how](docs/comparing.md)).
-- `just ci`: everything else. Run it before you call a change done. GitHub also runs the two above, which need Rojo and Lune 0.8.8.
+- `just ci`: everything else. Run it before you call a change done. GitHub also runs the two above, each with its
+  own version of Lune ([which](CONTRIBUTING.md#work-on-the-compiler)).
 - `just licenses`: after a change of `Cargo.lock`, for the licenses that go with our programs.
 
 ## Commits and releases

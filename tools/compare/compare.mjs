@@ -250,6 +250,9 @@ const { stdout: luneVersion } = spawnSync(options.lune, ["--version"], { encodin
 if (!luneVersion) {
 	fail("Lune is missing: https://github.com/lune-org/lune/releases. Put it on the PATH, or give --lune.");
 }
+if (spawnSync(options.lune, ["run", "-"], { input: "@native local function f() end" }).status !== 0) {
+	fail(`${luneVersion.trim()} can't read \`@native\`, which newer versions of Luau have. Use Lune 0.10.5 or newer: --lune <path>.`);
+}
 const asked = createHash("sha1").update(luneVersion);
 for (const name of ["compare.mjs", "stock.mjs", "javascript.mjs", "prelude.js", "run.luau", "globals.d.ts", "../roblox-ts-commit", "../test-packages/package.json"]) {
 	asked.update(readFileSync(join(tool, name)));
