@@ -806,3 +806,12 @@ new S(2); new S(-9);
 //= fixed: properties are set after `super(…)`, wherever it stands
 class W { l: number[]; constructor(...n: number[]) { this.l = n; } }
 class S extends W { c = this.l.size(); constructor(...n: number[]) { if (n.size() > 1) super(...n); else super(0, 7); print(this.c); } } new S(2); new S(1, 2, 3, 4);
+
+//@ super in a branch that returns
+//= fixed: the properties of a class are set after `super(…)`, wherever it stands
+class A { constructor(public b: number) {} }
+class B extends A { twice = this.b * 2; constructor(q: boolean) { if (q) { super(1); return; } super(2); print("rest", this.twice); } }
+print(new B(true).twice, new B(false).twice);
+const kind = "outer";
+class C extends A { c = kind + this.b; constructor(kind: string) { const n = kind.size(); if (n > 3) { super(n); return; } super(-n); print(kind, this.c); } }
+print(new C("long").c, new C("abc").c);

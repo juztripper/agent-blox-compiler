@@ -193,7 +193,7 @@ fn calls_super(node: P<Node>) -> bool {
 ///
 /// rbxts-rs: fixes roblox-ts, which writes them at the start of a constructor without such a statement, so before the
 /// fields of the base class are set: `if (big) super(10); else super(5);`. Here they are a function that each `super(…)`
-/// calls after it.
+/// calls after it, also where a branch before that statement calls `super(…)` and returns.
 pub fn transform_class_constructor(
     state: &mut TransformState<'_>,
     node: P<Node>,
@@ -215,7 +215,11 @@ pub fn transform_class_constructor(
 
     let class = node.parent().expect("a constructor has a class");
     let mut after_super = None;
-    if super_index.is_none() && get_extends_node(class).is_some() && calls_super(body) {
+    let calls_super_in_part = match super_index {
+        Some(index) => body_statements[..index].iter().copied().any(calls_super),
+        None => calls_super(body),
+    };
+    if calls_super_in_part && get_extends_node(class).is_some() {
         let mut initialize = assign_parameter_properties(state, node);
         initialize.extend(transform_property_initializers(state, class));
         if !initialize.is_empty() {
