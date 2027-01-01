@@ -589,3 +589,12 @@ print(byTeam.get("red")!.size());
 abstract class Queue { readonly items = [1]; abstract add(x: number): void; run() { this.items.forEach((x) => this.add(x)); return this.items.size(); } }
 class Jobs extends Queue { add(x: number) { if (this.items.size() < 9) this.items.push(x); } }
 print(new Jobs().run());
+
+//@ a callback fills a gap of its list
+//= fixed: list methods visit what the list had at the start
+const slots: Array<string> = ["a", "b"];
+slots[4] = "e";
+const seen: string[] = [];
+const see = (s: string) => { seen.push(s); if (s === "b") slots[2] = "new"; slots[seen.size() + 6] = "far"; };
+slots.forEach((s) => see(s));
+print(seen.filter((s) => s !== "new").join(), seen.includes("far"));

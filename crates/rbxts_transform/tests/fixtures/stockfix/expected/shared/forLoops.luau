@@ -263,10 +263,10 @@ local function closuresInHead()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#functions)
-	local _firstNew = #functions + 1
+	local _last = table.maxn(functions)
 	for _k, f in functions do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		_newValue[_k] = f()
 	end

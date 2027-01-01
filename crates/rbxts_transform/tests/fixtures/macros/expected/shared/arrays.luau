@@ -201,10 +201,10 @@ local function receivers(getArr, f)
 	local _list = getArr()
 	-- ▼ ReadonlyArray.map ▼
 	local mapped = table.create(#_list)
-	local _firstNew = #_list + 1
+	local _last = table.maxn(_list)
 	for _k, v in _list do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		mapped[_k] = v + f()
 	end

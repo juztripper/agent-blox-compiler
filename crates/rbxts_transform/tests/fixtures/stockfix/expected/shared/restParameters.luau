@@ -131,10 +131,10 @@ end
 function Signals:emit(name, ...)
 	local _result = self.listeners[name]
 	if _result then
-		local _firstNew = #_result + 1
+		local _last = table.maxn(_result)
 		for _k, listener in _result do
-			if _k == _firstNew then
-				break
+			if _k > _last then
+				continue
 			end
 			listener(...)
 		end
@@ -160,10 +160,10 @@ function Signals:sized(name, ...)
 	local values = { ... }
 	local _result = self.listeners[name]
 	if _result then
-		local _firstNew = #_result + 1
+		local _last = table.maxn(_result)
 		for _k, listener in _result do
-			if _k == _firstNew then
-				break
+			if _k > _last then
+				continue
 			end
 			listener(#values, unpack(values))
 		end
@@ -199,10 +199,10 @@ local function throughCallbacks()
 	signals:emit("a", 1, nil)
 	local _result = signals:later("a", 1, 2, 3)
 	if _result then
-		local _firstNew = #_result + 1
+		local _last = table.maxn(_result)
 		for _k, run in _result do
-			if _k == _firstNew then
-				break
+			if _k > _last then
+				continue
 			end
 			run()
 		end

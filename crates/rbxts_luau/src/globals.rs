@@ -100,7 +100,7 @@ members!(string:
 members!(table:
     clear = "clear" => write_heap, clone = "clone", concat = "concat" => read_heap, create = "create" => allocates,
     find = "find" => constant, freeze = "freeze", insert = "insert" => write_heap, isfrozen = "isfrozen",
-    maxn = "maxn", r#move = "move" => write_heap, pack = "pack" => allocates, remove = "remove" => write_heap,
+    maxn = "maxn" => read_heap, r#move = "move" => write_heap, pack = "pack" => allocates, remove = "remove" => write_heap,
     sort = "sort", unpack = "unpack" => read_heap,
 );
 members!(utf8: charpattern = "charpattern", codes = "codes");

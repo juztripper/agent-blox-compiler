@@ -32,10 +32,10 @@ local function nativeReceiver(values)
 	local _self = part
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#values)
-	local _firstNew = #values + 1
+	local _last = table.maxn(values)
 	for _k, _v in values do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		part = Instance.new("Part")
 		_newValue[_k] = 7

@@ -4,10 +4,10 @@
 local function forEach()
 	local list = { 1, 2, 3 }
 	local calls = 0
-	local _firstNew = #list + 1
+	local _last = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		local _original = calls
 		calls += 1
@@ -26,10 +26,10 @@ local function values()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#list)
-	local _firstNew = #list + 1
+	local _last = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		table.insert(list, x)
 		_newValue[_k] = x * 2
@@ -38,10 +38,10 @@ local function values()
 	-- ▼ ReadonlyArray.filter ▼
 	local _newValue_1 = {}
 	local _length = 0
-	local _firstNew_1 = #list + 1
+	local _last_1 = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew_1 then
-			break
+		if _k > _last_1 then
+			continue
 		end
 		table.insert(list, 3)
 		if x == 3 then
@@ -53,10 +53,10 @@ local function values()
 	-- ▼ ReadonlyArray.mapFiltered ▼
 	local _newValue_2 = {}
 	local _length_1 = 0
-	local _firstNew_2 = #list + 1
+	local _last_2 = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew_2 then
-			break
+		if _k > _last_2 then
+			continue
 		end
 		local function add()
 			table.insert(list, 1, 0)
@@ -89,10 +89,10 @@ local function searches()
 	end
 	-- ▼ ReadonlyArray.find ▼
 	local found
-	local _firstNew = #list + 1
+	local _last = table.maxn(list)
 	for _i, x in list do
-		if _i == _firstNew then
-			break
+		if _i > _last then
+			continue
 		end
 		table.insert(list, 5)
 		if x == 5 then
@@ -112,10 +112,10 @@ local function searches()
 	-- ▲ ReadonlyArray.findIndex ▲
 	-- ▼ ReadonlyArray.some ▼
 	local some = false
-	local _firstNew_1 = #list + 1
+	local _last_1 = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew_1 then
-			break
+		if _k > _last_1 then
+			continue
 		end
 		list[#list + 1] = 6
 		if x == 6 then
@@ -126,10 +126,10 @@ local function searches()
 	-- ▲ ReadonlyArray.some ▲
 	-- ▼ ReadonlyArray.every ▼
 	local every = true
-	local _firstNew_2 = #list + 1
+	local _last_2 = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew_2 then
-			break
+		if _k > _last_2 then
+			continue
 		end
 		table.insert(list, #list + 1, 7)
 		if x == 7 then
@@ -157,10 +157,10 @@ end
 function Queue:run()
 	local seen = {}
 	local _jobs = self.jobs
-	local _firstNew = #_jobs + 1
+	local _last = table.maxn(_jobs)
 	for _k, job in _jobs do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		table.insert(seen, job)
 		table.remove(self.jobs, 1)
@@ -197,18 +197,18 @@ function Pool:add(item)
 end
 function Pool:throughMethod()
 	local _items = self.items
-	local _firstNew = #_items + 1
+	local _last = table.maxn(_items)
 	for _k, item in _items do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		self:add(item)
 	end
 	local items = self.items
-	local _firstNew_1 = #items + 1
+	local _last_1 = table.maxn(items)
 	for _k, item in items do
-		if _k == _firstNew_1 then
-			break
+		if _k > _last_1 then
+			continue
 		end
 		self:add(item)
 	end
@@ -227,17 +227,17 @@ local function throughFunction()
 			table.insert(list, x)
 		end
 	end
-	local _firstNew = #list + 1
+	local _last = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		add(x)
 	end
-	local _firstNew_1 = #list + 1
+	local _last_1 = table.maxn(list)
 	for _k, _v in list do
-		if _k == _firstNew_1 then
-			break
+		if _k > _last_1 then
+			continue
 		end
 		add(_v, _k - 1, list)
 	end
@@ -264,27 +264,27 @@ local function throughCallbacks()
 		end
 	end
 	table.insert(plain, again)
-	local _firstNew = #plain + 1
+	local _last = table.maxn(plain)
 	for _k, run in plain do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		run()
 	end
 	table.insert(listeners, {
 		run = listen,
 	})
-	local _firstNew_1 = #listeners + 1
+	local _last_1 = table.maxn(listeners)
 	for _k, listener in listeners do
-		if _k == _firstNew_1 then
-			break
+		if _k > _last_1 then
+			continue
 		end
 		listener.run()
 	end
-	local _firstNew_2 = #listeners + 1
+	local _last_2 = table.maxn(listeners)
 	for _k, _param in listeners do
-		if _k == _firstNew_2 then
-			break
+		if _k > _last_2 then
+			continue
 		end
 		local run = _param.run
 		run()
@@ -293,10 +293,10 @@ local function throughCallbacks()
 end
 local function byIndex()
 	local list = { 1, 2 }
-	local _firstNew = #list + 1
+	local _last = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		local i = _k - 1
 		if i < 9 then
@@ -304,10 +304,10 @@ local function byIndex()
 		end
 	end
 	local same = { 1, 2 }
-	local _firstNew_1 = #same + 1
+	local _last_1 = table.maxn(same)
 	for _k, x in same do
-		if _k == _firstNew_1 then
-			break
+		if _k > _last_1 then
+			continue
 		end
 		local i = _k - 1
 		same[i + 1] = x * 2
@@ -321,11 +321,10 @@ end
 local function replaced()
 	local list = { 1, 2 }
 	local seen = {}
-	local _exp = list
-	local _firstNew = #_exp + 1
-	for _k, x in _exp do
-		if _k == _firstNew then
-			break
+	local _last = table.maxn(list)
+	for _k, x in list do
+		if _k > _last then
+			continue
 		end
 		table.insert(seen, x)
 		table.insert(list, x)
@@ -352,10 +351,10 @@ function Shelf:constructor(pool, sold)
 end
 function Shelf:sell()
 	local _items = self.pool.items
-	local _firstNew = #_items + 1
+	local _last = table.maxn(_items)
 	for _k, item in _items do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		self.sold(item)
 	end
@@ -363,10 +362,10 @@ function Shelf:sell()
 	-- ▼ ReadonlyArray.filter ▼
 	local _newValue = {}
 	local _length = 0
-	local _firstNew_1 = #_items_1 + 1
+	local _last_1 = table.maxn(_items_1)
 	for _k, item in _items_1 do
-		if _k == _firstNew_1 then
-			break
+		if _k > _last_1 then
+			continue
 		end
 		self.sold(item)
 		if item > 0 then
@@ -404,10 +403,10 @@ local function ownLists(list, call)
 		local _readable = sum
 		sum = _readable + call(x) * id
 	end
-	local _firstNew = #list + 1
+	local _last = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		call(x)
 	end

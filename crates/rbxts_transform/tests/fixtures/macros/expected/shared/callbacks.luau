@@ -34,10 +34,10 @@ end
 -- ▼ ReadonlyArray.mapFiltered ▼
 local called = {}
 local _length_1 = 0
-local _firstNew = #list + 1
+local _last = table.maxn(list)
 for _k, _v in list do
-	if _k == _firstNew then
-		break
+	if _k > _last then
+		continue
 	end
 	local _result = named(_v, _k - 1, list)
 	if _result ~= nil then
@@ -88,10 +88,10 @@ end
 -- ▼ ReadonlyArray.filter ▼
 local maybe = {}
 local _length_2 = 0
-local _firstNew_1 = #list + 1
+local _last_1 = table.maxn(list)
 for _k, item in list do
-	if _k == _firstNew_1 then
-		break
+	if _k > _last_1 then
+		continue
 	end
 	if isFine(item) then
 		_length_2 += 1
@@ -99,10 +99,10 @@ for _k, item in list do
 	end
 end
 -- ▲ ReadonlyArray.filter ▲
-local _firstNew_2 = #list + 1
+local _last_2 = table.maxn(list)
 for _k, item in list do
-	if _k == _firstNew_2 then
-		break
+	if _k > _last_2 then
+		continue
 	end
 	use(item)
 end
@@ -112,10 +112,10 @@ end
 for _, item in list do
 	local _ = item.left
 end
-local _firstNew_3 = #list + 1
+local _last_3 = table.maxn(list)
 for _k, item in list do
-	if _k == _firstNew_3 then
-		break
+	if _k > _last_3 then
+		continue
 	end
 	local i = _k - 1
 	local double = item.left * 2
@@ -133,10 +133,10 @@ for _k, item in list do
 end
 -- ▲ ReadonlyArray.map ▲
 -- a callback that leaves early, and some that have to stay functions: they write to a parameter, or take the list
-local _firstNew_4 = #list + 1
+local _last_4 = table.maxn(list)
 for _k, item in list do
-	if _k == _firstNew_4 then
-		break
+	if _k > _last_4 then
+		continue
 	end
 	if item.left > 1 then
 		continue
@@ -186,10 +186,10 @@ local _arg0_3 = function(item)
 	use(item.left + 5, item.left + 6, item.left + 7, item.left + 8)
 	use(item.left + 9, item.left + 10, item.left + 11, item.left + 12)
 end
-local _firstNew_5 = #list + 1
+local _last_5 = table.maxn(list)
 for _k, _v in list do
-	if _k == _firstNew_5 then
-		break
+	if _k > _last_5 then
+		continue
 	end
 	_arg0_3(_v)
 end

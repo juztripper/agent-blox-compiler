@@ -97,26 +97,24 @@ built with roblox-ts. Packages built with roblox-ts work here.
 
 ### Loops over lists that grow
 
-What a callback calls can do anything, so the loop then stops at the first place that was free when it started:
+What a callback calls can do anything, so the loop then leaves out what stands behind the last value of its start:
 
 ```lua
 local _listeners = self.listeners
-local _firstNew = #_listeners + 1
+local _last = table.maxn(_listeners)
 for _k, listener in _listeners do
-	if _k == _firstNew then
-		break
+	if _k > _last then
+		continue
 	end
 	listener(event)
 end
 ```
 
-This takes 5 % of the time of a call that does nothing (Luau alone), so nothing beside one that does something. A loop is
-plain where it is certain that the list stays as long as it is: the callback only calls functions of the same file whose
-calls are known too, Luau's libraries, and methods such as `FindFirstChild`, or nothing else has the list
-(`players.GetPlayers().forEach(…)`, `const names = list.map(…)`). In a list with gaps, which has no certain length in
-Luau, values behind a new gap (`list[list.size() + 3] = value`) are still visited, and the loop can end at a gap that the
-callback fills. `reduce` takes the length at the start, as with roblox-ts, and gets `nil` for an item that its callback
-removed.
+This takes 10 to 30 % of the time of a call that does nothing (Luau alone), so nothing beside one that does something. A
+loop is plain where it is certain that the list stays as long as it is: the callback only calls functions of the same file
+whose calls are known too, Luau's libraries, and methods such as `FindFirstChild`, or nothing else has the list
+(`players.GetPlayers().forEach(…)`, `const names = list.map(…)`). A list with gaps is visited in full, in no order, as
+with roblox-ts. `reduce` takes the length at the start, as there, and gets `nil` for an item that its callback removed.
 
 ## More of TypeScript
 

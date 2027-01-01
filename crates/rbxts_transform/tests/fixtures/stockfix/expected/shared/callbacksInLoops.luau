@@ -118,10 +118,10 @@ local function keptByFunctions(list)
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#functions)
-	local _firstNew = #functions + 1
+	local _last = table.maxn(functions)
 	for _k, f in functions do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		_newValue[_k] = f()
 	end
@@ -145,10 +145,10 @@ local function unusedResults(list)
 			table.insert(log, x)
 		end
 	end
-	local _firstNew = #list + 1
+	local _last = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew then
-			break
+		if _k > _last then
+			continue
 		end
 		if not (x > 2) then
 			table.insert(box.items, x)
@@ -169,10 +169,10 @@ local function unusedResults(list)
 			seen[x] = true
 		end
 	end
-	local _firstNew_1 = #list + 1
+	local _last_1 = table.maxn(list)
 	for _k, x in list do
-		if _k == _firstNew_1 then
-			break
+		if _k > _last_1 then
+			continue
 		end
 		local _add = box.add
 		if _add then

@@ -186,8 +186,8 @@ pub fn transform_macro_call(
             let position = statements.iter().position(|statement| matches!(statement, Stmt::For(_)));
             let position = position.expect("the method goes over its list");
             let Stmt::For(the_loop) = &mut statements[position] else { unreachable!() };
-            let first_new = growing_lists::stop_at_new(the_loop);
-            statements.insert(position, first_new);
+            let last = growing_lists::skip_new(the_loop);
+            statements.insert(position, last);
         }
         result
     });

@@ -1,12 +1,12 @@
 //! rbxts-rs: list methods whose callback may add values to the list. JavaScript visits none of them, while a Luau loop
-//! over the list does, which may never end. Such a loop stops at the first place that was free when it started.
+//! over the list does, which may never end. Such a loop leaves out what stands behind the last value of its start.
 //!
 //! What a callback calls can do anything, so the loop only does without the check where that is certain: nothing else
 //! has the list, or everything that the callback does is known (`Reach`).
 
 use std::rc::Rc;
 
-use rbxts_luau::{AnyIdentifier, BinaryOperator, ElseBody, ForStatement, Stmt, UnaryOperator, create};
+use rbxts_luau::{AnyIdentifier, BinaryOperator, ElseBody, ForStatement, Stmt, create, globals};
 use rustc_hash::FxHashMap;
 use tsrs_ast::{Kind, ModifierFlags, Node, NodeFlags, Symbol};
 use tsrs_checker::SignatureKind;
@@ -640,13 +640,16 @@ pub fn may_grow(state: &mut TransformState<'_>, method: &str, node: P<Node>) -> 
     reach.adds || any_adds(state, reach.calls)
 }
 
-/// Makes the loop of a method over a list stop at the first place that is free when it starts: what stands there later was
-/// added. Returns the statement before the loop that remembers this place.
-pub fn stop_at_new(the_loop: &mut ForStatement) -> Stmt {
-    let length = create::unary(UnaryOperator::Len, the_loop.expression.clone());
-    let first_new = temp_id("firstNew");
+/// Makes the loop of a method over a list leave out what stands behind the last value that was there when it started: that
+/// was added. Returns the statement before the loop that remembers this place.
+///
+/// The length would be cheaper by a few percent of an empty callback. But `#list` of a list with gaps can be at any of
+/// them, and such a list isn't visited in order, so the loop goes on behind a new value.
+pub fn skip_new(the_loop: &mut ForStatement) -> Stmt {
+    let length = create::call(globals::table::maxn(), vec![the_loop.expression.clone()]);
+    let last = temp_id("last");
     let Some(AnyIdentifier::Temporary(key)) = the_loop.ids.first() else { panic!("a loop over a list has a key") };
-    let is_new = create::binary(key.clone().into(), BinaryOperator::Eq, first_new.clone().into());
-    the_loop.statements.insert(0, create::if_stmt(is_new, vec![create::break_stmt()], ElseBody::default()));
-    create::local(first_new, Some(create::binary(length, BinaryOperator::Add, create::number(1.0))))
+    let is_new = create::binary(key.clone().into(), BinaryOperator::Gt, last.clone().into());
+    the_loop.statements.insert(0, create::if_stmt(is_new, vec![create::continue_stmt()], ElseBody::default()));
+    create::local(last, Some(length))
 }
