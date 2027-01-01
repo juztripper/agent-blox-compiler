@@ -7,7 +7,7 @@
 use std::rc::Rc;
 
 use rbxts_luau::{AnyIdentifier, BinaryOperator, ElseBody, ForStatement, Stmt, create, globals};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use tsrs_ast::{Kind, ModifierFlags, Node, NodeFlags, Symbol};
 use tsrs_checker::SignatureKind;
 use tsrs_core::P;
@@ -152,7 +152,7 @@ fn is_new_list(state: &mut TransformState<'_>, node: P<Node>) -> bool {
 }
 
 /// The function of this file that a call of `callee` always calls: a function declaration, a constant, or a private
-/// method, which no other class can replace.
+/// method, which no other class can replace, also one that is written as a property and never gets another value.
 fn function_named(state: &mut TransformState<'_>, callee: P<Node>) -> Option<P<Node>> {
     let callee = skip_downwards(callee);
     let name = match callee.kind() {
@@ -173,6 +173,19 @@ fn function_named(state: &mut TransformState<'_>, callee: P<Node>) -> Option<P<N
             }
             Kind::VariableDeclaration if is_plain && is_constant(declaration) => {
                 skip_downwards(declaration.initializer()?)
+            }
+            Kind::PropertyDeclaration
+                if has_syntactic_modifier(declaration, ModifierFlags::Private)
+                    && !has_syntactic_modifier(declaration, ModifierFlags::Decorator) =>
+            {
+                let function = skip_downwards(declaration.initializer()?);
+                let is_function = matches!(function.kind(), Kind::ArrowFunction | Kind::FunctionExpression);
+                let file = state.source_file.as_node();
+                let assigned = state.assigned_properties.get_or_insert_with(|| assigned_properties(file));
+                if !is_function || assigned.contains(name.text()) {
+                    return None;
+                }
+                function
             }
             _ => return None,
         };
@@ -219,6 +232,32 @@ fn is_assigned(reference: P<Node>) -> bool {
         Kind::ArrayLiteralExpression | Kind::PropertyAssignment | Kind::ShorthandPropertyAssignment => true,
         _ => false,
     })
+}
+
+/// The names of the properties that get a value somewhere in the file, besides where they are declared.
+fn assigned_properties(file: P<Node>) -> FxHashSet<&'static str> {
+    fn visit(node: P<Node>, names: &mut FxHashSet<&'static str>) {
+        let name = match node.kind() {
+            Kind::PropertyAccessExpression => Some(node.as_property_access_expression().name),
+            Kind::ElementAccessExpression => {
+                let key = skip_downwards(node.as_element_access_expression().argument_expression);
+                Some(key).filter(|&key| tsrs_ast::is_string_literal_like(key))
+            }
+            _ => None,
+        };
+        if let Some(name) = name
+            && tsrs_ast::is_assignment_target(skip_upwards(node))
+        {
+            names.insert(name.text());
+        }
+        node.for_each_child(&mut |child| {
+            visit(child, names);
+            false
+        });
+    }
+    let mut names = FxHashSet::default();
+    visit(file, &mut names);
+    names
 }
 
 /// Takes only the item and its index, not the list, which comes last.

@@ -608,3 +608,10 @@ print(m.get("a"), m.get("b"), m.size() < 9);
 //@@ other
 export const names = ["a", "b"];
 export const label = (n: string) => { if (names.size() < 9) names.push("x"); return n === "b" ? n + "!" : `${n}!`; };
+
+//@ private functions in properties as callbacks
+//= fixed: list methods visit what the list had at the start
+class A { list = [1, 2, 3]; private isBig = (n: number) => n > 1; private grow = (n: number) => { if (this.list.size() < 9) this.list.push(n); return true; }; private later = (n: number) => n > 2; run() { return [this.list.filter(this.isBig).size(), this.list.filter((n) => this.later(n)).size(), this.list.filter(this.grow).size()].join(); } set() { this.later = this.grow; } change() { ({ f: this.isBig } = { f: this.grow }); } }
+const a = new A(); print(a.run()); a.set(); print(a.run()); a.list = [1]; print(a.run()); a.list = [1]; a.change(); print(a.run());
+class B<T> { list = [1]; private keep = (n: number) => n > 0; other(b: B<string>, c: B<number>) { c.keep = (n) => { if (c.list.size() < 9) c.list.push(n); return true; }; return [c.list.filter((n) => c.keep(n)).size(), c.list.size()].join(); } run() { return this.list.filter(this.keep).size(); } }
+print(new B<string>().other(new B<string>(), new B<number>()), new B().run());

@@ -119,6 +119,8 @@ pub struct TransformState<'a> {
     pub after_super: Option<TemporaryIdentifier>,
     /// rbxts-rs: whether each function adds to lists, for those that were asked about.
     pub reach_by_function: FxHashMap<P<Node>, Rc<Reach>>,
+    /// rbxts-rs: the properties that the file gives a value (`growing_lists`), once one was asked about.
+    pub assigned_properties: Option<FxHashSet<&'static str>>,
     /// rbxts-rs: the uses of the local lists that were asked about.
     pub list_uses: FxHashMap<P<Symbol>, Rc<Vec<ListUse>>>,
     /// rbxts-rs: which functions have too many variables for callbacks to be written into their loops
@@ -192,6 +194,7 @@ impl<'a> TransformState<'a> {
             statement_orders: FxHashMap::default(),
             after_super: None,
             reach_by_function: FxHashMap::default(),
+            assigned_properties: None,
             list_uses: FxHashMap::default(),
             is_long_function: FxHashMap::default(),
             private_functions: FxHashMap::default(),
