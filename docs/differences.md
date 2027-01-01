@@ -299,8 +299,8 @@ Times are from a live game, or from Luau's own command line program where it say
 - `(...args) => f(...args)` is `f(...)`. A rest parameter that is only passed on needs no table, which takes a fifth of
   the time (Luau alone), and `undefined` at the end arrives, as in JavaScript. With roblox-ts it is lost.
 - A constructor that only sets fields gives their values to the table that `new` makes, instead of being called for them.
-  Luau alone: making an instance takes 20 to 60 % less time, as little as in Luau written by hand. The constructor
-  is still there if a subclass or another file could call it.
+  Luau alone: making an instance takes 20 to 60 % less time, as little as in Luau written by hand. The constructor is still
+  there if a subclass or another file could call it.
 
   ```lua
   -- class Animal { hp = 100; constructor(readonly name: string, private speed = 5) {} }
@@ -317,11 +317,11 @@ Times are from a live game, or from Luau's own command line program where it say
   ```
 
   That is for classes without `extends` and decorators, whose fields don't read each other (`area = this.width * 2`) and hold
-  no function. The instance of any other class starts with room for the fields that its constructors set, from three on:
+  no function, and where nothing else happens. The instance of any other class starts with room for the fields that its constructors set, from three on:
   `local self = setmetatable({ name = nil, speed = nil, hp = nil }, Animal)`. Otherwise its table grows with each of them,
   and making it takes about 1.7 times as long.
 - A `private` method that doesn't use `this` is a `local function` in front of the class's methods. Luau inlines small
-  ones, which it never does with a method. Luau alone: looking up the cells of a grid takes 40 to 60 % less time.
+  ones, which it never does with a method. Luau alone: looking up the cells of a grid takes 15 to 60 % less time.
 
   ```lua
   -- class Grid { private keyOf(x: number, z: number) { return z * 1000 + x; } get(x: number, z: number) { … } }
@@ -333,11 +333,12 @@ Times are from a live game, or from Luau's own command line program where it say
   end
   ```
 
-  It is then not on the object. It stays a method if anything but `this.keyOf(…)` uses it: any file that reads
-  `grid["keyOf"]`, a constant with the text `"keyOf"`, or a class that gives itself another type
+  It is then not on the object. It stays a method if anything but `this.keyOf(…)` uses it: a file that reads
+  `grid["keyOf"]` or gives the grid a type with that name (`grid as unknown as { keyOf: () => number }`), as a spec does to
+  replace it, a constant with the text `"keyOf"`, or a class that gives itself another type
   (`this as unknown as Record<string, Callback>`). So do `async` methods, generators, methods that call each other or that
-  call `error` with a level, and those of classes with decorators or in a project with Flamework. A spec can replace one
-  as `grid["keyOf"]` or through a type of its own, `grid as unknown as { keyOf: () => number }`.
+  call `error` with a level, and those of classes with decorators, such as Flamework's. What isn't seen is another file that
+  puts the name together at run time.
 - A counting loop of Luau takes 10 to 25 % less time than the `while` loop. Luau alone.
 - A round of the `while` loop above costs a fifth less, and 40 % less when a function uses the counter. Luau alone.
 - `try` with only a `catch` takes a third to 60 % of the time when nothing throws, and a returned value is no longer

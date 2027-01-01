@@ -60,7 +60,8 @@ reads has changed. `--out-dir` builds only the root project.
 
 What a rebuild transforms:
 
-- every file, if the compiler, an option, a tsconfig, the Rojo project or a plugin's input changed;
+- every file, if the compiler, an option, a tsconfig, the Rojo project or a plugin's input changed, or which private
+  methods some file reads by name (`grid["keyOf"]`): these can't be functions (`util/private_functions.rs`);
 - otherwise the files that changed and every file that imports them, directly or not, as roblox-ts does;
 - files whose output is gone or was edited by hand;
 - files in which a plugin read something that now answers differently.
