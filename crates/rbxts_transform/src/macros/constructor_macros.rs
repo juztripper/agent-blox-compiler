@@ -2,7 +2,7 @@
 
 use rbxts_luau::evaluation::node::LuauNode;
 use rbxts_luau::{AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, Stmt, create, globals};
-use tsrs_ast::{Kind, Node};
+use tsrs_ast::{Kind, Node, NodeFlags};
 use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, temp_id};
@@ -13,8 +13,7 @@ use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::util::ensure_transform_order::{ensure_transform_order, transform_arguments};
 use crate::util::evaluation::effects::{effects_commute, get_effects, is_late_read};
 use crate::util::pointer::{assign_to_map_pointer, create_map_pointer};
-use crate::util::traversal::{is_ancestor_of, skip_downwards};
-use crate::util::types::is_possibly_undefined;
+use crate::util::traversal::{is_ancestor_of, references_in, skip_downwards, skip_upwards};
 use crate::util::value_to_id_str::value_to_id_str;
 
 fn wrap_weak(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, r#macro: ConstructorMacro) -> Expr {
@@ -130,54 +129,80 @@ fn fill_from_map(
     true
 }
 
-/// The callback of `list.map(…)`, the value `node`, may give `nil` for an item, also where its type doesn't say so: a
-/// missing field of a table (`names[id]`), or an assertion (`names.get(id)!`).
+/// The callback of `list.map(…)`, the value `node`, may give `nil` for an item. Its type is no proof: saved data misses
+/// fields, and `names[id]` finds nothing. Only what makes a value of its own, and the item itself, is one for sure.
 fn may_map_to_nil(state: &mut TransformState<'_>, node: P<Node>) -> bool {
-    fn may_be_nil(state: &mut TransformState<'_>, value: P<Node>) -> bool {
-        let t = state.get_type(value);
-        if is_possibly_undefined(state, t) {
-            return true;
-        }
-        let inner = skip_downwards(value);
-        let t = state.checker.get_type_at_location(inner);
-        if is_possibly_undefined(state, t) {
-            return true;
-        }
-        match inner.kind() {
-            Kind::ElementAccessExpression => true,
+    fn is_value(state: &mut TransformState<'_>, value: P<Node>, callback: P<Node>) -> bool {
+        let value = skip_downwards(value);
+        match value.kind() {
+            Kind::NumericLiteral
+            | Kind::StringLiteral
+            | Kind::NoSubstitutionTemplateLiteral
+            | Kind::TemplateExpression
+            | Kind::TrueKeyword
+            | Kind::FalseKeyword
+            | Kind::ArrayLiteralExpression
+            | Kind::ObjectLiteralExpression
+            | Kind::ArrowFunction
+            | Kind::FunctionExpression
+            | Kind::NewExpression
+            | Kind::PrefixUnaryExpression
+            | Kind::PostfixUnaryExpression => true,
             Kind::ConditionalExpression => {
-                let condition = inner.as_conditional_expression();
-                may_be_nil(state, condition.when_true) || may_be_nil(state, condition.when_false)
+                let condition = value.as_conditional_expression();
+                is_value(state, condition.when_true, callback) && is_value(state, condition.when_false, callback)
             }
             Kind::BinaryExpression => {
-                let binary = inner.as_binary_expression();
-                let is_one_of_them = matches!(
-                    binary.operator_token.kind(),
-                    Kind::QuestionQuestionToken | Kind::BarBarToken | Kind::AmpersandAmpersandToken | Kind::CommaToken
-                );
-                is_one_of_them && may_be_nil(state, binary.right())
+                let binary = value.as_binary_expression();
+                match binary.operator_token.kind() {
+                    Kind::QuestionQuestionToken | Kind::BarBarToken | Kind::CommaToken => {
+                        is_value(state, binary.right(), callback)
+                    }
+                    Kind::AmpersandAmpersandToken => {
+                        is_value(state, binary.left(), callback) && is_value(state, binary.right(), callback)
+                    }
+                    // what it calculates or compares, but not what it assigns
+                    operator => !tsrs_ast::is_assignment_operator(operator),
+                }
             }
-            // `const name = names[id]; return name;`
             Kind::Identifier => {
-                let symbol = state.checker.get_symbol_at_location_exported(inner);
-                let declaration = symbol.and_then(|symbol| symbol.value_declaration());
-                declaration
-                    .filter(|declaration| declaration.kind() == Kind::VariableDeclaration)
-                    .and_then(|declaration| declaration.initializer())
-                    .is_some_and(|initializer| !is_ancestor_of(initializer, inner) && may_be_nil(state, initializer))
+                let symbol = state.checker.get_symbol_at_location_exported(value);
+                let Some(declaration) = symbol.and_then(|symbol| symbol.value_declaration()) else { return false };
+                match declaration.kind() {
+                    Kind::VariableDeclaration
+                        if declaration.parent().is_some_and(|list| list.flags().intersects(NodeFlags::Const)) =>
+                    {
+                        declaration.name().is_some_and(|name| name.kind() == Kind::Identifier)
+                            && declaration.initializer().is_some_and(|initializer| {
+                                !is_ancestor_of(initializer, value) && is_value(state, initializer, callback)
+                            })
+                    }
+                    // the item, which the loop found in the list
+                    Kind::Parameter => {
+                        callback.parameters().first() == Some(&declaration)
+                            && declaration.name().is_some_and(|name| name.kind() == Kind::Identifier)
+                            && declaration.as_parameter_declaration().dot_dot_dot_token().is_none()
+                            && symbol.is_some_and(|symbol| {
+                                let places = references_in(state, symbol, callback);
+                                !places.into_iter().any(|place| tsrs_ast::is_assignment_target(skip_upwards(place)))
+                            })
+                    }
+                    _ => false,
+                }
             }
             _ => false,
         }
     }
     let node = skip_downwards(node);
     let callback = (node.kind() == Kind::CallExpression).then(|| node.arguments().first().copied()).flatten();
-    let Some(body) = callback.and_then(|callback| skip_downwards(callback).body()) else { return true };
+    let Some(callback) = callback.map(skip_downwards) else { return true };
+    let Some(body) = callback.body() else { return true };
     if body.kind() != Kind::Block {
-        return may_be_nil(state, body);
+        return !is_value(state, body, callback);
     }
     // (another `return` than the last keeps the list)
     let last = body.statements().last().filter(|last| last.kind() == Kind::ReturnStatement);
-    last.and_then(|last| last.expression()).is_none_or(|value| may_be_nil(state, value))
+    last.and_then(|last| last.expression()).is_none_or(|value| !is_value(state, value, callback))
 }
 
 fn map_constructor(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>) -> Expr {

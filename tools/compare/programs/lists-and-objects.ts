@@ -700,3 +700,9 @@ class Own { list = [1, 2, 3]; private add(n: number) {} constructor() { this.add
 const bus = new Bus(); bus["add"] = (n) => { if (bus.list.size() < 9) bus.list.push(n); }; print(new Own().run(), bus.run());
 //@@ bus
 export class Bus { list = [1, 2, 3]; private add = (n: number) => {}; run() { let visits = 0; this.list.forEach((n) => { visits++; this.add(n); }); return visits; } }
+
+//@ a set from map whose values are missing though their type says that they are there
+interface Item { id: number; kind: string } const saved = [{ id: 1, kind: "hat" }, { id: 2 } as Item, { id: 3, kind: "pet" }];
+const names: Record<string, string> = { a: "Ann", b: "Bob" }; const nameOf = (id: string) => names[id]; const ids = ["a", "gone", "b"];
+print(new Set(saved.map((item) => item.kind)).has("pet"), new Set(saved.map(({ kind }) => kind)).has("pet"), new Set(ids.map((id) => nameOf(id))).has("Bob"), new Set(ids.map(nameOf)).has("Bob"));
+print(new Set(ids.map((id) => { let n: string; n = names[id]; return n; })).has("Bob"), new Set(ids.map((id) => { const n = names[id]; return n; })).has("Bob"), new Set(ids.map((id) => id)).size(), new Set(ids.map((id) => `${id}!`)).has("gone!"));

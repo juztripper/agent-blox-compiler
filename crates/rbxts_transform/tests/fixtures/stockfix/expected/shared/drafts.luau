@@ -114,7 +114,10 @@ local function lists()
 		if _k > _last_6 then
 			continue
 		end
-		_set[tell(line.price)] = true
+		local _value = tell(line.price)
+		if _value ~= nil then
+			_set[_value] = true
+		end
 	end
 	local _exp_1 = _set[25] ~= nil
 	local _map = {}
