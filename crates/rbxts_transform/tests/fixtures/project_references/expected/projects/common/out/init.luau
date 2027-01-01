@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/index.ts
 local exports = {}
 local function add(value)
 	local _exp = exports

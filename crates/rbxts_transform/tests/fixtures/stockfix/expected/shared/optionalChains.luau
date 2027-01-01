@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/optionalChains.ts
 -- `a?.b` is `a and a.b`. A receiver that isn't a variable, or that is assigned to in between, is read once into a local.
 local function make()
 	return {

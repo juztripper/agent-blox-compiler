@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/methods.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Hand-written literals fixture: methods in object literals.
 local key = "k"
@@ -48,9 +48,10 @@ end
 _object["bad name"] = function(self)
 	return 3
 end
-_object.later = TS.async(function(self)
+function _object:later()
 	return 4
-end)
+end
+_object.later = TS.async(_object.later)
 _object["end"] = true
 local afterSpread = _object
 return {

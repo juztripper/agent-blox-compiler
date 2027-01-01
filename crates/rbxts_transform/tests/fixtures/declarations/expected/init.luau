@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/index.ts
 local TS = _G[script]
 local exports = {}
 --/ <reference types="types" preserve="true" />

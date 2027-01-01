@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/server/main.server.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 local _basics = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "basics")
 local Point = _basics.Point

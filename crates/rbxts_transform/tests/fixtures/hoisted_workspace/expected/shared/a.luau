@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/a.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A workspace that keeps its packages at the root (tests/fixtures.rs, `hoisted_workspace`), as bun and npm install
 -- them. The game's typeRoots and Rojo project name the root's `node_modules`.

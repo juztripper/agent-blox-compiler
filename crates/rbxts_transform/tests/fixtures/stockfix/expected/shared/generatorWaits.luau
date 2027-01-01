@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/generatorWaits.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A generator whose body waits for the engine (`task.wait`, `InvokeServer`, another promise). roblox-ts took each wait
 -- for a `yield`: the loop got `undefined`, and the value came when nobody asked for it.
@@ -85,7 +85,7 @@ local function delegated()
 	end
 	return _array
 end
-local inAsync = TS.async(function()
+local function inAsync()
 	local values = {}
 	local _next = slow().next
 	while true do
@@ -98,7 +98,8 @@ local inAsync = TS.async(function()
 		TS.await(TS.Promise.delay(0))
 	end
 	return values
-end)
+end
+local inAsync = TS.async(inAsync)
 local function throwsAfterWait()
 	local function failing()
 		return TS.makeGenerator(function(_yield)

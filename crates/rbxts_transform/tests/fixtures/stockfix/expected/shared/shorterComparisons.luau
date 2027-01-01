@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/shorterComparisons.ts
 -- Comparisons that Luau has a shorter form for: `not (a == b)`, `size()` with 0, `indexOf` with -1.
 local function sizes(map, set)
 	local _exp = next(map) ~= nil

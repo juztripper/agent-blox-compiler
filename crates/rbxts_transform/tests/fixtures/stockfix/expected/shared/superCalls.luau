@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/superCalls.ts
 -- A `super(…)` that isn't a statement of the constructor itself: roblox-ts set the properties of the class at the start of
 -- the constructor, before those of the base class that they read.
 local label = "outer"

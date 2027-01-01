@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/failures.ts
 -- declined in the probe's normal mode; each failure mode claims one of them
 probeBoom()
 probeFail()

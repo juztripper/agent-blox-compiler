@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/loopNames.ts
 -- A loop variable whose name hides a global that the compiled code calls. roblox-ts checks the names of other
 -- variables, but not of an optimized `for` loop and of `for (const [k, v] of map)`: `push` used the variable as `table`.
 local function optimized()

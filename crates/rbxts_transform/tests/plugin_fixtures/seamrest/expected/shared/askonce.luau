@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/askonce.ts
 -- Declined by the expression hook (probe-exprcall), then claimed by the call hook, which compiles the node itself:
 -- the expression hook is asked once per node.
 local function plain()

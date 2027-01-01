@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/callbacksInLoops.ts
 -- Callbacks of list methods and the loops around them. The methods call them at once and don't keep them.
 -- a counter that only such callbacks use needs no copy for each round
 local function countersInCallbacks(list)

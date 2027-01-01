@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/luaTupleHoles.ts
 -- Holes in an optimized LuaTuple (or array literal) assignment. roblox-ts never declared the holes' temporaries, so
 -- `[, q, , p] = tup()` wrote the globals `_` and `_1`.
 local function tupleHoles()

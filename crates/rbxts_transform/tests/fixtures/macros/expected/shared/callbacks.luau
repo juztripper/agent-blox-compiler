@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/callbacks.ts
 -- Callbacks written in the call of an array method (`macros/callbacks.rs`): a small one is the body of the loop, a longer
 -- one is stored, and either only gets the arguments that it takes.
 -- ▼ ReadonlyArray.map ▼
@@ -48,8 +48,8 @@ end
 -- ▲ ReadonlyArray.mapFiltered ▲
 -- ▼ ReadonlyArray.some ▼
 local some = false
-for _, _param in list do
-	local left = _param.left
+for _, _item in list do
+	local left = _item.left
 	if left > 1 then
 		some = true
 		break

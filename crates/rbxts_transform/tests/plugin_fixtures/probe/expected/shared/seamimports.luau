@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/seamimports.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- plugin imports, as Flamework's TS transformer adds them: one declaration per path, the paths in the order their
 -- first import was asked for, each listing its imports in that order. The string literals `"u"` and `"t"` take those

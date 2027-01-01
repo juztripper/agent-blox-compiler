@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/chains.ts
 -- Accesses and calls inside chains, offered to the expression hooks (probe-exprcall): before anything of the chain is
 -- compiled (before the first `?.`), or inside the nil check on their compiled base.
 local function lazyLink()

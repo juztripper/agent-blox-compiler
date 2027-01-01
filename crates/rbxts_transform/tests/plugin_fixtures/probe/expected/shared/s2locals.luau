@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/s2locals.ts
 local top1 = 1
 local top2 = 2
 local atTop = "f2 m2"

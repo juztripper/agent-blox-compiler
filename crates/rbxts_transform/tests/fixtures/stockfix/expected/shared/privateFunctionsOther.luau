@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/privateFunctionsOther.ts
 local keyOfOther = "readByKeyElsewhere"
 local Other = setmetatable({}, {
 	__tostring = function()

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/whileStatements.ts
 -- while and do-while statements
 local function whiles(values, text, n, maybe)
 	while n > 0 do

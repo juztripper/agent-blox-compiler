@@ -163,7 +163,8 @@ pub fn take_small(method: &str, callback: &mut Expr, is_one_value: bool) -> Opti
     };
     // `(sum, item) => (sum += item.price)` may write to its result
     let written = usize::from(method == REDUCE);
-    if function.parameters.len() > most
+    if function.native
+        || function.parameters.len() > most
         || !fits_in_loop(function, written, if is_one_value { usize::MAX } else { SMALL })
     {
         return None;

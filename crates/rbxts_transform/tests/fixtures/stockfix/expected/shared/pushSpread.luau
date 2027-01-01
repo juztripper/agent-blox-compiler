@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/pushSpread.ts
 -- `list.push(...values)`: roblox-ts refuses a spread in a macro's arguments.
 local function pushes(values)
 	local list = { 1 }

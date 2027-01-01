@@ -192,6 +192,8 @@ pub struct LateString {
 /// `function(parameters) statements end`
 #[derive(Clone, Debug, PartialEq)]
 pub struct FunctionExpression {
+    /// `@native` before it.
+    pub native: bool,
     /// The parameters, before any `...`.
     pub parameters: Vec<AnyIdentifier>,
     /// Adds `...` after the parameters.
@@ -412,6 +414,8 @@ pub struct ForStatement {
 /// `[local ]function name(parameters) statements end`
 #[derive(Clone, Debug, PartialEq)]
 pub struct FunctionDeclaration {
+    /// `@native` before it.
+    pub native: bool,
     /// `local function`; `name` must then be an identifier.
     pub localize: bool,
     /// An identifier, temporary identifier or property access.
@@ -427,6 +431,8 @@ pub struct FunctionDeclaration {
 /// `function expression:name(parameters) statements end`
 #[derive(Clone, Debug, PartialEq)]
 pub struct MethodDeclaration {
+    /// `@native` before it.
+    pub native: bool,
     /// Should be indexable ([`Expr::is_indexable`]).
     pub expression: Expr,
     /// The method name.

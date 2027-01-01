@@ -126,6 +126,41 @@ removed.
 table.move(values, 1, #values, #list + 1, list)
 ```
 
+## Native code
+
+`/** @native */` above a function, a method or a constructor, or directly before an arrow function, is Luau's `@native`: Roblox
+compiles this one function to machine code. roblox-ts keeps it as a comment, so the same sources build with both.
+
+```ts
+/**
+ * Moves every projectile by one step.
+ * @native
+ */
+export function step(projectiles: Projectile[], dt: number) {
+```
+
+The tag has to start its line, and it is for this function alone: functions in it need a tag of their own, except for what
+the compiler makes of a `try` or a generator. Above anything else, such as a class, it is an error that says where it belongs.
+A callback with the tag stays a function and is not written into the loop of its `map` or `filter`.
+
+In native code, `//!native` or `@native`, the parameters of a function have types if one of them is or holds a `Vector3`.
+Without them Luau's native code takes the operands for numbers, as
+[Roblox's page](https://create.roblox.com/docs/luau/native-code-gen) says. Luau alone: functions that calculate with vectors
+take a quarter to 85 % of the time, moving 100 projectiles half. Outside native code types change nothing.
+
+```lua
+@native
+local function step(projectiles: { { position: Vector3, velocity: Vector3, drag: number } }, dt: number)
+```
+
+- Only `Vector3`, `number`, and lists, maps and objects of these, with the fields that the function names. Other types gain
+  nothing or make the code slower, and a function without vectors gains nothing either.
+- They are hints. Whatever a value really is, also after a cast, the function does the same as without them: native code checks
+  each value, and a build keeps the types only where Luau's compiler makes the same instructions with and without them. It
+  does not for `0.5 * dt`, which it turns around for a number. Write `dt * 0.5`, and the function keeps its types.
+- Other variables, the fields of `self` and what functions return have no types. In a hot loop it helps to give `this.bodies`
+  to a function of the module as an argument.
+
 ## Clearer errors
 
 A build reports the errors of every file, type errors and roblox-ts's own together. roblox-ts stops at the first file
@@ -184,10 +219,23 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
 - **Variables.** `const ids = list.map(…)` builds `ids`, instead of `_newValue` with `local ids = _newValue` after it,
   unless something in between has that name. `{ name, ids: list.map(…) }` stays one table: the loop goes before it. Only
   where that could change the fields before it, the table is filled field by field.
+- **Patterns.** What a pattern takes apart is called after its type, and what is read one after the other shares a line.
+  `function add({ id, count }: Item)` is
+
+  ```lua
+  local function add(_item)
+  	local id, count = _item.id, _item.count
+  ```
+
+  instead of `_param` with a line for each name. It stays `_param` where the type has no name. Names that
+  don't fit on a line of about 100 characters have a line each.
 - **Functions.** `const f = () => …` is `local function f() … end`. The function has its name in stack traces and in the
   profiler, and one that calls itself needs no declaration before it. One that is assigned has a name too:
   `function self.onHit(part)` is `self.onHit = function(part)` in Luau. `return;` in a function that returns nothing is
   `return`.
+  An `async` function is declared first, `local function load(id) … end`, and then `local load = TS.async(load)`, so that
+  it has its name too. Those in an object literal (`{ async load() {} }`) or an argument have none, and in a function or
+  file with more than about 90 of them they stay in the call, because each takes one more of Luau's 200 locals.
 - **Classes.** `new` has the parameters of the constructor instead of `...`, and `or self` only if the constructor
   returns a value. A constructor that nothing else can call, because the class is only used to make instances in its own
   file, is a part of `new`:
@@ -275,6 +323,8 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   	return _result
   end
   ```
+- **The first line** says where the file comes from, `-- Compiled from src/shop/shop-screen.tsx`, as seen from the tsconfig,
+  instead of roblox-ts's version.
 - **Directives.** `removeComments` keeps comments such as `//!native`. One that Luau would ignore gets a warning: a
   misspelled one, `// !native`, or one below the first code.
 

@@ -3,6 +3,7 @@
 pub mod add_index_diagnostics;
 pub mod add_one_if_array_type;
 pub mod array_binding_pattern_contains_hoists;
+pub mod async_functions;
 pub mod binding;
 pub mod break_if;
 pub mod check_variable_hoist;
@@ -42,7 +43,9 @@ pub mod is_valid_method_index_without_call;
 pub mod loop_bounds;
 pub mod luau_directives;
 pub mod narrow_locals;
+pub mod native_functions;
 pub mod offset;
+pub mod parameter_types;
 pub mod pointer;
 pub mod private_functions;
 pub mod symbols;

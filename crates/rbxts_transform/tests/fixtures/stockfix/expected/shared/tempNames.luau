@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/tempNames.ts
 -- Temporary names that would capture or hide the program's own names (roblox-ts named each temporary as the
 -- program's identifier).
 -- a case block's `_fallthrough` hid the switch's flag from `_fallthrough = true`, so case 2 did not run

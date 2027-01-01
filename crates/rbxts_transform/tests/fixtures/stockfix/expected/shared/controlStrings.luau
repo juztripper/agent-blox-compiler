@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/controlStrings.tsx
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Strings whose values hold a NUL or a carriage return. Luau rejects a raw NUL in every kind of string and a raw
 -- carriage return between quotes ("Malformed string"), and reads a backslash as an escape. roblox-ts wrote decoded

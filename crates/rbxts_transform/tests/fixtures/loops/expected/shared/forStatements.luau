@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/forStatements.ts
 -- for statements: the --optimizedLoops numeric for, and the while-loop fallback
 local function numericLoops(n)
 	local COUNT = 10

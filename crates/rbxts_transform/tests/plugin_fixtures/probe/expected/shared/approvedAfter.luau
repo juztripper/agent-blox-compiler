@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/approvedAfter.ts
 local _hoisted = 4
 -- a seam temporary made first: the name is not approved afterwards
 local function h()

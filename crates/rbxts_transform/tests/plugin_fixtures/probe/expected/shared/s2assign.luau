@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/s2assign.ts
 -- the assignment hook: `this.attrs.<key> …` becomes `self:setAttribute("<key>", value[, true])`
 local Comp = setmetatable({}, {
 	__tostring = function()

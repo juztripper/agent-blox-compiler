@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/shadowinit.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- import_named in an instance field initializer, which roblox-ts moves into the constructor, where a constructor
 -- parameter (a parameter property and a destructured one too) shadows the reused import's name: TypeScript resolves

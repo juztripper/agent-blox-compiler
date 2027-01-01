@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/tries.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Try and throw statements: roblox-ts tests' try.spec.ts (without the cases that need loops, arrays or `new`), plus
 -- hand-written cases.

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/members.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- unusual members: reserved and non-identifier names, generators, declare fields, index signatures, rest parameters
 local dynamicKey = "dynamic"
@@ -34,9 +34,10 @@ function Members:generator()
 		return 1
 	end)
 end
-Members.staticAsync = TS.async(function(self)
+function Members:staticAsync()
 	return 1
-end)
+end
+Members.staticAsync = TS.async(Members.staticAsync)
 function Members:staticGenerator()
 	return TS.makeGenerator(function(_yield)
 		return 2

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/plainInstances.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A constructor that only sets fields gives their values to the table that `new` makes. Any other one is written into `new`
 -- where nothing else can call it. A constructor is only there for those that can: subclasses, which another file can have
@@ -78,11 +78,11 @@ function Ordered.new(name)
 end
 local function ordered()
 	made = 0
-	local _binding = Ordered.new("a")
-	local first = _binding.first
-	local second = _binding.second
-	local third = _binding.third
-	local name = _binding.name
+	local _ordered = Ordered.new("a")
+	local first = _ordered.first
+	local second = _ordered.second
+	local third = _ordered.third
+	local name = _ordered.name
 	return { first, second, third, name }
 end
 -- `new Tree` in the values of `Tree`

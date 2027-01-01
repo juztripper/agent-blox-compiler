@@ -16,6 +16,7 @@ use crate::plugins::live::LiveFrame;
 use crate::util::early_exits::{EarlyExits, always_exits};
 use crate::util::generator_loops::close_loops_around;
 use crate::util::is_blocked_by_try_statement::{is_break_blocked_by_try_statement, try_around_return};
+use crate::util::native_functions::is_in_native_function;
 use crate::util::traversal::references_in;
 
 /// A block of the try statement as a Luau function without parameters.
@@ -24,7 +25,9 @@ fn transform_block_function(state: &mut TransformState<'_>, block: P<Node>) -> E
     let live = crate::plugins::live::push(state, || LiveFrame::function(0, &[]));
     let statements = transform_statement_list(state, Some(block), block.statements());
     crate::plugins::live::pop(state, live);
-    create::function(Vec::new(), false, statements)
+    let mut function = create::function(Vec::new(), false, statements);
+    create::set_native(&mut function, is_in_native_function(state, block));
+    function
 }
 
 /// The variable of a catch clause.
@@ -47,7 +50,9 @@ fn transform_catch_clause(state: &mut TransformState<'_>, node: P<Node>) -> Expr
     statements.extend(transform_statement_list(state, Some(clause.block), clause.block.statements()));
     crate::plugins::live::pop(state, live);
 
-    create::function(parameters, false, statements)
+    let mut function = create::function(parameters, false, statements);
+    create::set_native(&mut function, is_in_native_function(state, node));
+    function
 }
 
 /// The `TS.try` call's arguments: the try function, the catch function (or `nil`), and the finally function.

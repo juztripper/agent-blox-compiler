@@ -28,5 +28,7 @@ pub fn transform_generator_body(
 
     let callee = state.ts(node, "makeGenerator");
     let parameters = vec![AnyIdentifier::Temporary(yield_id)];
-    vec![create::return_stmt(create::call(callee, vec![create::function(parameters, false, body)]))]
+    let mut function = create::function(parameters, false, body);
+    create::set_native(&mut function, state.native_functions.contains(&node));
+    vec![create::return_stmt(create::call(callee, vec![function]))]
 }

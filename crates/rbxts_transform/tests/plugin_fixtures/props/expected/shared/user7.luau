@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/user7.ts
 -- file 7 of 8: the same probes in another order (from `indexFirst`), so each checker
 -- meets the types in another order
 local lists = {

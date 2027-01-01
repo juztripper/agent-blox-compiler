@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/deferred.ts
 -- compile_call_with: a value the plugin builds in the second slot (here the third written argument, compiled there),
 -- so its temporaries are named between the first and the last argument's, and the earlier values are bound to locals
 -- as for a written argument with prereqs (`ensureTransformOrder`)

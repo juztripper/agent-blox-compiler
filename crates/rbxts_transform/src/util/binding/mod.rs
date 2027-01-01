@@ -3,5 +3,7 @@
 pub mod create_array_binding_accessor;
 pub mod create_object_rest;
 pub mod get_assignment_pattern_type;
+pub mod join_declarations;
+pub mod name_from_type;
 pub mod object_accessor;
 pub mod transform_binding_pattern;

@@ -14,7 +14,9 @@ use crate::nodes::expressions::transform_identifier::transform_identifier_define
 use crate::nodes::transform_initializer::transform_initializer;
 use crate::nodes::transform_macro_call::is_macro_call;
 use crate::util::array_binding_pattern_contains_hoists::array_like_expression_contains_spread;
+use crate::util::binding::name_from_type::name_from_type;
 use crate::util::is_method::is_method;
+use crate::util::parameter_types::add_parameter_types;
 use crate::util::traversal::{get_ancestor, is_function_like, skip_upwards, symbol_references_in};
 use crate::util::validate_lua_tuple::validate_tuple_declaration;
 
@@ -50,7 +52,7 @@ fn optimize_array_spread_parameter(
                 prereqs.push(statement);
             }
         } else {
-            let param_id = temp_id("param");
+            let param_id = temp_id(name_from_type(state, name, "param"));
             parameters.push(AnyIdentifier::Temporary(param_id.clone()));
             let param_id = Expr::TemporaryIdentifier(param_id);
             if let Some(initializer) = binding_element.initializer() {
@@ -98,6 +100,7 @@ pub fn transform_parameters(state: &mut TransformState<'_>, node: P<Node>) -> Tr
     let mut parameters: Vec<AnyIdentifier> = Vec::new();
     let mut statements: Vec<Stmt> = Vec::new();
     let mut has_dot_dot_dot = false;
+    let mut declared = Vec::new();
 
     if is_method(state, node) {
         parameters.push(as_any_identifier(globals::self_()));
@@ -121,7 +124,7 @@ pub fn transform_parameters(state: &mut TransformState<'_>, node: P<Node>) -> Tr
         let param_id: Expr = if name.kind() == Kind::Identifier {
             transform_identifier_defined(state, name)
         } else {
-            Expr::TemporaryIdentifier(temp_id("param"))
+            Expr::TemporaryIdentifier(temp_id(name_from_type(state, name, "param")))
         };
 
         if is_rest && is_only_passed_on(state, node, name) {
@@ -137,6 +140,7 @@ pub fn transform_parameters(state: &mut TransformState<'_>, node: P<Node>) -> Tr
                 Some(create::array(vec![create::var_args()])),
             ));
         } else {
+            declared.push((parameters.len(), parameter));
             parameters.push(as_any_identifier(param_id.clone()));
         }
 
@@ -156,5 +160,6 @@ pub fn transform_parameters(state: &mut TransformState<'_>, node: P<Node>) -> Tr
         }
     }
 
+    add_parameter_types(state, node, &mut parameters, &declared);
     TransformedParameters { parameters, statements, has_dot_dot_dot }
 }

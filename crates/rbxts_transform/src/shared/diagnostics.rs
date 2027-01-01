@@ -486,6 +486,15 @@ pub mod errors {
         ];
         at_node(node, named_message("no_package_import_without_scope", &lines), Category::Error)
     }
+
+    /// rbxts-rs: `/** @native */` above something that is no function, which Luau's `@native` can't stand in front of.
+    pub fn native_without_function(file: P<SourceFile>, place: TextRange, advice: &str) -> P<Diagnostic> {
+        let message = named_message(
+            "native_without_function",
+            &["`@native` is for a function, and there is none right below it.".to_owned(), suggestion(advice)],
+        );
+        new_diagnostic(Some(file), place, message, &[])
+    }
 }
 
 /// `warnings`

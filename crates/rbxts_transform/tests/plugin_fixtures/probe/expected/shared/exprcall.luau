@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/exprcall.ts
 -- an expression-kind hook compiles its own call (or `new`); the call plugins still claim it, inside
 local a = exprWrap(wrap(probeExprSelf(sideEffect())))
 local b = exprWrap(wrap(probeExprInOrder(1)))

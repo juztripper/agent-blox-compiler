@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/nothingReturned.ts
 -- A function that ends without `return` gives no value, not `nil`, which Luau's functions count: `table.insert(a, f())`
 -- failed when an assertion hid it.
 local function some(x)

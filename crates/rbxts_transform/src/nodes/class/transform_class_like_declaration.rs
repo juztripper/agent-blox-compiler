@@ -14,8 +14,8 @@
 
 use rbxts_luau::evaluation::node::{LuauNode, for_each_child};
 use rbxts_luau::{
-    AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, MapField, MethodDeclaration, Stmt, create,
-    globals,
+    AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, Facts, FunctionExpression, MapField,
+    MethodDeclaration, Stmt, create, globals,
 };
 use tsrs_ast::{Kind, ModifierFlags, Node, Symbol, SymbolFlags};
 use tsrs_core::P;
@@ -230,6 +230,18 @@ fn get_field_values(class_name: &AnyIdentifier, constructor: &MethodDeclaration)
     Some(values)
 }
 
+/// `function Class.new(…)` that does the work of `constructor`, and is native if that is.
+fn create_new_instead_of(
+    constructor: &MethodDeclaration,
+    parameters: Vec<AnyIdentifier>,
+    class: Expr,
+    statements: Vec<Stmt>,
+) -> Stmt {
+    let (native, has_dot_dot_dot) = (constructor.native, constructor.has_dot_dot_dot);
+    let function = FunctionExpression { native, parameters, has_dot_dot_dot, statements, facts: Facts::default() };
+    create::named_function(false, create::property(class, "new"), function)
+}
+
 /// `Class.new` with the values of the fields, instead of a call of the constructor:
 ///
 /// ```lua
@@ -246,13 +258,7 @@ fn create_new_function_with_values(
     let mut statements = values.defaults;
     let instance = create::call(globals::setmetatable(), vec![Expr::Map(values.fields), class.clone()]);
     statements.push(create::return_stmt(instance));
-    create::function_declaration(
-        false,
-        create::property(class, "new"),
-        constructor.parameters.clone(),
-        constructor.has_dot_dot_dot,
-        statements,
-    )
+    create_new_instead_of(constructor, constructor.parameters.clone(), class, statements)
 }
 
 /// With this many fields or more, an instance starts as a table that has room for them.
@@ -301,20 +307,15 @@ fn can_be_in_new(class_name: &AnyIdentifier, constructor: &MethodDeclaration) ->
 /// ```
 fn create_new_function_with_body(
     class_name: &AnyIdentifier,
-    constructor: MethodDeclaration,
+    mut constructor: MethodDeclaration,
     fields: &[&'static str],
 ) -> Stmt {
     let class: Expr = class_name.clone().into();
     let mut statements = vec![create_instance(&class, fields)];
-    statements.extend(constructor.statements);
+    statements.append(&mut constructor.statements);
     statements.push(create::return_stmt(globals::self_()));
-    create::function_declaration(
-        false,
-        create::property(class, "new"),
-        constructor.parameters,
-        constructor.has_dot_dot_dot,
-        statements,
-    )
+    let parameters = std::mem::take(&mut constructor.parameters);
+    create_new_instead_of(&constructor, parameters, class, statements)
 }
 
 /// `Class.new`, for the lowered `constructor`:
@@ -338,6 +339,11 @@ fn create_new_function(class_name: &AnyIdentifier, constructor: &MethodDeclarati
         .map(|parameter| match parameter {
             AnyIdentifier::Identifier(id) if hides_class(parameter, class_name) => temp_id(id.name.as_str()).into(),
             _ => parameter.clone(),
+        })
+        // (it only passes them on)
+        .map(|mut parameter| {
+            parameter.facts_mut().set_parameter_type(None);
+            parameter
         })
         .collect();
     let mut arguments: Vec<Expr> = parameters.iter().cloned().map(Expr::from).collect();

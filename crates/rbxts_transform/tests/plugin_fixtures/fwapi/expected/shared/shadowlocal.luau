@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/shadowlocal.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- import_named per site: the user import reused where its name means the import, imported again as `u_1` where a
 -- block-scoped local, a catch clause's variable or a destructured local shadows it, where stock reuses the name, which

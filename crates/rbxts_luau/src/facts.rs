@@ -125,6 +125,7 @@ struct FactsExtra {
     binding: Option<BindingKey>,
     builtin: Option<Arc<Effects>>,
     call_effects: Option<Arc<Effects>>,
+    parameter_type: Option<Arc<str>>,
 }
 
 // Hashing only the flags is consistent with `Eq` (equal facts have equal flags); identifiers derive `Hash`.
@@ -236,6 +237,19 @@ impl Facts {
     /// `setCallEffects`
     pub fn set_call_effects(&mut self, effects: Arc<Effects>) {
         self.extra().call_effects = Some(effects);
+    }
+
+    /// rbxts-rs: the Luau type of this parameter, `{ Vector3 }`. The one fact that is rendered, where a function declares
+    /// the parameter.
+    pub fn parameter_type(&self) -> Option<&str> {
+        self.extra.as_ref()?.parameter_type.as_deref()
+    }
+
+    /// rbxts-rs: sets or removes [`Facts::parameter_type`].
+    pub fn set_parameter_type(&mut self, parameter_type: Option<Arc<str>>) {
+        if parameter_type.is_some() || self.extra.is_some() {
+            self.extra().parameter_type = parameter_type;
+        }
     }
 
     /// `copyValueFacts`: the primitive mark and call effects of `from`, added to `self`.

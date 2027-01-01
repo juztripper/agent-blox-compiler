@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/inheritance.ts
 -- extends, super calls, super methods, implicit constructors
 local Derived, ImplicitDerived, EmptyDerived, AbstractDerived, FromCall, Implementer, SuperIndexed
 local function useInheritance()

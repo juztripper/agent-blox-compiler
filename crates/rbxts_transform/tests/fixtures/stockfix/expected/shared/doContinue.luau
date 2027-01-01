@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/doContinue.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `continue` in a do/while jumped over the statements that the condition needs: the first loop never ended, and a
 -- script with the second one didn't load.

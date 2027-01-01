@@ -1,6 +1,6 @@
 --!native
 --!optimize 2
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/directives.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Licence of the game.
 -- Luau ignores a directive below the first code, and roblox-ts puts `local TS` above all of these but a leading one.

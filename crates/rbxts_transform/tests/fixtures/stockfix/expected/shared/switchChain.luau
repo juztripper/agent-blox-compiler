@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/switchChain.ts
 -- A switch whose clauses don't run into each other is an `if … elseif … else`.
 local Direction = setmetatable({
 	Up = 0,

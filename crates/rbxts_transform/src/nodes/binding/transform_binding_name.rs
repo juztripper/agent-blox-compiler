@@ -10,6 +10,7 @@ use crate::nodes::binding::transform_array_binding_pattern::transform_array_bind
 use crate::nodes::binding::transform_object_binding_pattern::transform_object_binding_pattern;
 use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::transform_initializer::transform_initializer;
+use crate::util::binding::name_from_type::name_from_type;
 
 /// `transformBindingName`: the identifier a binding name declares (a catch variable, a loop variable). A pattern
 /// binds a temporary instead, and its destructuring is pushed to `initializers`, after the default.
@@ -20,7 +21,11 @@ pub fn transform_binding_name(
     initializer: Option<P<Node>>,
 ) -> AnyIdentifier {
     let is_identifier = name.kind() == Kind::Identifier;
-    let id = if is_identifier { transform_identifier_defined(state, name) } else { temp_id_expr("binding") };
+    let id = if is_identifier {
+        transform_identifier_defined(state, name)
+    } else {
+        temp_id_expr(name_from_type(state, name, "binding"))
+    };
     if let Some(initializer) = initializer {
         initializers.push(transform_initializer(state, id.clone(), initializer));
     }

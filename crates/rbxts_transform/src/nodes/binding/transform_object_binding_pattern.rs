@@ -10,6 +10,8 @@ use crate::nodes::binding::transform_array_binding_pattern::transform_array_bind
 use crate::nodes::statements::transform_variable_statement::transform_variable;
 use crate::nodes::transform_initializer::transform_initializer;
 use crate::util::binding::create_object_rest::create_object_rest;
+use crate::util::binding::join_declarations::join_declarations;
+use crate::util::binding::name_from_type::name_from_type;
 use crate::util::binding::object_accessor::{ObjectAccess, object_accessor};
 use crate::util::validate_not_any::validate_not_any_type;
 
@@ -22,6 +24,7 @@ pub fn transform_object_binding_pattern(
     parent_id: Expr,
 ) {
     validate_not_any_type(state, binding_pattern);
+    let start = prereqs.statements.len();
     let mut keys: Vec<Expr> = Vec::new();
     let t = state.get_type(binding_pattern);
     for &element in binding_pattern.elements() {
@@ -52,7 +55,10 @@ pub fn transform_object_binding_pattern(
             let ObjectAccess { key, value } = object_accessor(state, prereqs, parent_id.clone(), t, prop);
             keys.push(key);
 
-            let id = prereqs.push_to_var(value, "binding");
+            // rbxts-rs: `_stats` for `{ stats: { hp } }`
+            let is_plain = prop.kind() == Kind::Identifier && rbxts_luau::is_valid_identifier(prop.text());
+            let otherwise = if is_plain { prop.text() } else { "binding" };
+            let id = prereqs.push_to_var(value, &name_from_type(state, name, otherwise));
             if let Some(initializer) = binding_element.initializer() {
                 let statement = transform_initializer(state, id.clone(), initializer);
                 prereqs.push(statement);
@@ -64,4 +70,5 @@ pub fn transform_object_binding_pattern(
             }
         }
     }
+    join_declarations(&mut prereqs.statements, start, &parent_id);
 }

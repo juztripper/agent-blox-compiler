@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/deco.ts
 -- a call inside a parenthesized decorator expression is an ordinary call (the decorator's expression is not a call)
 local P1 = setmetatable({}, {
 	__tostring = function()

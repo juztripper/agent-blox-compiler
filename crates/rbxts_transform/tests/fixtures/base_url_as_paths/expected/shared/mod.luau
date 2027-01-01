@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/mod.ts
 local m = 1
 return {
 	m = m,

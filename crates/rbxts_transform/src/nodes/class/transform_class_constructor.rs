@@ -15,6 +15,7 @@ use crate::nodes::transform_property_name::transform_property_name;
 use crate::nodes::transform_statement_list::{transform_ordered_statements, transform_statement_list};
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
+use crate::util::async_functions::assign_field;
 use crate::util::forward_rest::forward_rest;
 use crate::util::function_order::{declared_names, order_functions};
 use crate::util::get_declared_variables::get_declared_variables_from_binding_name;
@@ -48,11 +49,7 @@ fn transform_property_initializers(state: &mut TransformState<'_>, node: P<Node>
         let right = transform_expression(state, &mut right_prereqs, initializer);
         statements.extend(right_prereqs.statements);
 
-        statements.push(create::assignment(
-            create::computed_index(globals::self_(), index),
-            AssignmentOperator::Assign,
-            right,
-        ));
+        statements.extend(assign_field(globals::self_(), index, right));
     }
     statements
 }
@@ -79,6 +76,7 @@ pub fn transform_implicit_class_constructor(
     statements.extend(transform_property_initializers(state, node));
 
     MethodDeclaration {
+        native: false,
         expression: name.clone().into(),
         name: CONSTRUCTOR.to_owned(),
         parameters: Vec::new(),
@@ -253,6 +251,7 @@ pub fn transform_class_constructor(
     }
 
     MethodDeclaration {
+        native: state.native_functions.contains(&node),
         expression: name.clone().into(),
         name: CONSTRUCTOR.to_owned(),
         parameters,

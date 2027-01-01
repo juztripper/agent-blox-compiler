@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/classInstances.ts
 -- `new` takes the parameters of the constructor, and makes the instance with room for the fields that the constructors
 -- set. `or self` is only there for a constructor that returns a value.
 local Animal = setmetatable({}, {
@@ -149,8 +149,7 @@ function Point.new(_Point, _param, _param_1)
 	return self
 end
 function Point:constructor(Point, _param, _param_1)
-	local x = _param.x
-	local y = _param.y
+	local x, y = _param.x, _param.y
 	local z = _param_1[1]
 	self.sum = Point + x + y + z
 end

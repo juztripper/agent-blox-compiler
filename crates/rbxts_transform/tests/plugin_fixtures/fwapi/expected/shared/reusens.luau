@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/reusens.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- import_named reuses a user import as Flamework's TS transformer does (addFileImport): a namespace import is not
 -- reused (the plugin's import is a local of its own beside it)

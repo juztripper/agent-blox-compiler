@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/statements.ts
 -- Statements roblox-ts lowers outside its statement dispatch, offered to the statement hooks: a block body (`if`,
 -- loops, `case`, a static block), an `else if`, and a `declare` statement (which roblox-ts emits nothing for).
 print("probe: a declare statement")

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/generatorParameters.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Defaults, destructuring and rest parameters of a generator. roblox-ts evaluated them at the first `next()` instead of
 -- at the call, and wrote `{ ... }` into the inner function, where `...` doesn't exist: the module didn't load.
@@ -51,9 +51,8 @@ local function defaults()
 end
 local function destructured()
 	local function read(_param)
-		local a = _param.a
-		local _binding = _param.b
-		local c = _binding[1]
+		local a, _b = _param.a, _param.b
+		local c = _b[1]
 		return TS.makeGenerator(function(_yield)
 			_yield(a)
 			_yield(c)

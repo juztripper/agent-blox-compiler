@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/roblox.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Roblox types through linked packages (tests/fixtures.rs, `junction_roblox_types`): `node_modules`, `@rbxts` or
 -- each package linked from elsewhere compiles as a copied install. `expected/` is stock roblox-ts's output with a

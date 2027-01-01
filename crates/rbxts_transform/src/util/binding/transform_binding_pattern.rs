@@ -9,13 +9,19 @@ use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::nodes::binding::transform_array_binding_pattern::transform_array_binding_pattern;
 use crate::nodes::binding::transform_object_binding_pattern::transform_object_binding_pattern;
+use crate::util::binding::name_from_type::name_from_type;
 use crate::util::evaluation::effects::{effects_commute, get_effects, get_effects_of_statements};
 use crate::util::evaluation::substitute::substitute_stmts;
 
 /// `transformBindingPattern`: destructures `value` into `pattern`. `value` is captured in a local only when it is not
 /// an identifier the destructuring itself could change.
 pub fn transform_binding_pattern(state: &mut TransformState<'_>, prereqs: &mut Prereqs, pattern: P<Node>, value: Expr) {
-    let reference = temp_id("binding");
+    let name = name_from_type(state, pattern, "binding");
+    // (the name counts for how long a line gets)
+    let reference = temp_id(match &value {
+        Expr::Identifier(id) => id.name.clone(),
+        _ => name.clone(),
+    });
     let reference_id = reference.id;
     let mut body = Prereqs::new();
     if pattern.kind() == Kind::ArrayBindingPattern {
@@ -30,7 +36,7 @@ pub fn transform_binding_pattern(state: &mut TransformState<'_>, prereqs: &mut P
     {
         value
     } else {
-        prereqs.push_to_var(value, "binding")
+        prereqs.push_to_var(value, &name)
     };
     let mut replacements = FxHashMap::default();
     replacements.insert(reference_id, source);

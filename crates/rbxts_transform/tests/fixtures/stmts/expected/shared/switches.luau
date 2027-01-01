@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/switches.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Switch statements: roblox-ts tests' switch.spec.ts (without the cases that need arrays, objects, `new` or
 -- conditional expressions), plus hand-written cases.

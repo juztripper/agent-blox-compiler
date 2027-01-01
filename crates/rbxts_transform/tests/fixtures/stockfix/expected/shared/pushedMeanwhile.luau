@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/pushedMeanwhile.ts
 -- The list methods visit the values that the list has when they start. roblox-ts visited the ones that the callback adds,
 -- too, which could go on forever.
 local function forEach()

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/closing.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `finally` in a generator whose loop ends early, and in an async function that is cancelled. roblox-ts left both where
 -- they were, so what the `finally` was there for never happened.
@@ -257,7 +257,7 @@ local function throwing()
 end
 local function cancelled()
 	return logged(function()
-		local work = TS.async(function()
+		local function work()
 			TS.try(function()
 				TS.await(TS.Promise.delay(1))
 			end, function()
@@ -265,7 +265,8 @@ local function cancelled()
 			end, function()
 				table.insert(log, "finally")
 			end)
-		end)
+		end
+		local work = TS.async(work)
 		work():cancel()
 	end)
 end

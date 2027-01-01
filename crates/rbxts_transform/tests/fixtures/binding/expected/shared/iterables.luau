@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/iterables.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 local function values()
 	return TS.makeGenerator(function(_yield)
@@ -116,8 +116,7 @@ local function collections()
 		_consumed_2[_key_3] = true
 	end
 	local _binding = if _done_3 then nil else { _key_3, _value_1 }
-	local k0 = _binding[1]
-	local v0 = _binding[2]
+	local k0, v0 = _binding[1], _binding[2]
 	local _value_2
 	if not _done_3 then
 		local _value_3
@@ -217,8 +216,7 @@ local function iterators()
 	local _value_3 = { _binding_2() }
 	local _done_3 = _value_3[1] == nil
 	local _binding_3 = if _done_3 then nil else _value_3
-	local pk = _binding_3[1]
-	local pv = _binding_3[2]
+	local pk, pv = _binding_3[1], _binding_3[2]
 	local _binding_4 = ipairs({ 1, 2 })
 	local _value_4 = { _binding_4() }
 	local _done_4 = _value_4[1] == nil

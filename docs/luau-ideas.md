@@ -6,12 +6,11 @@ and measures how much longer our output takes. Measure in Roblox before you take
 
 | | worth | what to mind |
 | --- | --- | --- |
-| **Types of parameters that hold a `Vector3`, in files with `//!native`.** Without them Luau's native code expects numbers. | up to 2 times faster for vector arithmetic in native code, nothing elsewhere | Only `Vector3`, `number`, `boolean`, `string`, `buffer` and tables of these: a type that Luau misreads makes code slower |
+| **Types of other variables that hold a `Vector3`**, in native code: loop variables and locals that read `self` or a list of the module. Parameters have them. | as for parameters: up to 4 times faster for small vector functions, half the time for a loop over 100 projectiles | `local body: { position: Vector3 } = …` reads worse, and `self` can't have a type in `function Class:method()`. Check that Luau makes the same code, as for parameters |
 | **The values of the fields in the table that `new` makes, also for a class with `extends`.** | making an object of a subclass takes up to twice as long as by hand | The constructor of the base class can be in another file or package, and can call a method of the subclass before its fields are set |
 | **The constructor in `new`, also for a class that its file exports.** | one function less to read, and a fifth of the time where the constructor does more than to set fields | Only the whole program knows that nobody extends the class or passes it on, and a package never does. Changing that would compile every file again |
-| **Names of async functions in stack traces**: `local function load() … end`, then `load = TS.async(load)`. | stack traces | One more line for each, and the local is no constant any more |
-| **`_item` for `{ id }: Item`** instead of `_param`, and `local id, count = _item.id, _item.count` on one line. | looks only | A type without a name |
-| **The name of the source file in the first line** instead of the version of roblox-ts. | looks only | Tools that compare with roblox-ts skip the line |
+| **Types of parameters in a function with `0.5 * dt`.** Luau turns the operands around if it knows that `dt` is a number. | as above | Only a value with metamethods that TypeScript calls a number can tell, and the words of an error message. Until then: write `dt * 0.5` |
+| **Names of async functions in object literals and arguments.** | stack traces | The function has to move before the object |
 | **`list.filter(f).isEmpty()` that stops at the first match.** | depends on the list | The callback must have no effects. Until then: `!list.some(f)` |
 | **`a // b` for `math.floor(a / b)`.** | looks only, a fifth of the time of this operation | Numbers only |
 

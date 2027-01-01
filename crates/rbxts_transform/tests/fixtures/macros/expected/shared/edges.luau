@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/edges.ts
 -- macros in optional chains, chained macros, macro values as operands, element access calls
 local function optional(maybeArr, maybeMap)
 	if maybeArr then

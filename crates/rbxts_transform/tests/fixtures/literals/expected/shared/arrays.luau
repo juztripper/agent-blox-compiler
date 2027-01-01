@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/arrays.ts
 -- Hand-written literals fixture: array literals and array spread.
 local simple = { 1, 2, 3 }
 local empty = {}

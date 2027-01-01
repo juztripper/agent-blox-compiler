@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/lib/thing.ts
 -- functions before variables: TypeScript 5 lists exported functions first, TypeScript 7 in source order
 local function getThing()
 	return {

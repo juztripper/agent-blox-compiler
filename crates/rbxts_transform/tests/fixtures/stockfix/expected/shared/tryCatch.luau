@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/tryCatch.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `try` without a `finally` is a `pcall`, and its `catch` an `if` after it. What can go wrong: which way out of the block
 -- was meant, whether `undefined` was returned or nothing, and names, because the `pcall` declares the variable of the
@@ -298,9 +298,8 @@ local function patterns()
 	end)
 	if not _success then
 		local e = _error
-		local a = e.a
-		local _binding = e.b
-		local first = _binding[1]
+		local a, _b = e.a, e.b
+		local first = _b[1]
 		return {
 			a = a,
 			first = first,
@@ -330,7 +329,7 @@ local function tuple(x)
 	local first, second, third = pair()
 	return { first, second == nil, third == nil, select("#", pair()) }
 end
-local inAsync = TS.async(function(x)
+local function inAsync(x)
 	local _success, _result = pcall(function()
 		TS.await(TS.Promise.delay(0))
 		if x == 1 then
@@ -344,7 +343,8 @@ local inAsync = TS.async(function(x)
 		return e
 	end
 	return _result
-end)
+end
+local inAsync = TS.async(inAsync)
 local function inGenerator()
 	local function numbers()
 		return TS.makeGenerator(function(_yield)

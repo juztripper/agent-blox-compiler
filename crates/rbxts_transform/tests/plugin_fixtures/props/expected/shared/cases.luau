@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/cases.ts
 -- Every type the probes list, one alias each.
 -- bases in two files: own members, then each base's in the order of `extends`, whatever the files' order:
 -- `own, s2, s1, f2, f1`. (TypeScript 7.1.0-beta sorted by position without comparing files, and took `First`'s

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/constFunctions.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `const f = () => …` is a `local function f`: it has a name in stack traces, and calls itself without a declaration
 -- before it.

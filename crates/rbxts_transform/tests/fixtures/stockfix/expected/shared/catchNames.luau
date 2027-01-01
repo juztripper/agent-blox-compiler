@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/catchNames.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A catch variable whose name Luau keeps for itself, or that hides a global the compiled code calls. roblox-ts wrote
 -- the name as it was: `throw error` called the caught value, and `catch (end)` crashed the compiler.

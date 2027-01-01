@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/luauTuples.ts
 -- Luau code whose typings say that it returns, or takes from a callback, one value or several (jecs, charm, vide, sift):
 -- roblox-ts 3.0.0 compiled these, its master refuses them.
 local function severalResults()

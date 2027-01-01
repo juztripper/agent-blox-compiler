@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use rbxts_luau::{AssignmentOperator, Expr, Stmt, create};
+use rbxts_luau::{Expr, FunctionExpression, Stmt, create};
 use tsrs_ast::{ModifierFlags, Node};
 use tsrs_core::P;
 
-use crate::classes::prereqs::as_any_identifier;
 use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::transform_parameters::{TransformedParameters, transform_parameters};
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::diagnostics::errors;
+use crate::util::async_functions::declare_async_function;
 use crate::util::evaluation::effects::get_function_effects;
 use crate::util::forward_rest::forward_rest;
 use crate::util::traversal::has_syntactic_modifier;
@@ -59,15 +59,14 @@ pub fn transform_function_declaration(state: &mut TransformState<'_>, node: P<No
         state.add_diagnostic(errors::no_async_generator_functions(node));
     }
 
+    // (a generator's code is in the function that it makes)
+    let native = !is_generator && state.native_functions.contains(&node);
+    let function = FunctionExpression { native, parameters, has_dot_dot_dot, statements, facts: Default::default() };
     if is_async {
         let callee = state.ts(node, "async");
-        let right = create::call(callee, vec![create::function(parameters, has_dot_dot_dot, statements)]);
-        if localize {
-            vec![create::local(as_any_identifier(name), Some(right))]
-        } else {
-            vec![create::assignment(name, AssignmentOperator::Assign, right)]
-        }
+        let value = create::call(callee, vec![Expr::Function(Box::new(function))]);
+        declare_async_function(name, value, localize, false).expect("it is an async function").into()
     } else {
-        vec![create::function_declaration(localize, name, parameters, has_dot_dot_dot, statements)]
+        vec![create::named_function(localize, name, function)]
     }
 }

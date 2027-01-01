@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/collections.ts
 -- ReadonlySet, Set, ReadonlyMap and Map macros, and the constructor macros
 local function sets(set, ro, key)
 	local _exp = next(ro) == nil

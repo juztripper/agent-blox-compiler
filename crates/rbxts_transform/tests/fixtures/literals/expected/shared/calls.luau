@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/calls.ts
 -- Hand-written literals fixture: spread in call arguments.
 take(unpack(arr))
 take(1, 2, unpack(arr))

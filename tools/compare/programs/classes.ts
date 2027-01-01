@@ -874,3 +874,90 @@ export class O{ m(){return 100} }
 
 //@ super by the name of the base class: classes in classes
 class A{ m(){return 1} } class P{ m(){return 100} } class B extends A{ m(){ class In extends P{ k=super.m(); m(){return super.m()+1} } const E=class extends P{ m(){return super.m()+2} }; return super.m()+new In().m()+new In().k+new E().m() } } print(new B().m()); abstract class S<T>{ constructor(protected v:T){} m():T{return this.v} } class D extends S<number>{ m(){return super.m()*2} } print(new D(4).m());
+
+//@ private helpers in callbacks that stand in their loop
+interface Item { id: string; count: number; at: { x: number; y: number } }
+class Grid {
+	readonly cells = new Map<string, Item[]>();
+	private keyOf(x: number, y: number) { return `${math.floor(x / 10)}:${math.floor(y / 10)}`; }
+	private isGood({ id, count }: Item) { return id !== "" && count > 0; }
+	private sum(...values: number[]) { return values.reduce((a, b) => a + b, 0); }
+	private forward(...values: number[]) { return this.sum(...values); }
+	private static weight({ count, at: { x, y } }: Item) { return count * (x + y); }
+	add(items: readonly Item[]) {
+		items.forEach((item) => {
+			if (!this.isGood(item)) return;
+			const key = this.keyOf(item.at.x, item.at.y);
+			const list = this.cells.get(key) ?? [];
+			list.push(item);
+			this.cells.set(key, list);
+		});
+		return items.filter((item) => this.isGood(item)).map(({ id, at: { x, y } }) => `${id}@${this.keyOf(x, y)}`);
+	}
+	total(items: readonly Item[]) { return items.reduce((sum, item) => this.forward(sum, item.count, Grid.weight(item)), 0); }
+	keys(items: readonly Item[]) { return new Set(items.map((item) => this.keyOf(item.at.x, item.at.y))); }
+	byKey(items: readonly Item[]) { return new Map(items.map((item) => [this.keyOf(item.at.x, item.at.y), this.forward(item.count, 1)])); }
+}
+const items: Item[] = [{ id: "a", count: 1, at: { x: 1, y: 2 } }, { id: "", count: 5, at: { x: 15, y: 2 } }, { id: "c", count: 2, at: { x: 25, y: 31 } }];
+const g = new Grid();
+print(g.add(items).join(), g.total(items), g.keys(items).size(), g.keys(items).has("2:3"), g.byKey(items).get("1:0"));
+print(g.cells.size());
+
+//@ private helpers that add to the list
+//= fixed: list methods visit what the list had at the start
+class Queue {
+	constructor(readonly items: number[]) {}
+	private also(items: number[], x: number) { if (items.size() < 9) items.push(x + 10); return x * 2; }
+	private check(x: number) { return x > 1; }
+	run() { return this.items.map((x) => this.also(this.items, x)).join(); }
+	some() { return this.items.filter((x) => this.check(x)).size(); }
+}
+const q = new Queue([1, 2, 3]);
+print(q.run(), q.items.size(), q.some());
+
+//@ constructors with a rest that they pass on
+class Base { n: number; constructor(...values: number[]) { this.n = values.size(); } }
+const count = (...v: number[]) => v.size();
+class One { total = 0; n; constructor(readonly name: string, ...values: number[]) { this.n = count(...values); this.total += this.n; } }
+class Two { total = 0; n; constructor(...values: number[]) { this.n = count(...values); values.forEach((v) => (this.total += v)); } }
+class Three extends Base { m = this.n + 1; constructor(...values: number[]) { super(...values); } }
+class Four { calls: number[] = []; constructor(listeners: Array<(...n: number[]) => number>, ...values: number[]) { listeners.forEach((l) => this.calls.push(l(...values))); } }
+print(new One("a", 1, 2, 3).total, new Two(4, 5).total, new Two(1).n, new Three(1, 2).m, new Four([count, (a, b) => a * b], 3, 4).calls.join());
+
+//@ a subclass of a class with another type replaces a private method
+class A { private step(n: number) { return n + 1; } run() { return this.step(1); } }
+const Hidden = A as unknown as new () => { run(): number };
+class B extends Hidden { step(n: number) { return n + 100; } }
+class C extends (A as unknown as new () => { run(): number }) { step(n: number) { return n + 200; } }
+function mix(K: new () => { run(): number }) { return class extends K { step(n: number) { return n + 300; } }; }
+print(new A().run(), new B().run(), new C().run(), new (mix(Hidden))().run());
+
+//@ a subclass in another module of a class with another type replaces a private method
+import { Hidden, A } from "./other";
+import * as other from "./other";
+class B extends Hidden { step(n: number) { return n + 100; } }
+class C extends other.Hidden { step(n: number) { return n + 200; } }
+print(new A().run(), new B().run(), new C().run());
+//@@ other
+export class A { private step(n: number) { return n + 1; } run() { return this.step(1); } }
+export const Hidden = A as unknown as new () => { run(): number };
+
+//@ native helpers
+interface Body { position: { x: number }; speed: number }
+class Sim {
+	/** Moves one.
+	 * @native */
+	private step({ position, speed }: Body, dt: number) { return position.x + speed * dt; }
+	/** @native */
+	private static clamp(x: number) { return math.clamp(x, 0, 10); }
+	/** @native */
+	private total(...n: number[]) { return this.add(...n); }
+	private add(...n: number[]) { let s = 0; for (const x of n) s += x; return s; }
+	run(list: Body[]) { return list.map((b) => Sim.clamp(this.step(b, 2))).join() + this.total(1, 2); }
+}
+print(new Sim().run([{ position: { x: 1 }, speed: 2 }, { position: { x: 9 }, speed: 2 }]));
+class P { x; /** @native */ constructor(x: number, readonly y = x * 2) { this.x = x; } }
+class Q { x; l: number[] = []; /** @native */ constructor(x: number) { this.x = x; for (let i = 0; i < x; i++) this.l.push(i * x); } }
+export class R { x; /** @native */ constructor(x: number) { this.x = x * 2; } }
+export class T { x; l: number[] = []; /** @native */ constructor(x: number) { this.x = x; this.l.push(x); } }
+print(new P(1).y, new Q(3).l.join(), new R(2).x, new T(2).l.join());

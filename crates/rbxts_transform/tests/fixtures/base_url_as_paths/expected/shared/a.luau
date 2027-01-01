@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/a.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `baseUrl` (tests/fixtures.rs, `base_url`): a name only `baseUrl` resolves, a `paths` pattern whose substitution is
 -- relative to `baseUrl`, and a declaration that names a type of a module it does not import.

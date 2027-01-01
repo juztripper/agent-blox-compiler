@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/baseNames.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `super` is the base class by its own name, unless that name means something else in the class or can change.
 local Other = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "baseNamesOther").Other

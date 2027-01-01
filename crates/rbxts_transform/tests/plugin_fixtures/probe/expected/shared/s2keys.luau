@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/s2keys.ts
 -- property_key: every access whose receiver has `__probeKey`, in every position
 local r1 = keyed.k_a
 local r2 = keyed.k_b

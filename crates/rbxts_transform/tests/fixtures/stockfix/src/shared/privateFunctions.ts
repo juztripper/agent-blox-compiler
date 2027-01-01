@@ -48,17 +48,17 @@ export function kinds() {
 		private pick<U>(items: U[], index = 0) {
 			return items[index];
 		}
-		private count(text: string): number;
-		private count(...texts: string[]): number;
-		private count(...texts: string[]) {
+		private countTexts(text: string): number;
+		private countTexts(...texts: string[]): number;
+		private countTexts(...texts: string[]) {
 			return texts.size();
 		}
 		private factorial(n: number): number {
 			return n < 2 ? 1 : n * this.factorial(n - 1);
 		}
 		all() {
-			const counts = ["a", "b"].map((text) => this.count(text));
-			return [this.pick(this.items), this.first, counts.size(), this.count("a", "b"), this.factorial(4)] as const;
+			const counts = ["a", "b"].map((text) => this.countTexts(text));
+			return [this.pick(this.items), this.first, counts.size(), this.countTexts("a", "b"), this.factorial(4)] as const;
 		}
 	}
 	return [Kinds.half(4), Kinds.quarter, ...new Kinds(["x"]).all()];

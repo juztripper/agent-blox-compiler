@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/fieldScope.ts
 -- The initializers of a class's properties are written into its constructor, where they read a parameter or a local of
 -- the constructor instead of the variable around the class that has the same name.
 local name = "outer"
@@ -91,9 +91,8 @@ local function patterns()
 		return self
 	end
 	function Item:constructor(_param, ...)
-		local _name = _param.name
-		local _binding = _param.list
-		local _size = _binding[1]
+		local _name, _list = _param.name, _param.list
+		local _size = _list[1]
 		local rest = { ... }
 		self.all = { name, `{size}` }
 		self.counts = { #_name, _size, #rest }

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/enumNonFinite.ts
 -- Enum values that are not finite numbers. rbxts-rs writes infinities as `math.huge` (and NaN as `0 / 0`); stock
 -- roblox-ts writes `Infinity`, an undefined global in Luau (a known, accepted deviation), and overflows its stack on
 -- a NaN member (`luau.number(NaN)` recurses), so NaN is left out here.

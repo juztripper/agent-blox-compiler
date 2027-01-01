@@ -178,7 +178,13 @@ pub fn if_expr(condition: Expr, expression: Expr, alternative: Expr) -> Expr {
 
 /// `function(parameters[, ...]) statements end`
 pub fn function(parameters: Vec<AnyIdentifier>, has_dot_dot_dot: bool, statements: Vec<Stmt>) -> Expr {
-    Expr::Function(Box::new(FunctionExpression { parameters, has_dot_dot_dot, statements, facts: Facts::default() }))
+    Expr::Function(Box::new(FunctionExpression {
+        native: false,
+        parameters,
+        has_dot_dot_dot,
+        statements,
+        facts: Facts::default(),
+    }))
 }
 
 /// `...`
@@ -258,7 +264,47 @@ pub fn function_declaration(
     has_dot_dot_dot: bool,
     statements: Vec<Stmt>,
 ) -> Stmt {
-    Stmt::FunctionDeclaration(Box::new(FunctionDeclaration { localize, name, parameters, has_dot_dot_dot, statements }))
+    Stmt::FunctionDeclaration(Box::new(FunctionDeclaration {
+        native: false,
+        localize,
+        name,
+        parameters,
+        has_dot_dot_dot,
+        statements,
+    }))
+}
+
+/// `[local ]function name(…) … end` with what `function` is.
+pub fn named_function(localize: bool, name: Expr, function: FunctionExpression) -> Stmt {
+    let FunctionExpression { native, parameters, has_dot_dot_dot, statements, facts: _ } = function;
+    Stmt::FunctionDeclaration(Box::new(FunctionDeclaration {
+        native,
+        localize,
+        name,
+        parameters,
+        has_dot_dot_dot,
+        statements,
+    }))
+}
+
+/// `function expression:name(…) … end` with what `function` is, whose parameters don't have `self`.
+pub fn method(expression: Expr, name: impl Into<String>, function: FunctionExpression) -> Stmt {
+    let FunctionExpression { native, parameters, has_dot_dot_dot, statements, facts: _ } = function;
+    Stmt::MethodDeclaration(Box::new(MethodDeclaration {
+        native,
+        expression,
+        name: name.into(),
+        parameters,
+        has_dot_dot_dot,
+        statements,
+    }))
+}
+
+/// Puts `@native` before a function.
+pub fn set_native(function: &mut Expr, native: bool) {
+    if let Expr::Function(function) = function {
+        function.native = native;
+    }
 }
 
 /// `function expression:name(parameters) statements end`
@@ -270,6 +316,7 @@ pub fn method_declaration(
     statements: Vec<Stmt>,
 ) -> Stmt {
     Stmt::MethodDeclaration(Box::new(MethodDeclaration {
+        native: false,
         expression,
         name: name.into(),
         parameters,

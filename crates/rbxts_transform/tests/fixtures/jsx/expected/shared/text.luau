@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/text.tsx
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- Hand-written JSX fixture: JSX text, its whitespace rule and HTML entities.
 local React = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "react")

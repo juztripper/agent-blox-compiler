@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/taggedTemplates.ts
 -- Tagged templates pass the tag the cooked strings. roblox-ts wrote the cooked text into the Luau source as it is:
 -- a backslash became an escape, a leading newline was dropped by a long bracket, and an invalid escape (whose
 -- cooked string is undefined) gave invalid Luau.

@@ -1,6 +1,6 @@
 //! `nodes/class/transformPropertyDeclaration.ts`
 
-use rbxts_luau::{AnyIdentifier, AssignmentOperator, Stmt, create};
+use rbxts_luau::{AnyIdentifier, Stmt};
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
@@ -9,6 +9,7 @@ use crate::classes::transform_state::TransformState;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::transform_property_name::transform_property_name;
 use crate::shared::diagnostics::errors;
+use crate::util::async_functions::assign_field;
 
 /// `transformPropertyDeclaration`: `Class[name] = initializer` for a static property (instance properties are set
 /// in the constructor).
@@ -32,5 +33,5 @@ pub fn transform_property_declaration(
 
     let index = transform_property_name(state, prereqs, name_node);
     let right = transform_expression(state, prereqs, initializer);
-    vec![create::assignment(create::computed_index(name.clone().into(), index), AssignmentOperator::Assign, right)]
+    assign_field(name.clone().into(), index, right)
 }

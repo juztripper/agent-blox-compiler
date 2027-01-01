@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/basics.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- classes without inheritance: fields, parameter properties, methods, statics
 local NoConstructor, Empty, Shape, WithCallbacks
@@ -56,9 +56,10 @@ end
 Point[10] = function(self)
 	return 10
 end
-Point.later = TS.async(function(self)
+function Point:later()
 	print("later")
-end)
+end
+Point.later = TS.async(Point.later)
 function Point:overloaded(a)
 	return a
 end

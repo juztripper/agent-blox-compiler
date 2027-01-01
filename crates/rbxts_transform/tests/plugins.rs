@@ -745,7 +745,7 @@ fn a_hoist_of_what_its_statement_declares_is_refused() {
     let file = report.files.iter().find(|f| f.file_name.ends_with("hoists.ts")).unwrap();
     assert_eq!(
         file.luau.as_deref().unwrap(),
-        "-- Compiled with roblox-ts v3.0.0\n\
+        "-- Compiled from src/shared/hoists.ts\n\
          local top = mk()\nlocal _hoisted = top\nlocal fine1 = _hoisted\n\
          local _hoisted_1 = sideEffect()\nlocal _hoisted_2 = { _hoisted_1 }\nlocal fine2 = _hoisted_2\n\
          local _spilled = function()\n\tlocal inner = mk()\n\treturn nx or inner\nend\nlocal fine3 = _spilled\n\
@@ -1184,7 +1184,7 @@ export {};
     let file = report.files.iter().find(|f| f.file_name.ends_with("parens.ts")).unwrap();
     assert_eq!(
         file.luau.as_deref().unwrap(),
-        "-- Compiled with roblox-ts v3.0.0\ndo\n\tif maybe then\n\t\tmaybe:f()\n\tend\n\
+        "-- Compiled from src/shared/parens.ts\ndo\n\tif maybe then\n\t\tmaybe:f()\n\tend\n\
          \twhile true do\n\t\tbreak\n\tend\nend\nreturn nil\n"
     );
 }

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/reusenamed.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- import_named reuses a named import of the same specifier, also under another local name
 local _impa = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "impa")

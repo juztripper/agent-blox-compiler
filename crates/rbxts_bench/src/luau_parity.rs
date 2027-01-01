@@ -286,6 +286,7 @@ fn statement(v: &Value) -> R<Stmt> {
             statements: block("statements")?,
         })),
         "FunctionDeclaration" => Stmt::FunctionDeclaration(Box::new(FunctionDeclaration {
+            native: false,
             localize: bool_field(v, "localize")?,
             name: expr(field(v, "name")?)?,
             parameters: any_identifiers(array(v, "parameters")?.iter().collect())?,
@@ -293,6 +294,7 @@ fn statement(v: &Value) -> R<Stmt> {
             statements: block("statements")?,
         })),
         "MethodDeclaration" => Stmt::MethodDeclaration(Box::new(MethodDeclaration {
+            native: false,
             expression: expr(field(v, "expression")?)?,
             name: str_field(v, "name")?,
             parameters: any_identifiers(array(v, "parameters")?.iter().collect())?,
@@ -384,6 +386,7 @@ fn expr(v: &Value) -> R<Expr> {
         }),
         "VarArgsLiteral" => Expr::VarArgs,
         "FunctionExpression" => Expr::Function(Box::new(FunctionExpression {
+            native: false,
             parameters: any_identifiers(array(v, "parameters")?.iter().collect())?,
             has_dot_dot_dot: bool_field(v, "hasDotDotDot")?,
             statements: statements(field(v, "statements")?)?,

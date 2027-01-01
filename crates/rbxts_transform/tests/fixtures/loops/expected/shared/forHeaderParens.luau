@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/forHeaderParens.ts
 -- Parenthesized expressions in a `for` header's initializer and incrementor (roblox-ts lowers them without the
 -- expression statement's `skipDownwards`). An unused optional chain or a value-less macro call there is no value:
 -- stock roblox-ts crashes on it ("Cannot render None"); rbxts-rs drops it like the same statement without parentheses.

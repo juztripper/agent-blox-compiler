@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/chainmore.ts
 -- More of the outer offer (`calls_chain_outer`): a call TypeScript counts in an optional chain that roblox-ts's
 -- `flattenOptionalChain` cuts at a `!`; a `Callee::Method` replacement, with and without the call's own `?.`; and a
 -- send as Flamework's networking makes it, which reads the chain's base, runs the arguments, then reads the receiver

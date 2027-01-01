@@ -36,6 +36,12 @@ pub fn check_directives(state: &mut TransformState<'_>, leading: &[Stmt]) {
     comments.sort_by_key(|(place, _)| place.pos().source_offset());
     comments.dedup_by_key(|(place, _)| place.pos().source_offset());
     for (place, text) in comments {
+        if text.trim() == "@native" {
+            let reason = "`@native` in a comment with `//` does nothing.";
+            let advice = "Write `/** @native */` above the function.";
+            state.add_diagnostic(warnings::directive_ignored(state.source_file, place, reason, advice));
+            continue;
+        }
         let words: Vec<&str> = text.split_whitespace().collect();
         // `!native`, or `! native`; more words than a directive takes are prose
         let (name, arguments) = match words[..] {

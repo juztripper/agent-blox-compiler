@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/shadow.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 local impl_1 = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "runtime").impl
 local _runtime = TS.import(script, game:GetService("ReplicatedStorage"), "shared", "runtime")

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/defaultClass.ts
 -- an anonymous default-exported class
 local default = setmetatable({}, {
 	__tostring = function()

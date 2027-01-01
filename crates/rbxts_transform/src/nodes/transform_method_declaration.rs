@@ -1,7 +1,7 @@
 //! `nodes/transformMethodDeclaration.ts`: a method of an object literal or a class, added to the table `ptr` points
 //! at.
 
-use rbxts_luau::{Expr, Stmt, create};
+use rbxts_luau::{Expr, FunctionExpression, Stmt, create};
 use tsrs_ast::{Kind, ModifierFlags, Node};
 use tsrs_core::P;
 
@@ -11,6 +11,7 @@ use crate::nodes::transform_parameters::{TransformedParameters, transform_parame
 use crate::nodes::transform_property_name::transform_property_name;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::diagnostics::errors;
+use crate::util::async_functions::assign_field;
 use crate::util::forward_rest::forward_rest;
 use crate::util::is_method::is_method;
 use crate::util::pointer::{Pointer, assign_to_map_pointer};
@@ -53,7 +54,10 @@ pub fn transform_method_declaration(
 
     // rbxts-rs: a private method that doesn't use `this` (`util::private_functions`)
     if let Some(id) = private_function {
-        return vec![create::function_declaration(true, id.into(), parameters, has_dot_dot_dot, statements)];
+        let native = state.native_functions.contains(&node);
+        let function =
+            FunctionExpression { native, parameters, has_dot_dot_dot, statements, facts: Default::default() };
+        return vec![create::named_function(true, id.into(), function)];
     }
 
     let mut name = transform_property_name(state, prereqs, name_node);
@@ -72,6 +76,11 @@ pub fn transform_method_declaration(
         state.add_diagnostic(errors::no_async_generator_functions(node));
     }
 
+    // (a generator's code is in the function that it makes)
+    let native = !is_generator && state.native_functions.contains(&node);
+    let mut function =
+        FunctionExpression { native, parameters, has_dot_dot_dot, statements, facts: Default::default() };
+
     // can we use `function class:name() end`?
     if !is_async
         && !matches!(ptr.value, Expr::Map(_))
@@ -79,31 +88,24 @@ pub fn transform_method_declaration(
         && rbxts_luau::is_valid_identifier(&literal.value)
     {
         if is_method(state, node) {
-            parameters.remove(0); // remove `self`
-            result.push(create::method_declaration(
-                ptr.value.clone(),
-                literal.value.clone(),
-                parameters,
-                has_dot_dot_dot,
-                statements,
-            ));
+            function.parameters.remove(0); // remove `self`
+            result.push(create::method(ptr.value.clone(), literal.value.clone(), function));
         } else {
-            result.push(create::function_declaration(
-                false,
-                create::property(ptr.value.clone(), literal.value.clone()),
-                parameters,
-                has_dot_dot_dot,
-                statements,
-            ));
+            let target = create::property(ptr.value.clone(), literal.value.clone());
+            result.push(create::named_function(false, target, function));
         }
         return result;
     }
 
-    let mut expression = create::function(parameters, has_dot_dot_dot, statements);
+    let mut expression = Expr::Function(Box::new(function));
 
     if is_async {
         let callee = state.ts(node, "async");
         expression = create::call(callee, vec![expression]);
+        if !matches!(ptr.value, Expr::Map(_)) && matches!(name, Expr::String(_)) {
+            result.extend(assign_field(ptr.value.clone(), name, expression));
+            return result;
+        }
     }
 
     // we have to use `class[name] = function()`

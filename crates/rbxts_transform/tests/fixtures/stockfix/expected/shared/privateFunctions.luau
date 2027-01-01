@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/privateFunctions.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- A private method that doesn't use `this` is a `local function` in front of the methods of its class, which Luau can
 -- inline. It stays a method where something else than a call names it.
@@ -54,7 +54,7 @@ local function kinds()
 		end
 		return items[index + 1]
 	end
-	local function count(...)
+	local function countTexts(...)
 		local texts = { ... }
 		return #texts
 	end
@@ -75,10 +75,10 @@ local function kinds()
 		-- ▼ ReadonlyArray.map ▼
 		local counts = table.create(#_exp)
 		for _k, text in _exp do
-			counts[_k] = count(text)
+			counts[_k] = countTexts(text)
 		end
 		-- ▲ ReadonlyArray.map ▲
-		return { pick(self.items), self.first, #counts, count("a", "b"), factorial(4) }
+		return { pick(self.items), self.first, #counts, countTexts("a", "b"), factorial(4) }
 	end
 	Kinds.quarter = divide(1, 4)
 	local _array = { Kinds:half(4), Kinds.quarter }

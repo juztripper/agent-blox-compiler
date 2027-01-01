@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/order.ts
 -- Export order (tests/fixtures.rs, `export_order`): TypeScript 5 binds a block's function declarations first, so the
 -- export table lists the exported functions first, then the other exports in source order; TypeScript 7's API sorts
 -- them in source order.

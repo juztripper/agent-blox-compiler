@@ -382,3 +382,40 @@ print([1 + n, bump(), 2 * n, n].join(), { a: 1 + o.n, b: up(), c: 3 + o.n }.a); 
 let k = 1; class Sum { total = 0; add(a: number, b: number, c: number) { this.total += a * 100 + b * 10 + c; return this; } }
 let sum = new Sum(); const other = new Sum(); print(sum.add(1 + k, (k += 1), 5 - k).add(k, 2 * k, k++).total);
 print(sum.add(1, ((sum = other), 2), 3).total, other.total, sum === other);
+//@ patterns read in order
+interface Item { id: string; count?: number; stats: { hp: number; armor?: number } }
+const item: Item = { id: "a", stats: { hp: 1 } };
+const change = () => { item.stats = { hp: 9, armor: 8 }; return 2; };
+function use({ id, count = change(), stats: { hp, armor = hp } }: Item, [first, second]: [number, number]) { print(id, count, hp, armor, first, second); }
+use(item, [1, 2]);
+const { stats: { hp, armor }, id, ...rest } = item;
+print(hp, armor, id, next(rest)[0]);
+for (const { id, stats: { hp: _item } } of [item]) print(id, _item);
+//@ async functions of every kind
+const mark = (value: string) => <T extends object>(target: T, key: string) => print(value, key);
+const early = () => later(1);
+async function later(value: number): Promise<number> { return value > 3 ? value : later(value + 1); }
+const list = [1, 2].map(value => { const each = async () => value; return each; });
+class Base { async load(value: number) { return `base ${value}`; } }
+class Loader extends Base {
+	count = 1;
+	readonly field = async (value: number) => value + this.count;
+	static fixed = async () => "fixed";
+	@mark("load") async load(value: number) { return `${await super.load(value)} loader`; }
+	static async make() { return new this(); }
+}
+(async () => {
+	print(await early(), await list[1](), await Loader.fixed());
+	const loader = await Loader.make();
+	print(await loader.load(1), await loader.field(5));
+	const read = async ({ count }: Loader) => count;
+	print(await read(loader));
+})();
+//@ native functions
+/** @native */
+const step = (values: number[], by: number) => { try { return values.map(/** @native */ value => value + by); } finally { print("done"); } };
+class Counter { constructor(private count = 0) {} /** @native */ next() { return ++this.count; } /** @native */ readonly last = () => this.count; }
+/** @native */
+function* upTo(count: number) { for (let i = 0; i < count; i++) yield i; }
+const counter = new Counter(5);
+print(step([1, 2], 3).join(), counter.next(), counter.last(), [...upTo(3)].join());

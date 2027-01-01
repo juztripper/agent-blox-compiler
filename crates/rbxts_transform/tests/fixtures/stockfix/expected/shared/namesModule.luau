@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/namesModule.ts
 local exports = {}
 -- See names.tsx, which imports these.
 local _type = 1
@@ -35,8 +35,7 @@ local _binding = {
 	["local"] = 7,
 	["or"] = { 8 },
 }
-local _local = _binding["local"]
-local _binding_1 = _binding["or"]
+local _local, _binding_1 = _binding["local"], _binding["or"]
 local _not = _binding_1[1]
 local function _until()
 	return _end() + 1

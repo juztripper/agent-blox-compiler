@@ -16,7 +16,7 @@ use tsrs_core::P;
 use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::TransformState;
 use crate::util::function_order::declared_names;
-use crate::util::symbols::{is_block_like, is_usable_identifier};
+use crate::util::symbols::{get_extends_node, is_block_like, is_usable_identifier};
 use crate::util::traversal::{get_ancestor, has_syntactic_modifier, is_ancestor_of, skip_downwards};
 use crate::util::types::string_literal_value;
 
@@ -70,7 +70,9 @@ fn method_names_in(node: P<Node>, names: &mut Vec<String>) {
 impl MemberNames {
     /// Those of `file`, none for a declaration file.
     pub fn of(file: P<SourceFile>) -> MemberNames {
-        fn visit(node: P<Node>, names: &mut MemberNames) {
+        /// The classes with what they extend.
+        type Bases = Vec<(P<Node>, P<Node>)>;
+        fn visit(node: P<Node>, names: &mut MemberNames, bases: &mut Bases, variables: &mut FxHashSet<&str>) {
             match node.kind() {
                 Kind::MethodDeclaration if has_syntactic_modifier(node, ModifierFlags::Private) => {
                     names.private_methods.extend(plain_name(node));
@@ -90,6 +92,12 @@ impl MemberNames {
                         names.asserted_types.extend((name.kind() == Kind::Identifier).then(|| name.text().to_owned()));
                     }
                 }
+                Kind::ClassDeclaration | Kind::ClassExpression => {
+                    bases.extend(get_extends_node(node).and_then(|base| base.expression()).map(|base| (node, base)));
+                }
+                Kind::VariableDeclaration | Kind::Parameter => {
+                    variables.extend(node.name().filter(|n| n.kind() == Kind::Identifier).map(|n| n.text()));
+                }
                 Kind::InterfaceDeclaration | Kind::TypeAliasDeclaration => {
                     let mut members = Vec::new();
                     method_names_in(node, &mut members);
@@ -98,16 +106,32 @@ impl MemberNames {
                 _ => {}
             }
             node.for_each_child(&mut |child| {
-                visit(child, names);
+                visit(child, names, bases, variables);
                 false
             });
         }
         let mut names = MemberNames::default();
         if !file.get().is_declaration_file() && !tsrs_ast::is_json_source_file(file) {
-            visit(file.as_node(), &mut names);
+            let (mut bases, mut variables) = (Bases::new(), FxHashSet::default());
+            visit(file.as_node(), &mut names, &mut bases, &mut variables);
+            // `class B extends (A as unknown as Base)`: TypeScript doesn't see that it replaces a method of `A`
+            for (class, base) in bases {
+                if base_variable(base).is_none_or(|name| variables.contains(name)) {
+                    names.in_brackets.extend(class.members().iter().filter_map(|&member| plain_name(member)));
+                }
+            }
         }
         names
     }
+}
+
+/// The variable that a class extends, which can hold a class with another type. None for an expression.
+fn base_variable(base: P<Node>) -> Option<&'static str> {
+    let mut first = base;
+    while first.kind() == Kind::PropertyAccessExpression {
+        first = first.as_property_access_expression().expression;
+    }
+    (first.kind() == Kind::Identifier).then(|| first.text())
 }
 
 /// The text is a member's name: in `value["name"]`, also in a part of what stands in the brackets, in `"name" in value`

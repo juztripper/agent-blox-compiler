@@ -49,7 +49,7 @@ pub const ROBLOX_LEVELS: &[(u8, u8, Severity)] =
 /// Compiles `source` as Roblox loads a script, at `optimization_level` (0–2) and `debug_level` (0–2). A
 /// `--!optimize N` directive in the source overrides the optimisation level, as it does in Roblox.
 pub fn compile(source: &str, optimization_level: u8, debug_level: u8) -> Result<(), CompileError> {
-    bytecode(source, optimization_level, debug_level).map(|_| ())
+    bytecode(source, optimization_level, debug_level, Vectors::Unknown).map(|_| ())
 }
 
 /// What Luau's bytecode says about one function prototype ([`function_stats`]).
@@ -86,6 +86,18 @@ pub fn function_stats(
             num_upvalues: p.num_upvalues,
         })
         .collect())
+}
+
+/// What Luau runs for `source` in a live game: the instructions and constants of each function, without the types that only
+/// its native code reads. Two sources with the same code do the same.
+///
+/// Luau's compiler can be told about `Vector3.zero` and its like, and whether Roblox does is not public: the first answer is
+/// without that, the second with it.
+pub fn code(source: &str) -> Result<[Vec<Vec<u8>>; 2], CompileError> {
+    let code = |vectors| -> Result<Vec<Vec<u8>>, CompileError> {
+        Ok(read_bytecode(&bytecode(source, 2, 1, vectors)?)?.into_iter().map(|p| p.code).collect())
+    };
+    Ok([code(Vectors::Named)?, code(Vectors::Known)?])
 }
 
 /// A local of a function prototype's debug information (debug level 2): its name, the instructions it is live over
@@ -125,16 +137,20 @@ pub fn debug_locals(
 }
 
 fn read(source: &str, optimization_level: u8, debug_level: u8) -> Result<Vec<bytecode::Proto>, CompileError> {
-    let bytes = bytecode(source, optimization_level, debug_level)?;
-    bytecode::read(&bytes).map_err(|message| CompileError {
+    read_bytecode(&bytecode(source, optimization_level, debug_level, Vectors::Unknown)?)
+}
+
+fn read_bytecode(bytes: &[u8]) -> Result<Vec<bytecode::Proto>, CompileError> {
+    bytecode::read(bytes).map_err(|message| CompileError {
         line: 0,
         message: format!("rbxts_luau_check cannot read Luau {LUAU_VERSION}'s bytecode: {message}"),
     })
 }
 
 /// The bytecode of a successful compile, or Luau's error.
-fn bytecode(source: &str, optimization_level: u8, debug_level: u8) -> Result<Vec<u8>, CompileError> {
-    let Some(bytecode) = compile_raw(source, c_int::from(optimization_level.min(2)), c_int::from(debug_level.min(2)))
+fn bytecode(source: &str, optimization_level: u8, debug_level: u8, vectors: Vectors) -> Result<Vec<u8>, CompileError> {
+    let Some(bytecode) =
+        compile_raw(source, c_int::from(optimization_level.min(2)), c_int::from(debug_level.min(2)), vectors)
     else {
         return Err(CompileError { line: 0, message: "Luau's compiler ran out of memory".to_owned() });
     };
@@ -154,6 +170,57 @@ fn parse_error(text: &str) -> CompileError {
     parsed.unwrap_or_else(|| CompileError { line: 0, message: text.to_owned() })
 }
 
+/// What Luau's compiler knows about `Vector3`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Vectors {
+    /// Nothing.
+    Unknown,
+    /// It is Luau's `vector`, and `Vector3.new` makes one.
+    Named,
+    /// Its constants too.
+    Known,
+}
+
+/// `lua_LibraryMemberTypeCallback`
+type MemberType = unsafe extern "C" fn(*const c_char, *const c_char) -> c_int;
+
+/// `lua_LibraryMemberConstantCallback`
+type MemberConstant = unsafe extern "C" fn(*const c_char, *const c_char, *mut c_void);
+
+/// The value of `Vector3.zero` and its like.
+///
+/// # Safety
+/// Both are strings that end with a zero byte.
+unsafe fn vector_constant(library: *const c_char, member: *const c_char) -> Option<[f32; 3]> {
+    // SAFETY: as above
+    let (library, member) = unsafe { (std::ffi::CStr::from_ptr(library), std::ffi::CStr::from_ptr(member)) };
+    match (library.to_bytes(), member.to_bytes()) {
+        (b"Vector3", b"zero") => Some([0.0, 0.0, 0.0]),
+        (b"Vector3", b"one") => Some([1.0, 1.0, 1.0]),
+        (b"Vector3", b"xAxis") => Some([1.0, 0.0, 0.0]),
+        (b"Vector3", b"yAxis") => Some([0.0, 1.0, 0.0]),
+        (b"Vector3", b"zAxis") => Some([0.0, 0.0, 1.0]),
+        _ => None,
+    }
+}
+
+unsafe extern "C" fn vector_member_type(library: *const c_char, member: *const c_char) -> c_int {
+    /// `LBC_TYPE_VECTOR` and `LBC_TYPE_ANY` of `Common/include/Luau/Bytecode.h`.
+    const VECTOR: c_int = 8;
+    const ANY: c_int = 15;
+    // SAFETY: Luau gives names that end with a zero byte
+    if unsafe { vector_constant(library, member) }.is_some() { VECTOR } else { ANY }
+}
+
+unsafe extern "C" fn vector_member_constant(library: *const c_char, member: *const c_char, constant: *mut c_void) {
+    // SAFETY: as above, and `constant` is the one that Luau asks about
+    unsafe {
+        if let Some([x, y, z]) = vector_constant(library, member) {
+            luau_set_compile_constant_vector(constant, x, y, z, 0.0);
+        }
+    }
+}
+
 /// `lua_CompileOptions` of the pinned release's `Compiler/include/luacode.h`, field for field.
 #[repr(C)]
 struct CompileOptions {
@@ -168,8 +235,8 @@ struct CompileOptions {
     mutable_globals: *const *const c_char,
     userdata_types: *const *const c_char,
     libraries_with_known_members: *const *const c_char,
-    library_member_type_cb: Option<unsafe extern "C" fn(*const c_char, *const c_char) -> c_int>,
-    library_member_constant_cb: Option<unsafe extern "C" fn(*const c_char, *const c_char, *mut *mut c_void)>,
+    library_member_type_cb: Option<MemberType>,
+    library_member_constant_cb: Option<MemberConstant>,
     disabled_builtins: *const *const c_char,
 }
 
@@ -184,29 +251,36 @@ unsafe extern "C" {
     ) -> *mut c_char;
     /// `src/shim.cpp`: `free` of the C runtime Luau's `malloc` came from.
     fn rbxts_luau_free(buffer: *mut c_void);
+    /// `luacode.h`
+    fn luau_set_compile_constant_vector(constant: *mut c_void, x: f32, y: f32, z: f32, w: f32);
 }
 
 /// Calls `luau_compile` (through the shim) and copies its output; `None` when there was no memory for it.
-fn compile_raw(source: &str, optimization_level: c_int, debug_level: c_int) -> Option<Vec<u8>> {
+fn compile_raw(source: &str, optimization_level: c_int, debug_level: c_int, vectors: Vectors) -> Option<Vec<u8>> {
+    let name = |name: &'static std::ffi::CStr| {
+        if vectors == Vectors::Unknown { std::ptr::null() } else { name.as_ptr() }
+    };
+    let is_known = vectors == Vectors::Known;
     let mut options = CompileOptions {
         optimization_level,
         debug_level,
         type_info_level: 0,
         coverage_level: 0,
-        vector_lib: std::ptr::null(),
-        vector_ctor: std::ptr::null(),
-        vector_type: std::ptr::null(),
+        vector_lib: name(c"Vector3"),
+        vector_ctor: name(c"new"),
+        vector_type: name(c"Vector3"),
         vector_precision: 0,
         mutable_globals: std::ptr::null(),
         userdata_types: std::ptr::null(),
         libraries_with_known_members: std::ptr::null(),
-        library_member_type_cb: None,
-        library_member_constant_cb: None,
+        library_member_type_cb: is_known.then_some(vector_member_type as MemberType),
+        library_member_constant_cb: is_known.then_some(vector_member_constant as MemberConstant),
         disabled_builtins: std::ptr::null(),
     };
     let mut size = 0usize;
     // SAFETY: `source` is valid for `source.len()` bytes (Luau copies it and needs no terminator); `options` matches
-    // `lua_CompileOptions` of the pinned release, with every pointer null (Luau's defaults) and no callbacks; `size`
+    // `lua_CompileOptions` of the pinned release, whose pointers are constant strings or null (Luau's defaults), and whose
+    // callbacks only read the names they get; `size`
     // is a valid out-pointer. The shim is `noexcept` and catches every C++ exception (Luau reports its own parse and
     // compile errors as output already), so nothing unwinds across the boundary. A non-null buffer is `size` bytes
     // from `malloc`: it is read once, copied, and freed exactly once by the shim's `free` (the same C runtime).
@@ -244,6 +318,24 @@ mod tests {
         assert!(compile(&source, 1, 2).is_err());
         // the source's directive wins, as in Roblox
         assert!(compile(&format!("--!optimize 0\n{source}"), 1, 1).is_err());
+    }
+
+    #[test]
+    fn types_change_the_code_where_luau_swaps_operands() {
+        let source = |parameters: &str, value: &str| {
+            format!("local function f({parameters}) return {value} end\nprint(f(Vector3.new(1, 2, 3), 2))\n")
+        };
+        let plain = code(&source("v, t", "v * (t * 0.5)")).unwrap();
+        assert_eq!(code(&source("v: Vector3, t: number", "v * (t * 0.5)")), Ok(plain));
+        // `0.5 * t` is `t * 0.5` if `t` is a number, which the metamethods of another value can tell apart
+        let plain = code(&source("v, t", "v * (0.5 * t)")).unwrap();
+        assert_ne!(code(&source("v: Vector3, t: number", "v * (0.5 * t)")), Ok(plain.clone()));
+        assert_eq!(code(&source("v: Vector3, t", "v * (0.5 * t)")), Ok(plain));
+        // only where Luau knows what `Vector3.zero` is
+        let [named, known] = code(&source("v, t", "0.5 * (v + Vector3.zero).X")).unwrap();
+        let [typed_named, typed_known] = code(&source("v: Vector3, t", "0.5 * (v + Vector3.zero).X")).unwrap();
+        assert_eq!(named, typed_named);
+        assert_ne!(known, typed_known);
     }
 
     #[test]

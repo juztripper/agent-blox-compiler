@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/liveModule.ts
 local exports = {}
 -- See liveExports.ts.
 exports.count = 0

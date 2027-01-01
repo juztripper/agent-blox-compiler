@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/supercalls.ts
 -- `super.m()` and `super.m?.()` claimed by symbol, and a `super` callee whose key `property_key` rewrites: each keeps
 -- `self` as the receiver.
 local Sub = setmetatable({}, {

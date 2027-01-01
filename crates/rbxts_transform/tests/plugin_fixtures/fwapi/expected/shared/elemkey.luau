@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/elemkey.ts
 -- a property key answer with the element access spelling (`KeyAnswer::as_element_access`): a method call through it
 -- is roblox-ts's element call, `obj.key(obj, …)`, as for the `obj["key"](…)` a TS transformer writes
 local a = ek.k_elem(ek, 1)

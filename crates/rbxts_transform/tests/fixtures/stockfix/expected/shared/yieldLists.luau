@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/yieldLists.ts
 local TS = require(game:GetService("ReplicatedStorage"):WaitForChild("include"):WaitForChild("RuntimeLib"))
 -- `yield*` over values that have no `next` in Luau: lists, sets, maps, strings and iterable functions. roblox-ts called
 -- that `next` anyway, and for a string literal the file didn't even load.

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/chainouter.ts
 -- The outermost call of an optional chain offered before the chain is compiled (`calls_chain_outer`): a value taken
 -- replaces the whole chain (nothing of it is evaluated), a replaced callee keeps only the call's own `?.`.
 -- o?.m()

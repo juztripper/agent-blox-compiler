@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/plainInstancesOther.ts
 local Signal = setmetatable({}, {
 	__tostring = function()
 		return "Signal"

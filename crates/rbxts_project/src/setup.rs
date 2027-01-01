@@ -65,7 +65,7 @@ pub struct ProjectOptions {
     pub project_type: Option<ProjectType>,
     /// `--noInclude`: the runtime files are not copied to `include_path`.
     pub no_include: bool,
-    /// `noCompilerHeader`: the outputs start without the `-- Compiled with roblox-ts` line.
+    /// `noCompilerHeader`: the outputs start without the `-- Compiled from` line.
     pub no_compiler_header: bool,
     /// `--logTruthyChanges`: log where Luau's truthiness differs from JavaScript's.
     pub log_truthy_changes: bool,

@@ -1,4 +1,4 @@
--- Compiled with roblox-ts v3.0.0
+-- Compiled from src/shared/listCopies.ts
 -- Lists made of other lists: rbxts-rs 0.3.1 used `table.clone`, which copies more than the values.
 local function onlyValues()
 	local list = { 1, 2 }
