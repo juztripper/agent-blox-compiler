@@ -319,7 +319,7 @@ Suggestion: Write the character itself.
 src/refused.tsx(78,7): error TS roblox-ts: Cannot index a value that is either an array or another object!
 Suggestion: Arrays start at 1 in Luau, objects have the key as it is, so the type has to say which one it is: `(value as Array<T>)[i]`.
 src/refused.tsx(78,18): error TS roblox-ts: This generic expects one value, but LuaTuple represents multiple returns.
-Suggestion: Use an ordinary tuple type for stored data or constrain the type parameter to LuaTuple for multiple returns.
+Suggestion: Take the first value, `pair()[0]`, or put all of them into a list, `[...pair()]`.
 src/roblox.ts(5,7): error TS2365: Operator '+' cannot be applied to types 'Vector3' and 'Vector3'.
   Suggestion: Write `new Vector3(1, 2, 3).add(position)`.
 src/roblox.ts(5,40): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
@@ -404,6 +404,12 @@ src/roblox.ts(32,2): error TS2362: The left-hand side of an arithmetic operation
   Suggestion: Write `part.Size = part.Size.mul(2)`.
 src/roblox.ts(33,9): error TS2365: Operator '+' cannot be applied to types 'Vector3' and 'Vector3'.
   Suggestion: Write `(await start()).add(place)`.
+src/storage.ts(6,21): error TS roblox-ts: This generic expects one value, but LuaTuple represents multiple returns.
+Suggestion: Take the first value, `store.GetAsync(key)[0]`, or put all of them into a list, `[...store.GetAsync(key)]`.
+src/storage.ts(7,22): error TS roblox-ts: This generic expects one value, but LuaTuple represents multiple returns.
+Suggestion: Take the first value, `store.GetAsync("level")[0]`, or put all of them into a list, `[...store.GetAsync("level")]`.
+src/storage.ts(10,1): error TS roblox-ts: This generic expects one value, but LuaTuple represents multiple returns.
+Suggestion: Take the first value, `store.GetAsync("gold")[0]`, or put all of them into a list, `[...store.GetAsync("gold")]`.
 src/strings.ts(4,12): error TS2339: Property 'length' does not exist on type 'string'.
   Suggestion: Write `text.size()`.
 src/strings.ts(4,25): error TS2339: Property 'toUpperCase' does not exist on type 'string'.

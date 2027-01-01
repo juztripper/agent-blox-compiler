@@ -10,6 +10,7 @@ use tsrs_core::P;
 
 use crate::classes::transform_state::TransformState;
 use crate::shared::diagnostics::errors;
+use crate::util::traversal::{is_function_like, skip_downwards};
 use crate::util::types::{get_type_arguments, is_lua_tuple_type, string_literal_value};
 
 fn calls(state: &mut TransformState<'_>, t: P<Type>) -> &'static [P<Signature>] {
@@ -605,7 +606,8 @@ pub fn validate_tuple_declaration(state: &mut TransformState<'_>, node: P<Node>)
         && let Some(awaited) = state.checker.get_awaited_type_exported(t)
         && is_lua_tuple_type(state, awaited)
     {
-        state.add_diagnostic(errors::no_lua_tuple_type_argument(node));
+        let call = tuple_call_in(state, node);
+        add_type_argument_error(state, node, call);
     }
     if matches!(node.kind(), Kind::FunctionDeclaration | Kind::MethodDeclaration)
         && tsrs_checker::emitresolver::is_implementation_of_overload(state.checker, node)
@@ -637,8 +639,55 @@ pub fn validate_tuple_signature(state: &mut TransformState<'_>, node: P<Node>, s
             return true;
         }
     }
-    state.add_diagnostic(errors::no_lua_tuple_type_argument(node));
+    let arguments =
+        if matches!(node.kind(), Kind::CallExpression | Kind::NewExpression) { node.arguments() } else { &[] };
+    let call = arguments.iter().find_map(|&argument| tuple_call_in(state, argument));
+    add_type_argument_error(state, node, call);
     false
+}
+
+fn add_type_argument_error(state: &mut TransformState<'_>, node: P<Node>, call: Option<P<Node>>) {
+    state.add_diagnostic(match call {
+        Some(call) => errors::no_lua_tuple_type_argument_for(node, call),
+        None => errors::no_lua_tuple_type_argument(node),
+    });
+}
+
+/// rbxts-rs: the call whose several values an argument is or returns: `store.GetAsync(key)` in
+/// `() => store.GetAsync(key)`, for the suggestion.
+fn tuple_call_in(state: &mut TransformState<'_>, argument: P<Node>) -> Option<P<Node>> {
+    fn returned(node: P<Node>, is_it: &mut dyn FnMut(P<Node>) -> bool) -> Option<P<Node>> {
+        if node.kind() == Kind::ReturnStatement {
+            return node.expression().filter(|&value| is_it(value));
+        }
+        let mut found = None;
+        if !is_function_like(node) {
+            node.for_each_child(&mut |child| {
+                found = returned(child, is_it);
+                found.is_some()
+            });
+        }
+        found
+    }
+    let mut is_tuple_call = |value: P<Node>| {
+        skip_downwards(value).kind() == Kind::CallExpression && {
+            let t = state.get_type(value);
+            is_lua_tuple_type(state, t)
+        }
+    };
+    let argument = skip_downwards(argument);
+    let value = match argument.kind() {
+        Kind::ArrowFunction | Kind::FunctionExpression | Kind::FunctionDeclaration | Kind::MethodDeclaration => {
+            let body = argument.body()?;
+            if body.kind() == Kind::Block {
+                returned(body, &mut is_tuple_call)
+            } else {
+                Some(body).filter(|&body| is_tuple_call(body))
+            }
+        }
+        _ => Some(argument).filter(|&argument| is_tuple_call(argument)),
+    };
+    value.map(skip_downwards)
 }
 
 /// `getValidatedSignature`: the signature that a call resolved to, or `None` when it was reported.

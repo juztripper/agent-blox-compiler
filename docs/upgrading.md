@@ -21,6 +21,10 @@ tsconfig's `compilerOptions`:
 - **`@rbxts/compiler-types`:** nothing to change. TypeScript 7 needs iterables with three type parameters, which the
   published package doesn't have; rbxtsc adds them as it reads the package. Another TypeScript 7, such as an editor's,
   still reports loops over anything but an array.
+- **Calls that return several values:** `Promise.promisify(() => store.GetAsync(key))` builds with roblox-ts 3.0.0, and is an
+  error on its `master` and here ("This generic expects one value"), because `GetAsync` returns a `LuaTuple`. Write
+  `store.GetAsync(key)[0]`. The same goes for `Promise.try`, for an `async` function that returns such a call, and for a
+  function of your own that takes `() => T`.
 
 rbxtsc prints errors in TypeScript 7's layout: pretty (colours, code frames, a summary) on a terminal, and plain
 `file(line,col): error TSnnnn: message` lines when piped or with `NO_COLOR` (`FORCE_COLOR` overrides), as `tsc` does.

@@ -438,6 +438,16 @@ pub mod errors {
         at_node(node, named_message("no_type_of_expression", &lines), Category::Error)
     }
 
+    /// `noLuaTupleTypeArgument` where `call` gives the several values, such as `store.GetAsync(key)` in `Promise.try(…)`.
+    pub fn no_lua_tuple_type_argument_for(node: P<Node>, call: P<Node>) -> P<Diagnostic> {
+        let Some(call) = super::source_text(call) else { return no_lua_tuple_type_argument(node) };
+        let lines = [
+            "This generic expects one value, but LuaTuple represents multiple returns.".to_owned(),
+            suggestion(&format!("Take the first value, `{call}[0]`, or put all of them into a list, `[...{call}]`.")),
+        ];
+        at_node(node, named_message("no_lua_tuple_type_argument", &lines), Category::Error)
+    }
+
     /// `failedSymlinkResolve`
     pub fn failed_symlink_resolve(
         node: P<Node>,
