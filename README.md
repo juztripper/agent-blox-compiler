@@ -1,48 +1,113 @@
-# agent-blox-compiler
+<p align="center"><picture>
+<source media="(max-width: 600px)" srcset="docs/pictures/banner-phone.webp">
+<img src="docs/pictures/banner.webp" width="100%" alt="agent-blox-compiler. A small window says “rbxtsc build, 1.1 s”. Under it a shore made of blocks at night, a bakery with its lights on, and a moon in the shape of a c over calm water.">
+</picture></p>
 
-A TypeScript to Luau compiler for Roblox, for projects that AI agents work on. It has the same `rbxtsc` command as
-[roblox-ts](https://github.com/roblox-ts/roblox-ts) and is many times faster.
+<p align="center">TypeScript to Luau for Roblox, with the command of roblox-ts.<br>A whole build takes about a tenth of the time, and errors say what to write.</p>
 
-It is a copy of [rbxts-rs](https://github.com/apemallet/rbxts-rs) 0.3.1, a port of roblox-ts to Rust that uses
-[tsrs](https://github.com/oxc-project/tsrs) for the types. Almost everything here is the work of its authors. This copy adds:
+<p align="center"><sub><a href="docs/upgrading.md">Switch</a> &nbsp;·&nbsp; <a href="docs/differences.md">Differences</a> &nbsp;·&nbsp; <a href="https://github.com/juztripper/agent-blox">agent-blox</a> &nbsp;·&nbsp; <a href="LICENSE">License</a></sub></p>
 
-- fixes for programs that compile and then do the wrong thing, in rbxts-rs and in roblox-ts,
-- Luau that is closer to what a person would write,
-- errors that say what to write instead.
+## Start
 
-[docs/differences.md](docs/differences.md) lists every difference from roblox-ts. If you want the original, use rbxts-rs.
+For everybody who uses [roblox-ts](https://github.com/roblox-ts/roblox-ts), with an AI agent or without. If you write Luau yourself, you do not need it.
 
-## Install
-
-```sh
-npm install --save-dev https://github.com/juztripper/agent-blox-compiler/releases/latest/download/agent-blox-compiler.tgz
-```
-
-npm downloads the program for your system only: Windows, macOS, or Linux with glibc 2.28 or newer. Projects that come from
-roblox-ts have a few lines to change: [docs/upgrading.md](docs/upgrading.md).
-
-`rbxtsc build` and `rbxtsc -w` work as in roblox-ts. `rbxtsc check` only reports the errors, and `--json` gives each of them as
-a JSON object, for agents and scripts: [docs/json.md](docs/json.md).
-
-## Development
-
-Install [rustup](https://rustup.rs), [just](https://just.systems), [cargo-nextest](https://nexte.st), Node and CMake.
+There is no release yet, so for now you build it yourself. You need [rustup](https://rustup.rs), a C and C++ compiler and CMake:
 
 ```sh
-just setup    # install the packages used by the tests (once)
-just test     # run the tests
-just ci       # run every check
+rustup toolchain install 1.100.0 --profile minimal
+cargo +1.100.0 install --locked rbxts_cli --git https://github.com/juztripper/agent-blox-compiler
 ```
 
-Further reading: [internals](docs/internals.md), [design](docs/design.md),
-[comparing with roblox-ts](docs/comparing.md), [ideas for faster Luau](docs/luau-ideas.md) and [updating tsrs](docs/tsrs.md).
+The first release will make this one line of npm, for Windows, macOS and Linux. Your tsconfig needs [some changes](docs/upgrading.md). Then `rbxtsc build` and `rbxtsc -w` work as before.
 
-A push to `main` tests the compiler on every system and builds, installs and tries its programs. To publish a version, set it in
-`Cargo.toml`, run `cargo check` so that `Cargo.lock` follows, push, and when all is green draft a release on GitHub with the tag
-`v<version>`. The packages are added to it by themselves.
+## Is this rbxts-rs?
 
-## Credits
+It is a copy of [rbxts-rs](https://github.com/apemallet/rbxts-rs) 0.3.1 by apemallet, which began as [rbxts-rs/rbxts-rs](https://github.com/rbxts-rs/rbxts-rs) by Catargo and uses [tsrs](https://github.com/oxc-project/tsrs) for the types. The speed is theirs, and so is most of the work. The copy adds:
 
-[rbxts-rs](https://github.com/apemallet/rbxts-rs) by apemallet, based on
-[rbxts-rs/rbxts-rs](https://github.com/rbxts-rs/rbxts-rs) by Catargo, who wrote everything up to version 0.1.8, and on roblox-ts
-itself. Released under the [MIT license](LICENSE), with third-party licenses in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- **Errors that say what to write,** for example for `setTimeout`, `.length`, `Math` and `JSON`.
+- **`rbxtsc check` and `--json`,** for people in a hurry and for agents.
+- **More fixes.** A function that is called above its declaration is one of them.
+- **Plainer Luau,** with fewer helper variables.
+
+AI agents wrote most of these. You want the original? Take it, it is just as fast. Both read the same tsconfig, so it is also your way out if this copy ever stops.
+
+## Less waiting
+
+<p><picture>
+<source media="(max-width: 600px)" srcset="docs/pictures/race-phone.webp">
+<img src="docs/pictures/race.webp" width="100%" alt="Two lines in the night sky, as long as a whole build takes. agent-blox-compiler: 1.1 seconds. roblox-ts 3.0.0: 14.8 seconds.">
+</picture></p>
+
+|  | roblox-ts 3.0.0 | this one |
+| --- | --- | --- |
+| Whole build | 14.8&nbsp;s | 1.1&nbsp;s |
+| Saving one file, with `-w` | 2.6&nbsp;s | 0.4&nbsp;s |
+| Saving the file that most others import, with `-w` | 4.6&nbsp;s | 0.8&nbsp;s |
+| Memory | 313&nbsp;MB | 73&nbsp;MB |
+
+<sub>[slither](https://github.com/littensy/slither), an open-source game with 255 files. The middle of 7 rounds, both compilers in turns, on a busy Linux machine with 4 cores. Yours will show other seconds: [how to measure](bench/README.md).</sub>
+
+What gets shorter is your waiting, not your frames: the Luau runs about as fast as before, measured outside of Roblox.
+
+## It compiled. Then it did the wrong thing.
+
+The ghost cannot be hit:
+
+```ts
+for (const enemy of wave) {
+  switch (enemy.kind) {
+    case "ghost":
+      continue; // cannot be hit
+  }
+  print(`${enemy.name} is hit`);
+}
+```
+
+<p><picture>
+<source media="(max-width: 600px)" srcset="docs/pictures/ghost-phone.webp">
+<img src="docs/pictures/ghost.webp" width="100%" alt="Two small islands by moonlight, with a ghost and a zombie made of blocks on each. With roblox-ts 3.0.0 both have a label that says “Hit”. With agent-blox-compiler only the zombie has one.">
+</picture></p>
+
+roblox-ts reports no error. Its `continue` leaves the `switch`, and the loop goes on to `print`. rbxts-rs fixed this one first, and the copy keeps it.
+
+[One list](docs/differences.md) has every difference in your game that we know, with what roblox-ts does and what happens here. It ends with [what TypeScript 7 changes](docs/differences.md#typescript-7).
+
+## Errors that say what to write
+
+<p><picture>
+<source media="(max-width: 600px)" srcset="docs/pictures/hint-phone.webp">
+<img src="docs/pictures/hint.webp" width="100%" alt="An error in a window over the sea at night. src/shop.ts, line 7: Cannot find name 'setTimeout'. Write task.delay(seconds, callback). It takes seconds, not milliseconds.">
+</picture></p>
+
+`rbxtsc check` only looks for errors and writes no files. With `--json` each error is [one line for programs](docs/json.md), and that is what agents read.
+
+## Luau that you can read
+
+You meet it in stack traces and in the profiler. This is `const names = owned.map((other) => other.name)`:
+
+```lua
+-- roblox-ts 3.0.0
+local _newValue = table.create(#owned)
+local _callback = function(other)
+  return other.name
+end
+for _k, _v in owned do
+  _newValue[_k] = _callback(_v, _k - 1, owned)
+end
+local names = _newValue
+
+-- agent-blox-compiler
+local names = table.create(#owned)
+for _k, other in owned do
+  names[_k] = other.name
+end
+```
+
+## Before you switch
+
+- **TypeScript transformers do not run here.** Flamework 1 is one of them. [Plugins](templates/compiler/README.md) are their replacement. They are written in Rust, and you build your own `rbxtsc` with them.
+- **Nobody has run its output in Roblox yet.** It passes roblox-ts’s own tests, outside of Roblox. Try it on a branch.
+- **It checks like TypeScript 7,** not 5. You may see errors that you did not see before.
+- **You can go back, with some care.** Undo the tsconfig, and delete `out` and `include`. Then look at code that is right only here, such as `list.push(...values)`, or a `continue` in a `switch`. A package with generators that was built here does not run in a roblox-ts project. [Step by step](docs/upgrading.md#the-way-back).
+
+<sub>[Take part](CONTRIBUTING.md), [MIT license](LICENSE), [licenses of others](THIRD-PARTY-NOTICES.md), [letters and pictures](docs/pictures/README.md)<br>Not affiliated with, endorsed or sponsored by Roblox Corporation, nor by roblox-ts.</sub>
