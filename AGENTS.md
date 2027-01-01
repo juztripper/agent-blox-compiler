@@ -9,7 +9,8 @@ what it is for, [`docs/internals.md`](docs/internals.md) how it works and where 
   faster, errors clearer or fixes a bug, and list it in `docs/differences.md`.
 - **A change of behaviour comes with a test that fails without it.** `RBXTS_RS_FIXTURE_UPDATE=1` writes the expected
   Luau of the fixtures again. Read that diff, and compare with roblox-ts's output where you didn't mean to differ.
-- **Faster Luau is measured in Roblox** before it goes in, not guessed: [`bench/README.md`](bench/README.md).
+- **Faster Luau is measured** before it goes in, not guessed: [`bench/README.md`](bench/README.md). With Luau's own program, and in
+  Roblox if somebody can. Nobody has done that yet.
 - **Windows, macOS and Linux.** Mind paths, letter case, links and file events. Tests make their folders in
   `rbxts_test_support::temp_dir()`.
 - **Fix a flaky test, don't run it again.** With watch mode it can be a real bug.
@@ -41,13 +42,14 @@ what it is for, [`docs/internals.md`](docs/internals.md) how it works and where 
 - `just test [filter]`: the tests.
 - `just test-roblox-ts [ref]`: roblox-ts's own tests, built with rbxtsc. `tools/roblox-ts-commit` is the commit we are level with.
 - `just compare`: whoever changes the output runs it: 2,000 programs against roblox-ts and JavaScript ([how](docs/comparing.md)).
-- `just ci`: every check. Run it before you call a change done.
+- `just ci`: everything else. Run it before you call a change done. GitHub also runs the two above, which need Rojo and Lune 0.8.8.
+- `just licenses`: after a change of `Cargo.lock`, for the licenses that go with our programs.
 
 ## Commits and releases
 
 - A commit's title says what changed for the user of the compiler: `fix: ...`, `feat: ...`, `perf: ...`. Its text says why.
 - Others may work here too: use a git worktree of your own, and leave their branches alone.
-- Publishing a version is up to the maintainer: they draft a release on GitHub. [CONTRIBUTING.md](CONTRIBUTING.md#publish-a-version) has the steps.
+- Publishing a version is up to the maintainer, who starts it on GitHub. [CONTRIBUTING.md](CONTRIBUTING.md#publish-a-version) has the steps.
 - New versions of rbxts-rs: `git fetch https://github.com/apemallet/rbxts-rs main`, merge, write the fixtures again and read
   the diff. Their history is in ours.
 - [`docs/tsrs.md`](docs/tsrs.md) has the steps to update tsrs, the type checker.

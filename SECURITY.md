@@ -1,7 +1,8 @@
 # Security
 
 **Please tell us in private first.** On GitHub, open the tab "Security" of this repository and press "Report a vulnerability".
-Only the maintainer reads it.
+Only the maintainer reads it. If there is no such button, [open an issue](https://github.com/juztripper/agent-blox-compiler/issues/new/choose)
+that says only that you have something private. Leave out what it is.
 
 What belongs there:
 

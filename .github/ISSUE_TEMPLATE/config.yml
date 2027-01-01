@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/juztripper/agent-blox/issues/new/choose
     about: The game template, its checks and its tools are a project of their own.
   - name: It is about security
-    url: https://github.com/juztripper/agent-blox-compiler/security/advisories/new
+    url: https://github.com/juztripper/agent-blox-compiler/security/policy
     about: Tell us in private first.
