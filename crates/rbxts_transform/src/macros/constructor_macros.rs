@@ -1,6 +1,6 @@
 //! `macros/constructorMacros.ts`
 
-use rbxts_luau::{AnyIdentifier, AssignmentOperator, Expr, Stmt, create, globals};
+use rbxts_luau::{AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, Stmt, create, globals};
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
@@ -11,6 +11,9 @@ use crate::macros::types::ConstructorMacro;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::util::ensure_transform_order::{ensure_transform_order, transform_arguments};
 use crate::util::pointer::{assign_to_map_pointer, create_map_pointer};
+use crate::util::traversal::{is_ancestor_of, skip_downwards};
+use crate::util::types::is_possibly_undefined;
+use crate::util::value_to_id_str::value_to_id_str;
 
 fn wrap_weak(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, r#macro: ConstructorMacro) -> Expr {
     create::call(
@@ -41,12 +44,22 @@ fn set_constructor(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: 
         let ids = vec![temp_id("").into(), value_id.clone().into()];
         let mut list = Prereqs::new();
         let expression = transform_expression(state, &mut list, arg);
+        let may_be_nil = may_map_to_nil(state, arg);
         let is_filled = fill_from_map(&mut list.statements, &expression, |value| {
-            Ok(create::assignment(
-                create::computed_index(id.clone(), value),
-                AssignmentOperator::Assign,
-                create::bool(true),
-            ))
+            let add = |value: Expr| {
+                let target = create::computed_index(id.clone(), value);
+                create::assignment(target, AssignmentOperator::Assign, create::bool(true))
+            };
+            if !may_be_nil {
+                return Ok(vec![add(value)]);
+            }
+            // a `nil` is no key. In the list it was a gap, which the loop over it left out
+            let mut body = Prereqs::new();
+            let name = value_to_id_str(&value);
+            let value = body.push_to_var_if_non_id(value, if name.is_empty() { "value" } else { &name });
+            let exists = create::binary(value.clone(), BinaryOperator::Ne, create::nil());
+            body.push(create::if_stmt(exists, vec![add(value)], ElseBody::default()));
+            Ok(body.statements)
         });
         prereqs.push_list(list.statements);
         if is_filled {
@@ -66,9 +79,13 @@ fn set_constructor(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: 
 }
 
 /// rbxts-rs: `new Map(list.map((item) => [key, value]))` and `new Set(list.map(…))`: the loop of `map` fills the new map or
-/// set itself, without a list between them. `statements` make the list `result`. `fill` makes the statement for a value,
+/// set itself, without a list between them. `statements` make the list `result`. `fill` makes the statements for a value,
 /// or gives the value back if it can't.
-fn fill_from_map(statements: &mut Vec<Stmt>, result: &Expr, fill: impl FnOnce(Expr) -> Result<Stmt, Expr>) -> bool {
+fn fill_from_map(
+    statements: &mut Vec<Stmt>,
+    result: &Expr,
+    fill: impl FnOnce(Expr) -> Result<Vec<Stmt>, Expr>,
+) -> bool {
     let Expr::TemporaryIdentifier(result) = result else { return false };
     let is_header = |statement: &Stmt| matches!(statement, Stmt::Comment(text) if text == " ▼ ReadonlyArray.map ▼");
     let Some(header) = statements.iter().rposition(is_header) else { return false };
@@ -84,8 +101,9 @@ fn fill_from_map(statements: &mut Vec<Stmt>, result: &Expr, fill: impl FnOnce(Ex
         return false;
     }
     match fill(last.right.pop().expect("an assignment has a value")) {
-        Ok(statement) => {
-            *the_loop.statements.last_mut().expect("found above") = statement;
+        Ok(filled) => {
+            the_loop.statements.pop();
+            the_loop.statements.extend(filled);
             drop_unused_key(the_loop);
         }
         Err(value) => {
@@ -99,6 +117,56 @@ fn fill_from_map(statements: &mut Vec<Stmt>, result: &Expr, fill: impl FnOnce(Ex
     true
 }
 
+/// The callback of `list.map(…)`, the value `node`, may give `nil` for an item, also where its type doesn't say so: a
+/// missing field of a table (`names[id]`), or an assertion (`names.get(id)!`).
+fn may_map_to_nil(state: &mut TransformState<'_>, node: P<Node>) -> bool {
+    fn may_be_nil(state: &mut TransformState<'_>, value: P<Node>) -> bool {
+        let t = state.get_type(value);
+        if is_possibly_undefined(state, t) {
+            return true;
+        }
+        let inner = skip_downwards(value);
+        let t = state.checker.get_type_at_location(inner);
+        if is_possibly_undefined(state, t) {
+            return true;
+        }
+        match inner.kind() {
+            Kind::ElementAccessExpression => true,
+            Kind::ConditionalExpression => {
+                let condition = inner.as_conditional_expression();
+                may_be_nil(state, condition.when_true) || may_be_nil(state, condition.when_false)
+            }
+            Kind::BinaryExpression => {
+                let binary = inner.as_binary_expression();
+                let is_one_of_them = matches!(
+                    binary.operator_token.kind(),
+                    Kind::QuestionQuestionToken | Kind::BarBarToken | Kind::AmpersandAmpersandToken | Kind::CommaToken
+                );
+                is_one_of_them && may_be_nil(state, binary.right())
+            }
+            // `const name = names[id]; return name;`
+            Kind::Identifier => {
+                let symbol = state.checker.get_symbol_at_location_exported(inner);
+                let declaration = symbol.and_then(|symbol| symbol.value_declaration());
+                declaration
+                    .filter(|declaration| declaration.kind() == Kind::VariableDeclaration)
+                    .and_then(|declaration| declaration.initializer())
+                    .is_some_and(|initializer| !is_ancestor_of(initializer, inner) && may_be_nil(state, initializer))
+            }
+            _ => false,
+        }
+    }
+    let node = skip_downwards(node);
+    let callback = (node.kind() == Kind::CallExpression).then(|| node.arguments().first().copied()).flatten();
+    let Some(body) = callback.and_then(|callback| skip_downwards(callback).body()) else { return true };
+    if body.kind() != Kind::Block {
+        return may_be_nil(state, body);
+    }
+    // (another `return` than the last keeps the list)
+    let last = body.statements().last().filter(|last| last.kind() == Kind::ReturnStatement);
+    last.and_then(|last| last.expression()).is_none_or(|value| may_be_nil(state, value))
+}
+
 fn map_constructor(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>) -> Expr {
     let Some(&arg) = node.arguments().first() else {
         return create::map([]);
@@ -109,8 +177,10 @@ fn map_constructor(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: 
     let is_filled = fill_from_map(&mut list.statements, &transformed, |value| match value {
         Expr::Array(pair) if pair.len() == 2 => {
             let [key, value] = <[Expr; 2]>::try_from(pair).expect("a pair");
+            let mut body = Prereqs::new();
             let target = create::computed_index(map_id.clone().into(), key);
-            Ok(create::assignment(target, AssignmentOperator::Assign, value))
+            body.push(create::assignment(target, AssignmentOperator::Assign, value));
+            Ok(body.statements)
         }
         value => Err(value),
     });

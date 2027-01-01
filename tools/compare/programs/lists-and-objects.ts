@@ -524,3 +524,23 @@ print(tag, first);
 
 //@ param destructure default fn
 function f({ a = dflt(), b }: { a?: number, b: number }) { return a + b; function unused() { } } function dflt() { return 40 } print(f({ b: 2 }));
+
+//@ set from map without some values
+const teams: { team?: string }[] = [{ team: "red" }, {}, { team: "blue" }];
+const s = new Set(teams.map((p) => p.team));
+print(s.has("red"), s.has("blue"), s.has("green"));
+const ids = new Map([["a", 1], ["c", 3]]);
+const names = ["a", "b", "c"];
+const found = new Set(names.map((n) => ids.get(n)));
+print(found.has(1), found.has(3), found.has(2));
+const byName: Record<string, number> = { a: 1, c: 3 };
+const read = new Set(names.map((n) => byName[n]));
+print(read.has(1), read.has(3));
+const sure = new Set(names.map((n) => ids.get(n)!));
+print(sure.has(1), sure.has(3));
+const inBody = new Set(names.map((n) => { const id = byName[n]; return id; }));
+print(inBody.has(1), inBody.has(3));
+const either = new Set(names.map((n) => (n === "b" ? byName[n] : 7)));
+print(either.has(7), either.has(1));
+const all = new Set(names.map((n) => n + "!"));
+print(all.has("a!"), all.size());
