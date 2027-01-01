@@ -1,6 +1,6 @@
-# How rbxts-rs works
+# How the compiler works
 
-This page says where everything is and how a build goes. [`design.md`](design.md) has the reasons.
+For people who work on the compiler: where everything is, and how a build goes. [`design.md`](design.md) has the reasons.
 
 ## Where everything is
 
@@ -42,7 +42,7 @@ transformed, an error about a value whose type TypeScript could not find out is 
 ### Packages behind a link
 
 pnpm, Bun and workspaces link packages. roblox-ts recognises Roblox's types by the path of their files, which fails
-through a link and changes the output without a word. rbxts-rs compares the real path too (`is_in_rbxts_types` in
+through a link and changes the output without a word. This compiler compares the real path too (`is_in_rbxts_types` in
 `util/types.rs`). Windows can't follow a relative link inside of a junction, so `rbxts_project::links` does.
 
 ### JSON and declarations
@@ -94,7 +94,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 A plugin takes the entries of `plugins` in the tsconfig that it knows. An entry that no plugin takes gets roblox-ts's
-warning if its package isn't installed, and an error if it is, because rbxts-rs can't run it.
+warning if its package isn't installed, and an error if it is, because transformers don't run here.
 
 ## Tests
 

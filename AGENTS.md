@@ -1,7 +1,7 @@
 # agent-blox-compiler
 
-A TypeScript to Luau compiler for Roblox in Rust: our copy of rbxts-rs, a descendant of roblox-ts. The README says what it aims for,
-[`docs/internals.md`](docs/internals.md) how it works and where everything is.
+A TypeScript to Luau compiler for Roblox, in Rust: our copy of rbxts-rs, which is a port of roblox-ts. [README.md](README.md) says
+what it is for, [`docs/internals.md`](docs/internals.md) how it works and where everything is.
 
 ## Rules
 
@@ -16,7 +16,8 @@ A TypeScript to Luau compiler for Roblox in Rust: our copy of rbxts-rs, a descen
 - **This repository is public.** Try changes on real projects, but keep the names, code and output of private ones out
   of commits and issues.
 - Plugins build on `rbxts_plugin`, and scripts on what `rbxtsc` takes and prints. Both are public interfaces.
-- Keep docs short, and write them for people who use roblox-ts.
+- Keep docs short, and write them for people who use roblox-ts. Many are young or learn English: plain words, short sentences.
+  `just links` finds dead links.
 
 ## In the code
 
@@ -46,7 +47,7 @@ A TypeScript to Luau compiler for Roblox in Rust: our copy of rbxts-rs, a descen
 
 - A commit's title says what changed for the user of the compiler: `fix: ...`, `feat: ...`, `perf: ...`. Its text says why.
 - Others may work here too: use a git worktree of your own, and leave their branches alone.
-- Publishing a version is up to the maintainer: they draft a release on GitHub. The README has the steps.
+- Publishing a version is up to the maintainer: they draft a release on GitHub. [CONTRIBUTING.md](CONTRIBUTING.md#publish-a-version) has the steps.
 - New versions of rbxts-rs: `git fetch https://github.com/apemallet/rbxts-rs main`, merge, write the fixtures again and read
   the diff. Their history is in ours.
 - [`docs/tsrs.md`](docs/tsrs.md) has the steps to update tsrs, the type checker.

@@ -1,8 +1,16 @@
-# rbxts_plugin
+# Writing a plugin
 
-The plugin API of rbxts-rs: the traits a compiled-in plugin implements, and the services the compiler offers it
-(docs/design.md, "Plugins" and "Rebuilds"). `flamework_rs` (in its own repository, flamework-rs) is built on
-it; the compiler (`rbxts_transform`) implements the backend traits.
+A plugin sees your TypeScript while it is compiled and can write other Luau for some of it, as a transformer does in
+roblox-ts. It is written in Rust, and you build your own `rbxtsc` with it: [how](../../templates/compiler/README.md).
+
+[`tests/support/stamp.rs`](tests/support/stamp.rs) is a whole plugin in 170 lines. It puts the file and the line into your
+code wherever you call a function with the tag `@stamp`. This page is for looking things up. Why it is built this way stands
+in [the design](../../docs/design.md#plugins).
+
+[flamework-rs](https://github.com/rbxts-rs/flamework-rs) is a large one: Flamework 2, for version 0.1.8 of the original project.
+Nobody has tried it with this copy.
+
+## What is in this crate
 
 - `Plugin` (factory), `PluginInstance` (per checker), `Plugin::FilePart` (per file), `Plugin::State` (persistent).
 - `Cx` / `SetupCx` / `FinishCx`: thin wrappers over the compiler's `CxBackend` / `SetupBackend` / `FinishBackend`.
@@ -55,7 +63,7 @@ it; the compiler (`rbxts_transform`) implements the backend traits.
 - `encode_file_part` / `decode_file_part` (default `None`) let the compiler keep file parts on disk for
   incremental builds in a new process; without them those files are transformed again.
 
-## Porting from today's TypeScript plugin API
+## From a TypeScript transformer to a plugin
 
 | `@flamework-experimental/transformer-plugin` / TS transformers | rbxts_plugin / flamework_rs |
 | --- | --- |
@@ -102,21 +110,23 @@ it; the compiler (`rbxts_transform`) implements the backend traits.
 
 ## Known differences from TS5 Flamework builds
 
-Deliberate, practical only (a design decision):
+On purpose:
+
 - **End-of-file comments** of a file a plugin saw: TS5 drops them (the TS transformer's printed file loses them);
-  rbxts-rs keeps them.
-- **Errors**: stock runs the transformers over every file before checking, and reports their errors alone. rbxts-rs
+  this compiler keeps them.
+- **Errors**: stock runs the transformers over every file before checking, and reports their errors alone. This compiler
   reports every error at once, and runs no plugin on a file that fails checking. The build fails either way.
 - **A reused import's name shadowed at the use site** (`import_named`): when a local (a parameter, a variable, a
-  catch clause's variable) shadows the name of a user import Flamework's `addFileImport` reuses, rbxts-rs imports it
+  catch clause's variable) shadows the name of a user import Flamework's `addFileImport` reuses, this compiler imports it
   again under a fresh name (`t_1`) there; TS5 reads the local. The same for a field initializer shadowed by a
-  constructor parameter, or by a constructor local declared before `super(...)`: rbxts-rs imports again under a fresh
+  constructor parameter, or by a constructor local declared before `super(...)`: this compiler imports again under a fresh
   name, where TS5 reads that binding.
 
-TypeScript 7.1 where it differs from TypeScript 5 (the plugin API follows TypeScript 7.1, as the compiler does):
+Because the types are read as TypeScript 7.1 reads them:
+
 - **Property order** (`Cx::properties_of_type`): TypeScript 7.1's `getPropertiesOfType` order, so fields laid out in
   it (guards, serializer layouts, component attributes) follow it: a class's or interface's own members, then each base's;
-  `Record` and `Pick` keys not by type id (`docs/tsrs.md`, "Property order for plugins").
+  `Record` and `Pick` keys not by type id ([more](../../docs/tsrs.md#typescript-5-behaviour-that-is-not-reproduced)).
 - **The names seam locals avoid** (`Cx::is_usable_local_name`, temporaries, `import_named` locals): TypeScript 7.1's
   identifier set. A name used only in JSDoc is free; the text of any string literal in the file is taken (`name_1`).
 

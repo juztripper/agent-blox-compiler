@@ -1,5 +1,5 @@
 {
-  description = "rbxts-rs: the roblox-ts compiler rewritten in Rust";
+  description = "agent-blox-compiler: TypeScript to Luau for Roblox";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -17,7 +17,7 @@
     {
       packages = forAll (pkgs: {
         default = pkgs.rustPlatform.buildRustPackage {
-          pname = "rbxts-rs";
+          pname = "agent-blox-compiler";
           inherit (manifest.workspace.package) version;
           src = self;
           cargoLock = {

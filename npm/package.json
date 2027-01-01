@@ -1,7 +1,7 @@
 {
 	"name": "agent-blox-compiler",
 	"version": "0.0.0",
-	"description": "TypeScript to Luau for Roblox, for projects that AI agents work on. Based on rbxts-rs and roblox-ts",
+	"description": "TypeScript to Luau for Roblox: the rbxtsc command of roblox-ts, many times faster, with errors that say what to write. A copy of rbxts-rs with fixes",
 	"keywords": ["roblox", "roblox-ts", "typescript", "luau", "compiler"],
 	"license": "MIT",
 	"repository": { "type": "git", "url": "git+https://github.com/juztripper/agent-blox-compiler.git" },

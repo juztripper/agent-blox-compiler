@@ -1,7 +1,7 @@
 # Workspaces
 
 Bun and npm install the packages of a workspace into the `node_modules` at its root. roblox-ts only takes packages from
-the project's own `node_modules`; rbxts-rs also takes them from every one that `typeRoots` names. So for a game in
+the project's own `node_modules`. This compiler also takes them from every one that `typeRoots` names. So for a game in
 `apps/game`, name the root's in two files.
 
 `tsconfig.json`:

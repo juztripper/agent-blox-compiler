@@ -1,6 +1,6 @@
 # Design
 
-Why rbxts-rs is built the way it is. [`internals.md`](internals.md) describes the parts in detail,
+Why the compiler is built the way it is. For people who work on it or write plugins. [`internals.md`](internals.md) describes the parts in detail,
 [`tsrs.md`](tsrs.md) the TypeScript compiler underneath, and
 [`crates/rbxts_plugin/README.md`](../crates/rbxts_plugin/README.md) how to write a plugin.
 
@@ -109,7 +109,7 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
-**Stability.** A plugin is compiled against one revision of rbxts-rs and moves with it. Methods can change in any
+**Stability.** A plugin is compiled against one version of the compiler and moves with it. Methods can change in any
 release. The three parts, the order and the rules for errors are meant to stay.
 
 ## Rebuilds

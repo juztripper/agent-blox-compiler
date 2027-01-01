@@ -1,8 +1,10 @@
 # Third-party notices
 
-rbxts-rs is MIT-licensed (`LICENSE`). It is a port of roblox-ts and of packages roblox-ts uses, it bundles some of
+agent-blox-compiler is MIT-licensed (`LICENSE`). It is a copy of [rbxts-rs](https://github.com/apemallet/rbxts-rs) 0.3.1
+by apemallet, which is based on [rbxts-rs/rbxts-rs](https://github.com/rbxts-rs/rbxts-rs) by Catargo, and `LICENSE` has
+the copyright line of the rbxts-rs authors. It is a port of roblox-ts and of packages roblox-ts uses, it bundles some of
 their files, it builds on tsrs, a port of TypeScript, and it compiles in Luau's compiler. This file lists those works,
-what rbxts-rs takes from each, and their licenses. The Rust crates rbxts-rs depends on through Cargo (crates.io and
+what this compiler takes from each, and their licenses. The Rust crates it depends on through Cargo (crates.io and
 git dependencies) are not copied into this repository; each carries its own license (`cargo metadata` lists them).
 Two of them are listed here too, because every binary contains their code and their notices go with it: tsrs and
 Luau (through `luau0-src`).
@@ -116,7 +118,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Source:** <https://github.com/oxc-project/tsrs>, a Rust port of TypeScript 7, pinned to a release in
   `Cargo.toml`.
 - **Used in:** every crate that reads TypeScript, as a Cargo git dependency (not copied into this repository).
-  Diagnostic texts rbxts-rs prints come from it.
+  Diagnostic texts that this compiler prints come from it.
 - **License:** Apache License 2.0: the `LICENSE` file of the tsrs repository
   (<https://www.apache.org/licenses/LICENSE-2.0>). Its `NOTICE` file begins:
 
@@ -164,7 +166,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-A binary built from rbxts-rs includes tsrs, so a distributed binary carries tsrs's `LICENSE`, its full `NOTICE`
+A binary built from this repository includes tsrs, so a distributed binary carries tsrs's `LICENSE`, its full `NOTICE`
 (which includes TypeScript's notices for third-party material) and `licenses/Go-LICENSE`.
 
 ## TypeScript
