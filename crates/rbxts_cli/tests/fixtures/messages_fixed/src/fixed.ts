@@ -78,6 +78,13 @@ const position = new Vector3(1, 2, 3);
 const frame = new CFrame(position);
 print(position.add(position), position.sub(position), position.mul(2), position.div(2), frame.mul(position));
 print(new UDim2().add(new UDim2()), new Color3(1, 1, 1), position.mul(-1));
+export async function move(part: BasePart, start: () => Promise<Vector3>) {
+	let place = await start();
+	place = place.add(position);
+	part.Position = part.Position.sub(position);
+	part.Size = part.Size.mul(2);
+	return (await start()).add(place);
+}
 const hit: Instance = new Instance("Part");
 if (hit.IsA("BasePart")) print(hit.Position);
 print(hit.FindFirstChild("Map"), hit.GetChildren(), hit.Parent, typeIs(value, "string"), typeOf(value));

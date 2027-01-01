@@ -25,3 +25,10 @@ import missing from "@rbxts/not-installed";
 import { local } from "./not-there";
 print(React.createElement("frame"), useState(1));
 import hidden from "@rbxts/services/not-there";
+export async function move(part: BasePart, start: () => Promise<Vector3>) {
+	let place = await start();
+	place += position;
+	part.Position -= position;
+	part.Size *= 2;
+	return (await start()) + place;
+}

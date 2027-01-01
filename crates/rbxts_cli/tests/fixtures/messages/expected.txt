@@ -394,6 +394,16 @@ src/roblox.ts(26,37): error TS2304: Cannot find name 'useState'.
   Suggestion: Write `import { useState } from "@rbxts/react"`.
 src/roblox.ts(27,20): error TS2307: Cannot find module '@rbxts/services/not-there' or its corresponding type declarations.
   Suggestion: The package is installed, but has no typings at this path. Its package.json says in `types` and `exports` what it has.
+src/roblox.ts(30,2): error TS2365: Operator '+=' cannot be applied to types 'Vector3' and 'Vector3'.
+  Suggestion: Write `place = place.add(position)`.
+src/roblox.ts(31,2): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `part.Position = part.Position.sub(position)`.
+src/roblox.ts(31,19): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `part.Position = part.Position.sub(position)`.
+src/roblox.ts(32,2): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `part.Size = part.Size.mul(2)`.
+src/roblox.ts(33,9): error TS2365: Operator '+' cannot be applied to types 'Vector3' and 'Vector3'.
+  Suggestion: Write `(await start()).add(place)`.
 src/strings.ts(4,12): error TS2339: Property 'length' does not exist on type 'string'.
   Suggestion: Write `text.size()`.
 src/strings.ts(4,25): error TS2339: Property 'toUpperCase' does not exist on type 'string'.

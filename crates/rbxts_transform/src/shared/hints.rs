@@ -589,11 +589,23 @@ impl Hints<'_> {
             _ => return None,
         };
         let (left, right) = (source_text(binary.left).unwrap_or("a"), source_text(binary.right()).unwrap_or("b"));
+        // `pos += offset`: the method gives a new value, which has to go back into the variable
+        let assigned = if tsrs_ast::is_assignment_operator(binary.operator_token.kind()) {
+            format!("{left} = ")
+        } else {
+            String::new()
+        };
+        // `(await position()).add(offset)`
+        let receiver = |operand: P<Node>, text: &str| {
+            if tsrs_ast::is_left_hand_side_expression(operand) { text.to_owned() } else { format!("({text})") }
+        };
         if self.has_method_for(binary.left, method, binary.right()) {
-            return Some(format!("Write `{left}.{method}({right})`."));
+            let left = receiver(binary.left, left);
+            return Some(format!("Write `{assigned}{left}.{method}({right})`."));
         }
         if method == "mul" && self.has_method_for(binary.right(), method, binary.left) {
-            return Some(format!("Write `{right}.mul({left})`."));
+            let right = receiver(binary.right(), right);
+            return Some(format!("Write `{assigned}{right}.mul({left})`."));
         }
         [binary.left, binary.right()].into_iter().find_map(|operand| {
             let t = self.checker.get_type_at_location(operand);
