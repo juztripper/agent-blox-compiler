@@ -1,11 +1,95 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+## Unreleased: 1.0.0-rc.1
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The first version of agent-blox-compiler, and everything that it does other than [rbxts-rs 0.3.1](https://github.com/apemallet/rbxts-rs/releases/tag/v0.3.1),
+which it is a copy of. [Differences from roblox-ts](docs/differences.md) explains most of these lines.
 
-## [Unreleased]
+### Programs that did the wrong thing
+
+Both roblox-ts and rbxts-rs 0.3.1 built these, and then the game did something else than the TypeScript says.
+
+**Functions and classes**
+
+- A function can be called above its declaration, and declared after a `return`. It was `nil`.
+- `return () => …` inside `try`, `catch` or `finally` arrives. The function was lost.
+- A property reads the variable around the class, not a parameter of the constructor with the same name.
+- Properties are set after `super(…)`, also if it stands in an `if`.
+- A function that is assigned to a method gets its `self`.
+
+**Loops and lists**
+
+- `continue` in a `do … while` no longer skips the condition. Some of these loops never ended.
+- A variable named like the one of the `for` loop no longer changes the counter.
+- `forEach`, `map`, `filter` and the like visit what was in the list at the start, not what the callback adds.
+- `list[0]` of an `ArrayLike` and `0 in list` mean the first item.
+
+**Errors, promises, generators**
+
+- A thrown value arrives as it was. Each `await`, `finally` or second `throw` put a script position before the text, and made a
+  text out of a number.
+- A generator is closed when a loop leaves it early, and its `finally` runs.
+- A generator can wait, for example with `task.wait`, and can have `...rest`. `yield*` works with lists, sets, maps and strings.
+- `finally` of an async function runs when it is cancelled. An error in the `finally` of a promise no longer hits somebody else.
+
+**Names and modules**
+
+- `import { count }` sees what its module changes later, and is loaded before the code that uses it.
+- `export let [a, b] = …` exports both, and `export * from` no longer replaces what the file exports itself.
+
+**Only in rbxts-rs 0.3.1**
+
+- A variable called `_`, `_k` or `_i` had a wrong value next to `map`, `forEach` and the like, because the loop used the same name.
+  roblox-ts never did this.
+- `[...list, item]` has the values of the list and nothing else. It took the other fields and the metatable of the list with it.
+
+### Programs that did not build
+
+- `list.push(...values)` and `list.unshift(...values)`.
+- Variables, functions and imports called `end`, `type`, `table`, `größe` or `$value`.
+- `const { Body, ...rest } = response` with a type from `@rbxts/types`, and `with { type: "json" }` after an import.
+- Typings that return one value or several, as those of jecs, charm, vide and sift do. This built with roblox-ts 3.0.0.
+
+### Errors
+
+- TypeScript's errors about what Roblox does not have say what to write: `.length`, `setTimeout`, `Math`, `JSON` and many more.
+- All errors of all files come at once. Before, one type error hid the errors about what roblox-ts does not support.
+- A file that Luau can't load is an error of the build, for example one with more than 200 local variables. Before, it failed in
+  the game.
+- Mistakes in the tsconfig have a line, and say which option is wrong.
+- In the game, an error in an async function comes with the stack trace of the place that threw it.
+
+### Luau
+
+- Loops that count are loops of Luau, and `while` loops have no helper variables.
+- `switch` is an `if … elseif … else` where that is possible, and a `try` with only a `catch` is a `pcall`.
+- `part?.Name` is `part and part.Name`, `n ?? 1` is `n or 1`, and `if (a && b)` has no variables in between.
+- `const f = () => …` is a `local function f`, so the function has a name in stack traces and in the profiler.
+- `const ids = list.map(…)` fills `ids` itself. `reduce`, `new Set(list.map(…))`, `new Map(list.map(…))` and
+  `list.filter(…).size()` are one loop.
+- `new` makes a simple object in one step, private methods that don't use `this` are local functions, and `super.move()` is
+  `Animal.move(self)`.
+- An async function takes half the time to call. Measured with Luau alone, outside of Roblox.
+- `/** @native */` above a function compiles it to machine code. Functions that calculate with `Vector3` get types there.
+- The first line of each file says which source it comes from.
+
+### Tools
+
+- `rbxtsc check` only looks for errors and writes nothing.
+- `--json` prints each error as [one line for programs](docs/json.md).
+- [Benchmarks](bench/README.md) that anybody can run, and `just compare`, which runs 2,000 small programs with roblox-ts, with
+  this compiler and as JavaScript.
+- The npm package is called `agent-blox-compiler`, and comes from the releases of this repository.
+- [A project's own compiler](templates/compiler/README.md), with plugins, is a small package for Cargo. The launcher that
+  downloaded a program is gone.
+
+---
+
+# Before the copy: rbxts-rs
+
+What follows is the history of [rbxts-rs](https://github.com/apemallet/rbxts-rs) by apemallet, as it was written there. Versions up
+to 0.1.8 are in [rbxts-rs/rbxts-rs](https://github.com/rbxts-rs/rbxts-rs) by Catargo.
+
 ## [0.3.1](https://github.com/apemallet/rbxts-rs/compare/v0.3.0...v0.3.1) - 2026-12-30
 
 ### Features
