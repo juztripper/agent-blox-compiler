@@ -1,6 +1,6 @@
 <p align="center"><picture>
 <source media="(max-width: 600px)" srcset="docs/pictures/banner-phone.webp">
-<img src="docs/pictures/banner.webp" width="100%" alt="agent-blox-compiler. A small window says “rbxtsc build, 1.1 s”. Under it a shore made of blocks at night, a bakery with its lights on, and a moon in the shape of a c over calm water.">
+<img src="docs/pictures/banner.webp" width="100%" alt="agent-blox-compiler. A small window says “rbxtsc build, 0.22 s”. Under it a shore made of blocks at night, a bakery with its lights on, and a moon in the shape of a c over calm water.">
 </picture></p>
 
 <p align="center">TypeScript to Luau for Roblox, with the command of roblox-ts.<br>A whole build takes about a tenth of the time, and errors say what to write.</p>
@@ -35,19 +35,20 @@ AI agents wrote most of these. You want the original? Take it, it is just as fas
 
 <p><picture>
 <source media="(max-width: 600px)" srcset="docs/pictures/race-phone.webp">
-<img src="docs/pictures/race.webp" width="100%" alt="Two lines in the night sky, as long as a whole build takes. agent-blox-compiler: 1.1 seconds. roblox-ts 3.0.0: 14.8 seconds.">
+<img src="docs/pictures/race.webp" width="100%" alt="Two lines in the night sky, as long as a whole build takes. agent-blox-compiler: 0.22 seconds. roblox-ts 3.0.0: 2.8 seconds.">
 </picture></p>
 
 |  | roblox-ts 3.0.0 | this one |
 | --- | --- | --- |
-| Whole build | 14.8&nbsp;s | 1.1&nbsp;s |
-| Saving one file, with `-w` | 2.6&nbsp;s | 0.4&nbsp;s |
-| Saving the file that most others import, with `-w` | 4.6&nbsp;s | 0.8&nbsp;s |
-| Memory | 313&nbsp;MB | 73&nbsp;MB |
+| Whole build, 255 files | 2.8&nbsp;s | 0.22&nbsp;s |
+| Whole build, 1,624 files | 7.2&nbsp;s | 1.0&nbsp;s |
+| Saving one file, with `-w` | 0.87&nbsp;s | 0.15&nbsp;s |
+| Saving the file that most others import, with `-w` | 1.4&nbsp;s | 0.20&nbsp;s |
+| Memory | 369&nbsp;MB | 81&nbsp;MB |
 
-<sub>[slither](https://github.com/littensy/slither), an open-source game with 255 files. The middle of 7 rounds, both compilers in turns, on a busy Linux machine with 4 cores. Yours will show other seconds: [how to measure](bench/README.md).</sub>
+<sub>[slither](https://github.com/littensy/slither), an open-source game, and a generated project with 1,624 files. The middle of 5 rounds, both compilers in turns, on GitHub’s Windows machine with 4 cores. [How to measure](bench/README.md).</sub>
 
-What gets shorter is your waiting, not your frames: the Luau runs about as fast as before, measured outside of Roblox.
+What gets shorter is your waiting, not your frames. 25 small game modules take 1.2 times as long as the same ones written by hand in Luau, and 1.3 times with roblox-ts. That was measured outside of Roblox.
 
 ## It compiled. Then it did the wrong thing.
 
