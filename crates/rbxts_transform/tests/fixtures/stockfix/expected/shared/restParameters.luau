@@ -113,9 +113,9 @@ local Signals = setmetatable({}, {
 })
 Signals.__index = Signals
 function Signals.new()
-	local self = setmetatable({}, Signals)
-	self:constructor()
-	return self
+	return setmetatable({
+		listeners = {},
+	}, Signals)
 end
 function Signals:constructor()
 	self.listeners = {}

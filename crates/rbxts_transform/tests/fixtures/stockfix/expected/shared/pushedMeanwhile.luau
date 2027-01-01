@@ -341,9 +341,10 @@ local Shelf = setmetatable({}, {
 })
 Shelf.__index = Shelf
 function Shelf.new(pool, sold)
-	local self = setmetatable({}, Shelf)
-	self:constructor(pool, sold)
-	return self
+	return setmetatable({
+		pool = pool,
+		sold = sold,
+	}, Shelf)
 end
 function Shelf:constructor(pool, sold)
 	self.pool = pool
