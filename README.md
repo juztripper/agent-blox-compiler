@@ -5,20 +5,20 @@
 
 <p align="center">TypeScript to Luau for Roblox, with the command of roblox-ts.<br>A whole build takes about a tenth of the time, and errors say what to write.</p>
 
-<p align="center"><sub><a href="docs/upgrading.md">Switch</a> &nbsp;·&nbsp; <a href="docs/differences.md">Differences</a> &nbsp;·&nbsp; <a href="https://github.com/juztripper/agent-blox">agent-blox</a> &nbsp;·&nbsp; <a href="LICENSE">License</a></sub></p>
+<p align="center"><sub><a href="docs/upgrading.md">Switch</a> &nbsp;·&nbsp; <a href="docs/differences.md">Differences</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Take part</a> &nbsp;·&nbsp; <a href="LICENSE">License</a></sub></p>
 
 ## Start
 
-For everybody who uses [roblox-ts](https://github.com/roblox-ts/roblox-ts), with an AI agent or without. If you write Luau yourself, you do not need it.
+For everybody who uses [roblox-ts](https://github.com/roblox-ts/roblox-ts). You can use it without [agent-blox](https://github.com/juztripper/agent-blox), our template for building games with an AI agent. If you write Luau yourself, you do not need it.
 
-There is no release yet, so for now you build it yourself. You need [rustup](https://rustup.rs), a C and C++ compiler and CMake:
+The first [release](https://github.com/juztripper/agent-blox-compiler/releases) will make this one line of npm, for Windows, macOS and Linux. Until it is there, build it yourself in about ten minutes. You need [rustup](https://rustup.rs), a C and C++ compiler and, on macOS and Linux, CMake: [how to get them](docs/installing.md#from-source).
 
 ```sh
 rustup toolchain install 1.100.0 --profile minimal
 cargo +1.100.0 install --locked rbxts_cli --git https://github.com/juztripper/agent-blox-compiler
 ```
 
-The first release will make this one line of npm, for Windows, macOS and Linux. Your tsconfig needs [some changes](docs/upgrading.md). Then `rbxtsc build` and `rbxtsc -w` work as before.
+Your tsconfig needs [some changes](docs/upgrading.md), in a new game too. Then `rbxtsc build` and `rbxtsc -w` work as before.
 
 ## Is this rbxts-rs?
 
@@ -70,7 +70,7 @@ for (const enemy of wave) {
 
 roblox-ts reports no error. Its `continue` leaves the `switch`, and the loop goes on to `print`. rbxts-rs fixed this one first, and the copy keeps it.
 
-[One list](docs/differences.md) has every difference in your game that we know, with what roblox-ts does and what happens here. It ends with [what TypeScript 7 changes](docs/differences.md#typescript-7).
+[One list](docs/differences.md) has the differences that we know, with what roblox-ts does and what happens here. It ends with [what TypeScript 7 changes](docs/differences.md#typescript-7).
 
 ## Errors that say what to write
 
@@ -83,24 +83,22 @@ roblox-ts reports no error. Its `continue` leaves the `switch`, and the loop goe
 
 ## Luau that you can read
 
-You meet it in stack traces and in the profiler. This is `const names = owned.map((other) => other.name)`:
+You meet it in stack traces and in the profiler. This is `const gold = save?.gold ?? 0`:
 
 ```lua
--- roblox-ts 3.0.0
-local _newValue = table.create(#owned)
-local _callback = function(other)
-  return other.name
+-- roblox-ts 3.0.0, rbxts-rs 0.3.1
+local _result = save
+if _result ~= nil then
+  _result = _result.gold
 end
-for _k, _v in owned do
-  _newValue[_k] = _callback(_v, _k - 1, owned)
+local _condition = _result
+if _condition == nil then
+  _condition = 0
 end
-local names = _newValue
+local gold = _condition
 
 -- agent-blox-compiler
-local names = table.create(#owned)
-for _k, other in owned do
-  names[_k] = other.name
-end
+local gold = save and save.gold or 0
 ```
 
 ## Before you switch
@@ -110,4 +108,4 @@ end
 - **It checks like TypeScript 7,** not 5. You may see errors that you did not see before.
 - **You can go back, with some care.** Undo the tsconfig, and delete `out` and `include`. Then look at code that is right only here, such as `list.push(...values)`, or a `continue` in a `switch`. A package with generators that was built here does not run in a roblox-ts project. [Step by step](docs/upgrading.md#the-way-back).
 
-<sub>[Take part](CONTRIBUTING.md), [MIT license](LICENSE), [licenses of others](THIRD-PARTY-NOTICES.md), [letters and pictures](docs/pictures/README.md)<br>Not affiliated with, endorsed or sponsored by Roblox Corporation, nor by roblox-ts.</sub>
+<sub>[MIT license](LICENSE), [licenses of others](THIRD-PARTY-NOTICES.md), [letters and pictures](docs/pictures/README.md)<br>Not affiliated with, endorsed or sponsored by Roblox Corporation, nor by roblox-ts.</sub>
