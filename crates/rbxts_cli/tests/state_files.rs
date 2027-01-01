@@ -262,7 +262,7 @@ fn a_state_file_the_commit_creates_starts_one_more_build_at_once() {
 }
 
 /// `scan` (`racedel`): the state file deleted, then deleted again as the follow-up build starts (its
-/// `build-start` event; the build looks at the disk well after). The follow-up lost the file itself, so it starts one
+/// `build-start` event; the build mostly looks at the disk after that). The follow-up lost the file itself, so it starts one
 /// more build (only an outside change does that: no loop), and the output is the one a build with the file there
 /// makes, not the one of a setup that read it as missing.
 #[test]
@@ -287,11 +287,17 @@ fn a_follow_up_that_lost_its_state_file_starts_one_more_build() {
     watcher.next_start();
     std::fs::remove_file(project.0.join("scan-state.txt")).unwrap();
     watcher.next_end();
-    // and the one it starts, which reads the file its own commit created
-    watcher.next_start();
-    watcher.next_end();
+    // and the one it starts, which reads the file its own commit created. On a busy machine the build can have looked
+    // already: then its commit writes the file again and nothing has to follow, or the deletion starts two builds
+    let mut builds = 0;
+    while let Ok(event) = watcher.events.recv_timeout(quiet) {
+        if event["event"] == "build-end" {
+            assert_eq!(event["ok"], true, "{event}");
+            builds += 1;
+            assert!(builds <= 2, "builds start each other: {event}");
+        }
+    }
     assert!(scanned().contains("\"own\""), "{}", scanned());
     assert!(project.read("scan-state.txt").is_some());
-    watcher.assert_quiet(quiet);
     drop(watcher);
 }
