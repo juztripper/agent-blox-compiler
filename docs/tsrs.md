@@ -113,6 +113,7 @@ Pin the version and update on purpose, never automatically. tsrs is pre-1.0, so 
    Then compare the registry entries with the old lock, dependency lists included: `cargo update` also moves packages
    that nothing asked for, such as `windows-sys`. Put such lines back and check the lock with `cargo metadata
    --locked`.
+   Write the licenses again with `just licenses`.
 3. **Fix API breaks.** Build the workspace and fix every compile error: renamed or reshaped checker methods, AST
    accessors, flags and symbol lookups. This is mechanical, and the compiler finds all of it. An item upstream made
    private again is reached through a public equivalent (an `*_exported` wrapper, a getter), as above.

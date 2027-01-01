@@ -24,3 +24,4 @@ crates/*/tests/**/expected/** linguist-generated
 crates/*/tests/**/expected-*/** linguist-generated
 crates/*/tests/**/expected*.* linguist-generated
 crates/*/tests/**/stock-stdout.txt linguist-generated
+licenses/** linguist-generated

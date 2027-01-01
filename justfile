@@ -21,12 +21,12 @@ build:
 test *filter:
     cargo nextest run --workspace --cargo-profile measure {{ filter }}
 
-# run roblox-ts's own tests with rbxtsc, at the commit we are level with or at another, e.g. `master`. Needs rojo and lune
+# run roblox-ts's own tests with rbxtsc, at the commit we are level with or at another, e.g. `master`. Needs Rojo and Lune 0.8.8
 [group("dev")]
 test-roblox-ts ref="": build
     node tools/roblox-ts-tests.mjs {{ ref }}
 
-# compare what small programs do with roblox-ts and JavaScript, e.g. `just compare --only switch`. Needs lune
+# compare what small programs do with roblox-ts and JavaScript, e.g. `just compare --only switch`. Needs Lune 0.8.8
 [group("dev")]
 compare *args: build
     node tools/compare/compare.mjs {{ args }}
@@ -36,14 +36,19 @@ compare *args: build
 links:
     node tools/links.mjs
 
+# write the licenses of others that go with our programs, after a change of Cargo.lock
+[group("dev")]
+licenses:
+    node tools/licenses.mjs
+
 # format the code
 [group("dev")]
 format:
     cargo fmt --all
 
-# run every check of a pull request
+# the checks that need no other programs. GitHub also runs `just test-roblox-ts` and `just compare`
 [group("ci")]
-ci: links ci-format ci-lint setup ci-test
+ci: links ci-format ci-lint ci-licenses setup ci-test
 
 [group("ci")]
 ci-format:
@@ -52,6 +57,10 @@ ci-format:
 [group("ci")]
 ci-lint:
     cargo clippy --workspace --all-targets --profile measure --locked -- -D warnings
+
+[group("ci")]
+ci-licenses:
+    node tools/licenses.mjs --check
 
 [group("ci")]
 ci-test:
