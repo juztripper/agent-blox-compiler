@@ -1,0 +1,91 @@
+name: bench
+
+# Measures the compiled Luau and the builds against roblox-ts, and changes nothing: the tables are in the summary of the
+# run and in its artifacts. bench/README.md says what they mean.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "bench/**"]
+    paths: ["bench/**", ".github/workflows/bench.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  modules:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LUAU: "0.751"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --profile measure --locked --bin rbxtsc
+      - run: npm ci --prefix bench --ignore-scripts --no-audit --no-fund
+      - uses: ./.github/actions/roblox-tools
+      - name: Luau's command line program
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/luau"
+          cd "$RUNNER_TEMP/luau"
+          gh release download "$LUAU" -R luau-lang/luau -p luau-ubuntu.zip
+          unzip -q luau-ubuntu.zip
+          chmod +x luau
+      - name: The place for Roblox Studio, and a try of it
+        run: |
+          node bench/modules/place.mjs --seconds 0.004 --passes 2 --sizes 10 --output target/bench/try.rbxl
+          lune run bench/modules/try-place.luau target/bench/try.rbxl
+          node bench/modules/place.mjs
+      - name: The modules
+        shell: bash
+        run: |
+          node bench/modules/run.mjs --luau "$RUNNER_TEMP/luau/luau" --luau-version "$LUAU" --details --json modules.json > modules.md
+          { echo "## Compiled Luau"; echo; cat modules.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench-modules
+          path: |
+            modules.md
+            modules.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: place-for-roblox-studio
+          path: target/bench/bench.rbxl
+
+  compile:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: Swatinem/rust-cache@v2
+      # as people install it: the profile measure makes a slower program
+      - run: cargo build --release --locked --bin rbxtsc
+      - run: npm ci --prefix bench --ignore-scripts --no-audit --no-fund
+      - name: The builds
+        shell: bash
+        run: |
+          node bench/compile/run.mjs --rbxtsc "target/release/rbxtsc${{ runner.os == 'Windows' && '.exe' || '' }}" --json compile.json > compile.md
+          { echo "## Builds on ${{ matrix.os }}"; echo; cat compile.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench-compile-${{ matrix.os }}
+          path: |
+            compile.md
+            compile.json
