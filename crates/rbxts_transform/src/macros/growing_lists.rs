@@ -684,8 +684,14 @@ pub fn may_grow(state: &mut TransformState<'_>, method: &str, node: P<Node>) -> 
 ///
 /// The length would be cheaper by a few percent of an empty callback. But `#list` of a list with gaps can be at any of
 /// them, and such a list isn't visited in order, so the loop goes on behind a new value.
+///
+/// A list with a metatable can have its values elsewhere, as the draft of an immutable state does (`__iter`). `table.maxn`
+/// finds none of them, and nobody can say where they end, so that loop visits everything.
 pub fn skip_new(the_loop: &mut ForStatement) -> Stmt {
-    let length = create::call(globals::table::maxn(), vec![the_loop.expression.clone()]);
+    let list = || vec![the_loop.expression.clone()];
+    let is_plain = create::binary(create::call(globals::getmetatable(), list()), BinaryOperator::Eq, create::nil());
+    let length =
+        create::if_expr(is_plain, create::call(globals::table::maxn(), list()), create::number(f64::INFINITY));
     let last = temp_id("last");
     let Some(AnyIdentifier::Temporary(key)) = the_loop.ids.first() else { panic!("a loop over a list has a key") };
     let is_new = create::binary(key.clone().into(), BinaryOperator::Gt, last.clone().into());

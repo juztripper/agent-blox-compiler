@@ -1,24 +1,54 @@
 -- Compiled from src/shared/shorterComparisons.ts
 -- Comparisons that Luau has a shorter form for: `not (a == b)`, `size()` with 0, `indexOf` with -1.
 local function sizes(map, set)
-	local _exp = next(map) ~= nil
-	local _exp_1 = next(map) == nil
-	local _exp_2 = next(set) ~= nil
-	local _exp_3 = next(set) == nil
-	local _exp_4 = next(set) == nil
 	-- ▼ ReadonlyMap.size ▼
 	local _size = 0
 	for _ in map do
 		_size += 1
+		break
 	end
 	-- ▲ ReadonlyMap.size ▲
 	-- ▼ ReadonlyMap.size ▼
 	local _size_1 = 0
 	for _ in map do
 		_size_1 += 1
+		break
 	end
 	-- ▲ ReadonlyMap.size ▲
-	return { _exp, _exp_1, _exp_2, _exp_3, _exp_4, _size > 1, 0 > _size_1 }
+	-- ▼ ReadonlySet.size ▼
+	local _size_2 = 0
+	for _ in set do
+		_size_2 += 1
+		break
+	end
+	-- ▲ ReadonlySet.size ▲
+	-- ▼ ReadonlySet.size ▼
+	local _size_3 = 0
+	for _ in set do
+		_size_3 += 1
+		break
+	end
+	-- ▲ ReadonlySet.size ▲
+	-- ▼ ReadonlySet.size ▼
+	local _size_4 = 0
+	for _ in set do
+		_size_4 += 1
+		break
+	end
+	-- ▲ ReadonlySet.size ▲
+	-- ▼ ReadonlyMap.size ▼
+	local _size_5 = 0
+	for _ in map do
+		_size_5 += 1
+	end
+	-- ▲ ReadonlyMap.size ▲
+	-- ▼ ReadonlyMap.size ▼
+	local _size_6 = 0
+	for _ in map do
+		_size_6 += 1
+	end
+	-- ▲ ReadonlyMap.size ▲
+	return { _size > 0, _size_1 == 0, 0 ~= _size_2, _size_3 < 1, not (_size_4 >= 1), _size_5 > 1, 0 > _size_6 }
 end
 local function positions(list, value)
 	return { table.find(list, value) ~= nil, table.find(list, value) == nil, table.find(list, value) ~= nil, table.find(list, value) ~= nil, (table.find(list, value) or 0) - 1 > 0 }
@@ -32,7 +62,17 @@ local function opposites(map, list, nan)
 end
 local function drain(map)
 	local steps = 0
-	while next(map) ~= nil do
+	while true do
+		-- ▼ ReadonlyMap.size ▼
+		local _size = 0
+		for _ in map do
+			_size += 1
+			break
+		end
+		-- ▲ ReadonlyMap.size ▲
+		if not (_size > 0) then
+			break
+		end
 		for key in map do
 			map[key] = nil
 			break

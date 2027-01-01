@@ -263,7 +263,7 @@ local function closuresInHead()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#functions)
-	local _last = table.maxn(functions)
+	local _last = if getmetatable(functions) == nil then table.maxn(functions) else math.huge
 	for _k, f in functions do
 		if _k > _last then
 			continue

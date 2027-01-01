@@ -118,7 +118,7 @@ local function keptByFunctions(list)
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#functions)
-	local _last = table.maxn(functions)
+	local _last = if getmetatable(functions) == nil then table.maxn(functions) else math.huge
 	for _k, f in functions do
 		if _k > _last then
 			continue
@@ -145,7 +145,7 @@ local function unusedResults(list)
 			table.insert(log, x)
 		end
 	end
-	local _last = table.maxn(list)
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last then
 			continue
@@ -169,7 +169,7 @@ local function unusedResults(list)
 			seen[x] = true
 		end
 	end
-	local _last_1 = table.maxn(list)
+	local _last_1 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last_1 then
 			continue
@@ -243,7 +243,15 @@ local function usedResults()
 end
 -- comparisons are as short behind an assertion
 local function assertedComparisons(list, seen)
-	return { table.find(list, 2) ~= nil, next(seen) ~= nil, table.find(list, 2) or 0 }
+	local _exp = table.find(list, 2) ~= nil
+	-- ▼ ReadonlySet.size ▼
+	local _size = 0
+	for _ in seen do
+		_size += 1
+		break
+	end
+	-- ▲ ReadonlySet.size ▲
+	return { _exp, _size > 0, table.find(list, 2) or 0 }
 end
 return {
 	countersInCallbacks = countersInCallbacks,

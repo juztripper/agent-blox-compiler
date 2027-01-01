@@ -131,7 +131,7 @@ end
 function Signals:emit(name, ...)
 	local _result = self.listeners[name]
 	if _result then
-		local _last = table.maxn(_result)
+		local _last = if getmetatable(_result) == nil then table.maxn(_result) else math.huge
 		for _k, listener in _result do
 			if _k > _last then
 				continue
@@ -160,7 +160,7 @@ function Signals:sized(name, ...)
 	local values = { ... }
 	local _result = self.listeners[name]
 	if _result then
-		local _last = table.maxn(_result)
+		local _last = if getmetatable(_result) == nil then table.maxn(_result) else math.huge
 		for _k, listener in _result do
 			if _k > _last then
 				continue
@@ -199,7 +199,7 @@ local function throughCallbacks()
 	signals:emit("a", 1, nil)
 	local _result = signals:later("a", 1, 2, 3)
 	if _result then
-		local _last = table.maxn(_result)
+		local _last = if getmetatable(_result) == nil then table.maxn(_result) else math.huge
 		for _k, run in _result do
 			if _k > _last then
 				continue

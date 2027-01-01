@@ -615,3 +615,69 @@ class A { list = [1, 2, 3]; private isBig = (n: number) => n > 1; private grow =
 const a = new A(); print(a.run()); a.set(); print(a.run()); a.list = [1]; print(a.run()); a.list = [1]; a.change(); print(a.run());
 class B<T> { list = [1]; private keep = (n: number) => n > 0; other(b: B<string>, c: B<number>) { c.keep = (n) => { if (c.list.size() < 9) c.list.push(n); return true; }; return [c.list.filter((n) => c.keep(n)).size(), c.list.size()].join(); } run() { return this.list.filter(this.keep).size(); } }
 print(new B<string>().other(new B<string>(), new B<number>()), new B().run());
+
+//@ lists whose values come from a metatable, as in the draft of an immutable state
+//= kept: JavaScript has no metatables
+import { T, P, see, seen } from "./p";
+interface It { n: number; s?: string }
+const mk = () => P([{ n: 1 }, { n: 2, s: "b" }, { n: 3 }] as It[]);
+const l = mk();
+l.forEach((x) => see(x.n)); print("forEach", seen());
+T("map", () => $tuple(l.map((x) => see(x.n)).join()));
+T("mapPure", () => $tuple(l.map((x) => x.n * 2).join()));
+T("filter", () => $tuple(l.filter((x) => see(x.n) > 1).size(), l.filter((x) => x.n > 1).size()));
+T("filterEmpty", () => $tuple(l.filter((x) => see(x.n) > 1).isEmpty(), l.filter((x) => x.n > 1).isEmpty()));
+T("some", () => $tuple(l.some((x) => see(x.n) > 2), l.some((x) => x.n > 2), l.every((x) => see(x.n) < 3), l.every((x) => x.n < 3)));
+T("find", () => $tuple(l.find((x) => see(x.n) === 2)?.s, l.find((x) => x.n === 2)?.s, l.findIndex((x) => see(x.n) === 2), l.findIndex((x) => x.n === 2)));
+T("mapFiltered", () => $tuple(l.mapFiltered((x) => (see(x.n) > 1 ? x.n : undefined)).join()));
+T("reduce", () => $tuple(l.reduce((a, x) => a + see(x.n), 0), l.reduce((a, x) => a + x.n, 0)));
+seen();
+T("size", () => $tuple(l.size(), l.isEmpty(), l.size() > 0, l.size() === 0, l ? 1 : 2));
+let t = 0; for (const x of l) t += x.n; print("forOf", t);
+t = 0; for (const [i, x] of pairs(l)) t += i * x.n; print("pairs", t);
+t = 0; for (let i = 0; i < l.size(); i++) t += l[i].n; print("for", t);
+t = 0; for (let i = l.size() - 1; i >= 0; i--) t = t * 10 + l[i].n; print("forDown", t);
+T("sets", () => $tuple(new Set(l.map((x) => see(x.n))).size(), new Set(l.map((x) => x.n)).size(), new Map(l.map((x) => [see(x.n), x.n])).size(), new Map(l.map((x) => [x.n, 1])).size()));
+const names = P(["a", "b", "c"]);
+T("find", () => $tuple(names.includes("b"), names.indexOf("b"), names.indexOf("b") !== -1, names.indexOf("z") === -1));
+T("join", () => $tuple(names.join("-")));
+T("new", () => $tuple(new Set(names).size()));
+T("last", () => $tuple(names[names.size() - 1], 1 in names, names.filterUndefined().size()));
+const [a, b, ...rest] = names; print("destr", a, b, rest.size());
+const args = (...v: string[]) => v.size(); print("args", args(...names));
+T("max", () => $tuple(math.max(...P([1, 5, 2]))));
+const { ...o } = { ...P({ a: 1, b: 2 }) }; print("obj", next(o)[0] !== undefined);
+T("sort", () => $tuple(P([3, 1, 2]).map((x) => x).sort().join()));
+T("optional", () => $tuple((l as It[] | undefined)?.map((x) => see(x.n)).size(), (l as It[] | undefined)?.size()));
+//@@ p
+export function T(name: string, f: () => LuaTuple<unknown[]>) { const r = pcall(f); print(name, ...(r as unknown as unknown[])); }
+declare function setmetatable<T extends object>(t: T, m: object): T;
+export function P<T extends object>(base: T): T {
+	const b = base as unknown as Record<string, unknown>;
+	return setmetatable({}, { __index: b, __newindex: (_: unknown, k: string, v: unknown) => { b[k] = v; }, __len: () => (base as unknown as unknown[]).size(), __iter: () => $tuple(next, base) } as never) as T;
+}
+let log: number[] = [];
+export function see(n: number) { log.push(n); return n; }
+export function seen() { const s = log.join(); log = []; return s; }
+
+//@ maps and sets whose values come from a metatable
+//= kept: JavaScript has no metatables
+import { T, P } from "./p";
+const m = P(new Map([["a", 1], ["b", 2]])), s = P(new Set(["x", "y"])), e = P(new Map<string, number>());
+T("msize", () => $tuple(m.size(), m.size() > 0, m.size() === 0, m.size() !== 0, m.size() >= 1, m.size() < 1, !m.size()));
+T("ssize", () => $tuple(s.size(), s.size() > 0, s.size() === 0, s.size() !== 0));
+T("esize", () => $tuple(e.size(), e.size() > 0, e.size() === 0));
+if (m.size()) print("cond"); if (s.size() > 0 && m.size() > 1) print("cond2"); if (m.size() === 0) print("empty?");
+T("isEmpty", () => $tuple(m.isEmpty(), s.isEmpty(), e.isEmpty()));
+T("get", () => $tuple(m.get("a"), m.has("b"), s.has("x"), s.has("q")));
+let c = 0; m.forEach((v, k) => { c += v; }); s.forEach((v) => { c += 10; }); print("each", c);
+for (const [k, v] of m) c += v; for (const v of s) c += 10; print("of", c);
+T("spread", () => $tuple([...m].size(), [...s].size()));
+m.set("c", 3); s.add("z"); print("set", m.size(), s.size(), m.delete("a"), m.size());
+//@@ p
+export function T(name: string, f: () => LuaTuple<unknown[]>) { const r = pcall(f); print(name, ...(r as unknown as unknown[])); }
+declare function setmetatable<T extends object>(t: T, m: object): T;
+export function P<T extends object>(base: T): T {
+	const b = base as unknown as Record<string, unknown>;
+	return setmetatable({}, { __index: b, __newindex: (_: unknown, k: string, v: unknown) => { b[k] = v; }, __len: () => (base as unknown as unknown[]).size(), __iter: () => $tuple(next, base) } as never) as T;
+}

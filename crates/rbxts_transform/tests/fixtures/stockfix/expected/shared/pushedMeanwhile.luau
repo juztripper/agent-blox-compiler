@@ -4,7 +4,7 @@
 local function forEach()
 	local list = { 1, 2, 3 }
 	local calls = 0
-	local _last = table.maxn(list)
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last then
 			continue
@@ -26,7 +26,7 @@ local function values()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#list)
-	local _last = table.maxn(list)
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last then
 			continue
@@ -38,7 +38,7 @@ local function values()
 	-- ▼ ReadonlyArray.filter ▼
 	local _newValue_1 = {}
 	local _length = 0
-	local _last_1 = table.maxn(list)
+	local _last_1 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last_1 then
 			continue
@@ -53,7 +53,7 @@ local function values()
 	-- ▼ ReadonlyArray.mapFiltered ▼
 	local _newValue_2 = {}
 	local _length_1 = 0
-	local _last_2 = table.maxn(list)
+	local _last_2 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last_2 then
 			continue
@@ -89,7 +89,7 @@ local function searches()
 	end
 	-- ▼ ReadonlyArray.find ▼
 	local found
-	local _last = table.maxn(list)
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _i, x in list do
 		if _i > _last then
 			continue
@@ -112,7 +112,7 @@ local function searches()
 	-- ▲ ReadonlyArray.findIndex ▲
 	-- ▼ ReadonlyArray.some ▼
 	local some = false
-	local _last_1 = table.maxn(list)
+	local _last_1 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last_1 then
 			continue
@@ -126,7 +126,7 @@ local function searches()
 	-- ▲ ReadonlyArray.some ▲
 	-- ▼ ReadonlyArray.every ▼
 	local every = true
-	local _last_2 = table.maxn(list)
+	local _last_2 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last_2 then
 			continue
@@ -157,7 +157,7 @@ end
 function Queue:run()
 	local seen = {}
 	local _jobs = self.jobs
-	local _last = table.maxn(_jobs)
+	local _last = if getmetatable(_jobs) == nil then table.maxn(_jobs) else math.huge
 	for _k, job in _jobs do
 		if _k > _last then
 			continue
@@ -197,7 +197,7 @@ function Pool:add(item)
 end
 function Pool:throughMethod()
 	local _items = self.items
-	local _last = table.maxn(_items)
+	local _last = if getmetatable(_items) == nil then table.maxn(_items) else math.huge
 	for _k, item in _items do
 		if _k > _last then
 			continue
@@ -205,7 +205,7 @@ function Pool:throughMethod()
 		self:add(item)
 	end
 	local items = self.items
-	local _last_1 = table.maxn(items)
+	local _last_1 = if getmetatable(items) == nil then table.maxn(items) else math.huge
 	for _k, item in items do
 		if _k > _last_1 then
 			continue
@@ -227,14 +227,14 @@ local function throughFunction()
 			table.insert(list, x)
 		end
 	end
-	local _last = table.maxn(list)
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last then
 			continue
 		end
 		add(x)
 	end
-	local _last_1 = table.maxn(list)
+	local _last_1 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, _v in list do
 		if _k > _last_1 then
 			continue
@@ -264,7 +264,7 @@ local function throughCallbacks()
 		end
 	end
 	table.insert(plain, again)
-	local _last = table.maxn(plain)
+	local _last = if getmetatable(plain) == nil then table.maxn(plain) else math.huge
 	for _k, run in plain do
 		if _k > _last then
 			continue
@@ -274,14 +274,14 @@ local function throughCallbacks()
 	table.insert(listeners, {
 		run = listen,
 	})
-	local _last_1 = table.maxn(listeners)
+	local _last_1 = if getmetatable(listeners) == nil then table.maxn(listeners) else math.huge
 	for _k, listener in listeners do
 		if _k > _last_1 then
 			continue
 		end
 		listener.run()
 	end
-	local _last_2 = table.maxn(listeners)
+	local _last_2 = if getmetatable(listeners) == nil then table.maxn(listeners) else math.huge
 	for _k, _param in listeners do
 		if _k > _last_2 then
 			continue
@@ -293,7 +293,7 @@ local function throughCallbacks()
 end
 local function byIndex()
 	local list = { 1, 2 }
-	local _last = table.maxn(list)
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last then
 			continue
@@ -304,7 +304,7 @@ local function byIndex()
 		end
 	end
 	local same = { 1, 2 }
-	local _last_1 = table.maxn(same)
+	local _last_1 = if getmetatable(same) == nil then table.maxn(same) else math.huge
 	for _k, x in same do
 		if _k > _last_1 then
 			continue
@@ -321,8 +321,9 @@ end
 local function replaced()
 	local list = { 1, 2 }
 	local seen = {}
-	local _last = table.maxn(list)
-	for _k, x in list do
+	local _exp = list
+	local _last = if getmetatable(_exp) == nil then table.maxn(_exp) else math.huge
+	for _k, x in _exp do
 		if _k > _last then
 			continue
 		end
@@ -351,7 +352,7 @@ function Shelf:constructor(pool, sold)
 end
 function Shelf:sell()
 	local _items = self.pool.items
-	local _last = table.maxn(_items)
+	local _last = if getmetatable(_items) == nil then table.maxn(_items) else math.huge
 	for _k, item in _items do
 		if _k > _last then
 			continue
@@ -362,7 +363,7 @@ function Shelf:sell()
 	-- ▼ ReadonlyArray.filter ▼
 	local _newValue = {}
 	local _length = 0
-	local _last_1 = table.maxn(_items_1)
+	local _last_1 = if getmetatable(_items_1) == nil then table.maxn(_items_1) else math.huge
 	for _k, item in _items_1 do
 		if _k > _last_1 then
 			continue
@@ -403,7 +404,7 @@ local function ownLists(list, call)
 		local _readable = sum
 		sum = _readable + call(x) * id
 	end
-	local _last = table.maxn(list)
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
 		if _k > _last then
 			continue

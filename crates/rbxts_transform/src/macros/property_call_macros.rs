@@ -731,13 +731,14 @@ fn only_asks_for_zero(node: P<Node>) -> bool {
 }
 
 fn set_map_size(_: &mut TransformState<'_>, prereqs: &mut Prereqs, node: P<Node>, expression: Expr, _: Args) -> Expr {
-    // rbxts-rs: the comparison makes `next(map) == nil` of it (`util/fold.rs`), where roblox-ts counts everything
-    if only_asks_for_zero(node) {
-        let is_empty = create::binary(create::call(globals::next(), vec![expression]), BinaryOperator::Eq, Expr::Nil);
-        return create::if_expr(is_empty, create::number(0.0), create::number(1.0));
-    }
     let size_id = prereqs.push_to_var(create::number(0.0), "size");
-    prereqs.push(create::for_in(vec![temp_id("").into()], expression, vec![increment(size_id.clone())]));
+    let mut count = vec![increment(size_id.clone())];
+    // rbxts-rs: one is enough for `set.size() > 0`. (`next(set) ~= nil` would be shorter, but it asks the table itself. The
+    // draft of an immutable state has its values elsewhere and gives them through `__iter`.)
+    if only_asks_for_zero(node) {
+        count.push(create::break_stmt());
+    }
+    prereqs.push(create::for_in(vec![temp_id("").into()], expression, count));
     size_id
 }
 

@@ -101,7 +101,7 @@ What a callback calls can do anything, so the loop then leaves out what stands b
 
 ```lua
 local _listeners = self.listeners
-local _last = table.maxn(_listeners)
+local _last = if getmetatable(_listeners) == nil then table.maxn(_listeners) else math.huge
 for _k, listener in _listeners do
 	if _k > _last then
 		continue
@@ -110,7 +110,8 @@ for _k, listener in _listeners do
 end
 ```
 
-This takes 10 to 30 % of the time of a call that does nothing (Luau alone), so nothing beside one that does something. A
+This takes 10 to 40 % of the time of a call that does nothing (Luau alone), so nothing beside one that does something. A
+list with a metatable, such as a draft of `@rbxts/immut`, is visited as with roblox-ts, because its values are elsewhere. A
 loop is plain where it is certain that the list stays as long as it is: the callback only calls functions of the same file
 whose calls are known too, Luau's libraries, and methods such as `FindFirstChild`, or nothing else has the list
 (`players.GetPlayers().forEach(…)`, `const names = list.map(…)`). A list with gaps is visited in full, in no order, as
@@ -418,7 +419,7 @@ Times are from a live game, or from Luau's own command line program where it say
 - `Promise.resolve` makes its promise without a thread, in a sixth of the time. `Promise.all`, `some` and `allSettled`
   read promises that have resolved already instead of chaining to them: 0.1 to 0.4 of the time from ten on, and about half
   for fewer. Luau alone.
-- Comparisons that only ask whether there is something don't count: `map.size() > 0` is `next(map) ~= nil`, and
+- Comparisons that only ask whether there is something don't count: `map.size() > 0` stops at the first entry, and
   `list.indexOf(value) !== -1` is `table.find(list, value) ~= nil`. `filter`, `find` and `findIndex` don't compare with
   `true` what a callback returns that only gives booleans (or nothing).
 - `React.createElement` and functions like `math.max` are called directly. roblox-ts first stores them in a variable

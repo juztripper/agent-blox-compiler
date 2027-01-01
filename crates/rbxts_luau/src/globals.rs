@@ -69,7 +69,7 @@ ids!(
     bit32 = "bit32",
     error = "error" => may_throw,
     exports = "exports",
-    getmetatable = "getmetatable",
+    getmetatable = "getmetatable" => read_heap,
     ipairs = "ipairs",
     next = "next" => read_heap,
     pairs = "pairs",

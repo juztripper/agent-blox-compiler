@@ -1,5 +1,5 @@
 //! rbxts-rs: expressions that roblox-ts writes in full where Luau has a shorter one: `not (a == b)`, and comparisons of
-//! what `indexOf` and `size` give.
+//! what `indexOf` gives.
 
 use rbxts_luau::{BinaryOperator, Expr, UnaryOperator, create};
 
@@ -75,9 +75,8 @@ fn compare(operator: BinaryOperator, literal: f64, literal_is_left: bool, values
     Some([answer(values[0])?, answer(values[1])?])
 }
 
-/// The comparison `left operator right`, shorter where one side is a number and the other
-/// - `list.indexOf(value)`, which only asks whether the value is there: `table.find(list, value) ~= nil`;
-/// - `if condition then 0 else 1`, for which the `size` macro of sets and maps gives `next(map) == nil`.
+/// The comparison `left operator right`, shorter where one side is a number and the other `list.indexOf(value)`, which only
+/// asks whether the value is there: `table.find(list, value) ~= nil`.
 pub fn fold_comparison(left: Expr, operator: BinaryOperator, right: Expr) -> Expr {
     let (value, literal, literal_is_left) = match (get_literal_number_value(&left), get_literal_number_value(&right)) {
         (None, Some(literal)) => (&left, literal, false),
@@ -96,15 +95,6 @@ pub fn fold_comparison(left: Expr, operator: BinaryOperator, right: Expr) -> Exp
             let operator = if missing { BinaryOperator::Eq } else { BinaryOperator::Ne };
             return create::binary(position.left.clone(), operator, Expr::Nil);
         }
-    }
-    if let Expr::If(either) = without_parentheses(value)
-        && matches!(&either.condition, Expr::Binary(c) if matches!(c.operator, BinaryOperator::Eq | BinaryOperator::Ne))
-        && let (Some(a), Some(b)) =
-            (get_literal_number_value(&either.expression), get_literal_number_value(&either.alternative))
-        && let Some([a, b]) = compare(operator, literal, literal_is_left, [a, b])
-        && a != b
-    {
-        return if a { either.condition.clone() } else { negate(either.condition.clone()) };
     }
     create::binary(left, operator, right)
 }
