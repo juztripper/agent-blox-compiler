@@ -8,7 +8,7 @@ use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
 use crate::macros::property_call_macros::{list_macro, wrap_comments};
 use crate::macros::types::{CallMacro, Macro, PropertyCallMacro};
-use crate::macros::{callbacks, growing_lists};
+use crate::macros::{callbacks, counting, growing_lists};
 use crate::nodes::expressions::transform_array_literal_expression::build_array;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::shared::diagnostics::errors;
@@ -16,6 +16,7 @@ use crate::util::evaluation::plan::{EvaluationOperand, plan_evaluation};
 use crate::util::types::{
     get_first_construct_symbol, get_first_defined_symbol, is_array_type, is_definitely_type, may_return_nothing,
 };
+use crate::util::value_to_id_str::value_to_id_str;
 use crate::util::wrap_return_if_lua_tuple::wrap_macro_return_if_lua_tuple;
 
 /// Which table the macro came from.
@@ -76,6 +77,9 @@ pub fn transform_macro_call(
         MacroKind::Call(m) => (m.name, m.transform),
         MacroKind::PropertyCall(m) => (m.name, m.transform),
     };
+    if let Some(counted) = counting::count_filtered(name, &mut prereqs.statements, &expression) {
+        return counted;
+    }
     // rbxts-rs: `list.push(a, ...values)` moves the values of one list
     let mut listed = None;
     if node_arguments.iter().any(|argument| argument.kind() == Kind::SpreadElement)
@@ -143,13 +147,22 @@ pub fn transform_macro_call(
         return Expr::None;
     }
 
-    // rbxts-rs: a loop over a list that the callback adds to ends at the first length
-    let grows = growing_lists::adds_to_list(state, name, node);
+    // rbxts-rs: a loop over a list that the callback may add to stops at what is new
+    let grows = growing_lists::may_grow(state, name, node);
+    if grows && !operands[0].expression.is_simple() {
+        // (its length is asked for, too)
+        let list = &mut operands[0].expression;
+        let list_name = value_to_id_str(list);
+        let list_name = if list_name.is_empty() { "list" } else { &list_name };
+        *list = prereqs.push_to_var(std::mem::replace(list, Expr::None), list_name);
+    }
     // rbxts-rs: a callback written here gets the arguments it takes, and a small one is written into the loop
     let count = operands.get(1).and_then(|callback| callbacks::argument_count(name, &callback.expression));
     let small = count
-        .filter(|_| state.plugin_file.live_asked == live_asked)
-        .and_then(|_| callbacks::take_small(name, &mut operands[1].expression));
+        .filter(|_| state.plugin_file.live_asked == live_asked && !callbacks::is_in_long_function(state, node))
+        .and_then(|_| {
+            callbacks::take_small(name, &mut operands[1].expression, callbacks::is_one_value(node_arguments[0]))
+        });
     let start = prereqs.statements.len();
     let result = plan_evaluation(prereqs, operands, |expansion_prereqs, references| {
         let mut references = references.into_iter();
@@ -168,12 +181,13 @@ pub fn transform_macro_call(
         if let Some((callback, count)) = callback {
             callbacks::drop_arguments(&mut expansion_prereqs.statements, callback, count);
         }
-        if grows && small.is_none() {
-            let statements = std::mem::take(&mut expansion_prereqs.statements);
-            expansion_prereqs.statements.extend(statements.into_iter().flat_map(|statement| match statement {
-                Stmt::For(the_loop) => growing_lists::end_at_first_length(*the_loop),
-                statement => vec![statement],
-            }));
+        if grows {
+            let statements = &mut expansion_prereqs.statements;
+            let position = statements.iter().position(|statement| matches!(statement, Stmt::For(_)));
+            let position = position.expect("the method goes over its list");
+            let Stmt::For(the_loop) = &mut statements[position] else { unreachable!() };
+            let first_new = growing_lists::stop_at_new(the_loop);
+            statements.insert(position, first_new);
         }
         result
     });

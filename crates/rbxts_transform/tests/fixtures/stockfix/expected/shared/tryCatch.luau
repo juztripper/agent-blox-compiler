@@ -286,11 +286,7 @@ local function closures()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#reads)
-	for _k = 1, #reads do
-		local read = reads[_k]
-		if read == nil then
-			continue
-		end
+	for _k, read in reads do
 		_newValue[_k] = read()
 	end
 	-- ▲ ReadonlyArray.map ▲

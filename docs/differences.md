@@ -32,7 +32,7 @@ is the same, letter for letter.
 | `0 in list` | looks for the element before the first | looks for the first element, as `list[0]` |
 | `list["label"]` of an array with a field of its own (`number[] & { label: string }`) | adds 1 to the name, which is an error | reads the field |
 | `value[0]` where `value` is an array or another object (<code>number[] \| { [n: number]: number }</code>) | reads the wrong item of the array | an error, because the two start at different keys |
-| `list.forEach(…)`, `map`, `filter` and the like, where the callback adds to `list`: itself, through a function or method of the same file (`this.add(item)`), or by calling what the list holds (`listeners.forEach((run) => run())`) | visits the new values too, which may never end | visits the values that were there at the start, as in JavaScript. A method of another file that adds isn't seen |
+| `list.forEach(…)`, `map`, `filter` and the like, where the callback adds to `list`, in any way: itself, by calling something of another file, or while it waits | visits the new values too, which may never end | visits the values that were there at the start, as in JavaScript ([how](#loops-over-lists-that-grow)) |
 | `list.push(f()!)`, where `f` ends without a `return` | an error, because `table.insert` gets no value | gets `nil` |
 | `list?.join()` on a list of other values than strings | an error, because the values aren't converted | converts them, as without `?.` |
 | `{ ...position }` of a Vector3, an Instance or another Roblox value | an error at run time | an error, as in `const { ...rest } = position` |
@@ -93,6 +93,29 @@ built with roblox-ts. Packages built with roblox-ts work here.
 | Packages behind a link (pnpm, Bun, workspaces) | Roblox's types aren't recognised, which changes the output | the same output as without links |
 | Runtime library (`include`) | the one of the roblox-ts that runs; a `.lua` file of an older release stays beside it | always the one that this compiler's Luau needs, whichever roblox-ts is in `node_modules`; the older file goes |
 | `rbxtsc -p` with a path that doesn't exist | builds the project in a folder above it | an error |
+
+### Loops over lists that grow
+
+What a callback calls can do anything, so the loop then stops at the first place that was free when it started:
+
+```lua
+local _listeners = self.listeners
+local _firstNew = #_listeners + 1
+for _k, listener in _listeners do
+	if _k == _firstNew then
+		break
+	end
+	listener(event)
+end
+```
+
+This takes 5 % of the time of a call that does nothing (Luau alone), so nothing beside one that does something. A loop is
+plain where it is certain that the list stays as long as it is: the callback only calls functions of the same file whose
+calls are known too, Luau's libraries, and methods such as `FindFirstChild`, or nothing else has the list
+(`players.GetPlayers().forEach(…)`, `const names = list.map(…)`). In a list with gaps, which has no certain length in
+Luau, values behind a new gap (`list[list.size() + 3] = value`) are still visited, and the loop can end at a gap that the
+callback fills. `reduce` takes the length at the start, as with roblox-ts, and gets `nil` for an item that its callback
+removed.
 
 ## More of TypeScript
 
@@ -246,7 +269,9 @@ Times are from a live game, or from Luau's own command line program where it say
 
 - A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every`,
   `mapFiltered` or `reduce`, and of `forEach` on a set or map, becomes the body of the loop. Such a loop over a list takes
-  3 to 28 % less time, most for `filter`, and that of `reduce` 20 to 40 % less (Luau alone). Longer ones, which gain nothing, are called with the arguments that they take instead of
+  3 to 28 % less time, most for `filter`, and that of `reduce` 20 to 40 % less (Luau alone). So does one that is nothing
+  but a value, however long, such as a JSX element. A `return` before the end becomes a `continue`, unless it is in a loop
+  of the callback. Other long ones, which gain nothing, are called with the arguments that they take instead of
   always three. One that calls `error` with a level, `debug.info` or `debug.traceback` stays a function, because these
   count the functions around them.
 
@@ -267,9 +292,20 @@ Times are from a live game, or from Luau's own command line program where it say
   for _k, item in list do
   	lefts[_k] = item.left
   end
+
+  -- buffs.filter((buff) => { if (buff.endsAt > now) return true; print(buff.name, "ended"); return false; })
+  for _, buff in buffs do
+  	if buff.endsAt > now then
+  		_length += 1
+  		_newValue[_length] = buff
+  		continue
+  	end
+  	print(buff.name, "ended")
+  end
   ```
 - `new Map(list.map((item) => [item.id, item]))` and `new Set(list.map(…))` are filled in that loop. Without a list of
   pairs between them this takes a third to half of the time (Luau alone).
+- `list.filter(f).size()` and `isEmpty()` count without making a list, in 25 to 65 % of the time (Luau alone).
 - `[...list]` is `table.move(list, 1, #list, 1, {})`, and `[...list, item]` starts with a table of its full size:
 
   ```lua
@@ -282,7 +318,9 @@ Times are from a live game, or from Luau's own command line program where it say
   time, and `[...list]` about as long. (`table.clone` would be faster, but it copies the list's metatable, its other
   fields and the space of a list that was cleared.)
 - `(...args) => f(...args)` is `f(...)`. A rest parameter that is only passed on needs no table, which takes a fifth of
-  the time (Luau alone), and `undefined` at the end arrives, as in JavaScript. With roblox-ts it is lost.
+  the time (Luau alone), and `undefined` at the end arrives, as in JavaScript. With roblox-ts it is lost. That goes for
+  a callback in its loop too: `listeners.forEach((listener) => listener(...args))` calls `listener(...)`,
+  which takes half to 90 % of the time.
 - `new` gives an instance room for the fields that its constructors set, from three on. Otherwise its table grows with
   each of them. Luau alone: making an instance takes about 40 % less time.
 
@@ -304,6 +342,9 @@ Times are from a live game, or from Luau's own command line program where it say
   packed into a table. Luau alone.
 - A call of an `async` function takes half the time, an `await` that waits a fifth, and `Promise.delay` no longer gets
   slower with the number of delays. A settled promise of an `async` function holds 0.6 KB instead of 2.5 KB. Luau alone.
+- `Promise.resolve` makes its promise without a thread, in a sixth of the time. `Promise.all`, `some` and `allSettled`
+  read promises that have resolved already instead of chaining to them: 0.1 to 0.4 of the time from ten on, and about half
+  for fewer. Luau alone.
 - Comparisons that only ask whether there is something don't count: `map.size() > 0` is `next(map) ~= nil`, and
   `list.indexOf(value) !== -1` is `table.find(list, value) ~= nil`. `filter`, `find` and `findIndex` don't compare with
   `true` what a callback returns that only gives booleans (or nothing).

@@ -134,3 +134,38 @@ export function replaced() {
 	});
 	return seen;
 }
+
+// what the callback calls isn't known here: a method of another file, or a function that somebody gave
+export class Shelf {
+	public constructor(
+		private pool: Pool,
+		private sold: (item: number) => void,
+	) {}
+
+	public sell() {
+		this.pool.items.forEach((item) => this.sold(item));
+		return this.pool.items.filter((item) => {
+			this.sold(item);
+			return item > 0;
+		});
+	}
+}
+export const throughOthers = () => {
+	const pool = new Pool();
+	return new Shelf(pool, (item) => pool.add(item)).sell();
+};
+
+// a list that nothing else has, and one that has a place for each id
+export function ownLists(list: number[], call: (x: number) => number) {
+	const doubles = list.map((x) => x * 2);
+	const results: number[] = [];
+	doubles.forEach((x) => results.push(call(x)));
+	const byId: number[] = [];
+	byId[70] = 1;
+	byId[9000] = 2;
+	let sum = 0;
+	byId.forEach((x, id) => (sum += call(x) * id));
+	list.forEach((x) => call(x));
+	return [...results, sum];
+}
+export const runOwnLists = () => ownLists([1, 2], (x) => x + 1);

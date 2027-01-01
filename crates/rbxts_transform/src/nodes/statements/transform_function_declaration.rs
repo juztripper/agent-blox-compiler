@@ -13,6 +13,7 @@ use crate::nodes::transform_parameters::{TransformedParameters, transform_parame
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::diagnostics::errors;
 use crate::util::evaluation::effects::get_function_effects;
+use crate::util::forward_rest::forward_rest;
 use crate::util::traversal::has_syntactic_modifier;
 use crate::util::wrap_statements_as_generator::transform_generator_body;
 
@@ -35,6 +36,9 @@ pub fn transform_function_declaration(state: &mut TransformState<'_>, node: P<No
     let live = crate::plugins::live::push_function(state, parameters.len(), &statements);
     let lower = |state: &mut TransformState<'_>| transform_statement_list(state, Some(body), body.statements());
     statements.extend(if is_generator { transform_generator_body(state, node, lower) } else { lower(state) });
+    if has_dot_dot_dot {
+        forward_rest(&mut statements);
+    }
     crate::plugins::live::pop(state, live);
 
     let mut localize = is_export_default;

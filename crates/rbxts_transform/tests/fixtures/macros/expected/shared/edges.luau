@@ -25,16 +25,14 @@ local function chained(set, map, arr)
 	end
 	-- ▲ ReadonlyArray.map ▲
 	-- ▼ ReadonlyArray.filter ▼
-	local _newValue = {}
-	local _length = 0
+	local _count = 0
 	for _, v in arr do
 		if v > 0 then
-			_length += 1
-			_newValue[_length] = v
+			_count += 1
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
-	print(both, sorted, #_newValue)
+	print(both, sorted, _count)
 end
 local function operands(arr, getArr, f, t)
 	table.insert(getArr(), f())

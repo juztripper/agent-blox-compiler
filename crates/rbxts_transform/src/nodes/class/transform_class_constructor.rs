@@ -15,6 +15,7 @@ use crate::nodes::transform_property_name::transform_property_name;
 use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
+use crate::util::forward_rest::forward_rest;
 use crate::util::function_order::{declared_names, order_functions};
 use crate::util::get_declared_variables::get_declared_variables_from_binding_name;
 use crate::util::symbols::{get_extends_node, readable_name};
@@ -245,6 +246,9 @@ pub fn transform_class_constructor(
     statements.extend(transform_statement_list(state, Some(body), &body_statements[split..]));
     crate::plugins::live::pop(state, live);
     state.after_super = after_outer_super;
+    if has_dot_dot_dot {
+        forward_rest(&mut statements);
+    }
 
     MethodDeclaration {
         expression: name.clone().into(),

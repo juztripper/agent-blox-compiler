@@ -61,3 +61,36 @@ export function kept() {
 	const both = (...values: number[]) => count(...values) + values.size();
 	return [written(1), captured(1, 2)(), inTry(1), inField(1, 2, 3), both(1)];
 }
+
+// a callback in its loop passes them on, but a function that comes later can't
+export class Signals {
+	private listeners = new Map<string, Array<(...values: unknown[]) => void>>();
+
+	public on(name: string, listener: (...values: unknown[]) => void) {
+		this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
+	}
+	public emit(name: string, ...values: unknown[]) {
+		this.listeners.get(name)?.forEach((listener) => listener(...values));
+	}
+	public later(name: string, ...values: unknown[]) {
+		return this.listeners.get(name)?.map((listener) => () => listener(...values));
+	}
+	public sized(name: string, ...values: unknown[]) {
+		this.listeners.get(name)?.forEach((listener) => listener(values.size(), ...values));
+	}
+	public hidden(...values: number[]) {
+		return [5].map((x) => {
+			const values = [x, x];
+			return count(...values);
+		})[0] + [1].map(() => count(...values))[0];
+	}
+}
+export function throughCallbacks() {
+	const signals = new Signals();
+	const seen: number[] = [];
+	signals.on("a", (...values) => seen.push(argumentCount(...values)));
+	signals.emit("a", 1, undefined);
+	signals.later("a", 1, 2, 3)?.forEach((run) => run());
+	signals.sized("a", 1);
+	return [...seen, signals.hidden(1, 2, 3)];
+}

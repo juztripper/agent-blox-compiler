@@ -93,3 +93,111 @@ export function filled(list: ReadonlyArray<number>) {
 	const byFunction = new Map(list.map(doubled));
 	return [squares.get(3), places.get("n4"), halves.has(1.5), halves.size(), byFunction.get(4)];
 }
+
+// a `return` before the end goes on with the next item
+export function earlyReturns(list: ReadonlyArray<number>) {
+	const seen: number[] = [];
+	list.forEach((x) => {
+		if (x < 3) return;
+		if (x === 4) {
+			seen.push(-x);
+			return;
+		}
+		seen.push(x);
+	});
+	const sizes = list.map((x) => {
+		if (x < 3) return "small";
+		else if (x < 5) return "medium";
+		return "large";
+	});
+	const kept = list.filter((x) => {
+		if (x < 3) return true;
+		seen.push(x * 10);
+		return x > 4;
+	});
+	const found = list.find((x) => {
+		if (x < 3) return false;
+		return x % 2 === 0;
+	});
+	const index = list.findIndex((x) => {
+		if (x > 3) return true;
+		return false;
+	});
+	const some = list.some((x) => {
+		if (x < 3) return false;
+		return x > 9;
+	});
+	const every = list.every((x) => {
+		if (x < 3) return true;
+		return x > 3;
+	});
+	const halves = list.mapFiltered((x) => {
+		if (x % 2 === 1) return;
+		return x / 2;
+	});
+	const total = list.reduce((sum, x) => {
+		if (x === 2) return sum;
+		if (x === 3) return sum * 10;
+		return sum + x;
+	}, 0);
+	new Map([
+		["a", 1],
+		["b", 2],
+	]).forEach((count, name) => {
+		if (name === "a") return;
+		seen.push(count);
+	});
+	return [...seen, sizes.join(), ...kept, found, index, some, every, ...halves, total];
+}
+
+// callbacks that return from a loop, or hide the item where they return, stay functions
+export function returnsFromInside(list: ReadonlyArray<number>) {
+	const next = list.map((x) => {
+		for (const y of list) if (y > x) return y;
+		return 0;
+	});
+	const hidden = list.filter((x) => {
+		if (x > 1) {
+			const x = 5;
+			return x > 2;
+		}
+		return false;
+	});
+	return [...next, ...hidden];
+}
+
+// one value is written into its loop however long it is
+export function longValues(list: ReadonlyArray<number>) {
+	const clicks: Array<() => number> = [];
+	const rows = list.map((x, i) => ({
+		id: `row-${x}`,
+		position: { x: x * 10, y: i * 20, width: 100 + x, height: 20, isWide: x > 2 },
+		style: { font: "Title", size: 12 + x, color: { r: x / 255, g: 0, b: 1 }, padding: [1, 2, 3, x] },
+		children: [{ id: `label-${x}`, text: `${x}` }, { id: `icon-${x}`, text: x > 2 ? "big" : "small" }],
+		onClick: clicks.push(() => x + i),
+	}));
+	return [rows[1].id, rows[1].position.y, rows[2].children[1].text, ...clicks.map((click) => click())];
+}
+
+// `filter` only counts where nothing else is asked of its list
+export function counted(list: ReadonlyArray<number>, more?: ReadonlyArray<number>) {
+	let calls = 0;
+	const isLarge = (x: number) => {
+		calls++;
+		return x > 2;
+	};
+	const large = list.filter((x) => x > 2).size();
+	const isNone = list.filter(isLarge).isEmpty();
+	const ends = list.filter((x, i) => {
+		if (i === 0) return true;
+		return i === list.size() - 1;
+	});
+	return [
+		large,
+		isNone,
+		calls,
+		more?.filter((x) => x > 1).size() ?? "none",
+		ends.size(),
+		list.filter((x) => list.filter((y) => y > x).size() > 1).size(),
+	];
+}

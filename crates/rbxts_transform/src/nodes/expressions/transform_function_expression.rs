@@ -15,6 +15,7 @@ use crate::nodes::transform_statement_list::transform_statement_list;
 use crate::shared::diagnostics::errors;
 use crate::util::evaluation::effects::get_function_effects;
 use crate::util::evaluation::facts::set_call_effects;
+use crate::util::forward_rest::forward_rest;
 use crate::util::traversal::{has_syntactic_modifier, skip_downwards};
 use crate::util::wrap_statements_as_generator::transform_generator_body;
 
@@ -57,6 +58,9 @@ pub fn transform_function_expression(state: &mut TransformState<'_>, node: P<Nod
         }
     };
     statements.extend(if is_generator { transform_generator_body(state, node, lower) } else { lower(state) });
+    if has_dot_dot_dot {
+        forward_rest(&mut statements);
+    }
     crate::plugins::live::pop(state, live);
 
     if is_generator && is_async {

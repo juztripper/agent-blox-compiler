@@ -456,7 +456,7 @@ check([-1]);
 const out: string[] = []; ["a", "b"].forEach((name, i) => { [1, 2].forEach((lvl) => { task.spawn(() => { task.wait(); out.push(name + i + lvl); }); }); }); task.wait(0.05); print(out.join("|"));
 
 //@ yield in callback mutating outer list during yield
-//= kept: nothing in JavaScript can wait
+//= fixed: values that are added while the callback waits are not visited
 const l = [1, 2, 3]; task.delay(0.01, () => l.push(9)); let s = ""; l.forEach((x) => { task.wait(0.02); s += x; }); print(s);
 
 //@ generic function item type map
@@ -1408,6 +1408,17 @@ print(new Pool().tick());
 //= fixed: values that the callback adds are not visited
 const l = [1, 2]; let n = 0; const add = (x: number) => { if (n++ < 20) l.push(x); }; l.forEach((x) => add(x)); print(l.size()); l.forEach(add); print(l.size());
 
+//@ a method of another file adds to the list
+//= fixed: values that the callback adds are not visited
+import { Bag } from "./bag";
+const bag = new Bag(); bag.items.forEach((x) => bag.add(x)); print(bag.items.join()); print(bag.items.map((x) => bag.add(x)).join(), bag.items.size());
+bag.emit(() => bag.on(() => print("late"))); bag.on(() => bag.on(() => print("later"))); bag.emit(); bag.emit();
+//@@ bag
+export class Bag { items = [1, 2, 3]; private left = 5; private handlers = new Array<() => void>(); add(x: number) { if (this.left-- > 0) this.items.push(x * 10); return x; } on(f: () => void) { this.handlers.push(f); } emit(first?: () => void) { if (first) this.on(first); this.handlers.forEach((f) => f()); } }
+
+//@ lists with a place for each id are visited as before
+const a: number[] = []; a[70] = 1; a[5000] = 2; const show = (x: number) => print(x); const f = [show]; let sum = 0; a.forEach((x, i) => { f[0](x); sum += i; }); print(sum);
+
 //@ the next index is written
 //= fixed: values that the callback adds are not visited
 const l = [1, 2]; let n = 0; l.forEach((x, i) => { if (n++ < 20) l[i + 1] = x; }); print(l.join());
@@ -1534,3 +1545,34 @@ export const add = (x: number) => x + 1; export enum Kind { A = 10 } export cons
 const list = [1, 2, 3]; const fs = new Array<() => number>(); print(list.reduce((list, x) => { fs.push(() => list); return list + x; }, 0), fs.map((f) => f()).join());
 print(list.reduce((list, x) => list + x, 0), list.reduce((sum, list) => sum + list, 0), list.reduce((sum, x, list) => sum + x * list, 0), list.reduce((x, list, fs) => { const get = () => x; return get() + list * fs; }, 1));
 const r = list.reduce((sum, r) => { fs.push(() => sum + r); return sum + r; }, 0); print(r, fs.map((f) => f()).join()); list.forEach((list) => fs.push(() => list)); fs.forEach((fs) => print(fs()));
+
+//@ callbacks that return early, with names that come twice
+const xs = [1, 2, 3];
+function a() { const kept = xs.filter((x) => { if (x > 1) { const kept = 2; return x > kept; } return true; }); return kept.join(); } print(a());
+function b() { const x = xs.find((x) => { if (x > 2) return true; return false; }); return x; } print(b());
+function c() { const x = xs.map((x) => { if (x > 2) return 0; return x; }); return x.join(); } print(c());
+function d() { const i = xs.findIndex((x, i) => { if (i > 1) return true; return false; }); return i; } print(d());
+function e() { const sum = xs.reduce((sum, x) => { if (x > 2) return sum; { const sum = 5; if (x === 2) return sum; } return sum + x; }, 0); return sum; } print(e());
+function f(xs: number[]) { const r = xs.filter((xs) => { if (xs > 2) return true; return xs === 1; }); return r.join(); } print(f([1, 2, 3]));
+print(xs.filter((x) => { if (x > 1) { const x = 0; return x === 0; } return false; }).join());
+
+//@ callbacks that return early in loops, switches and try
+const xs = [1, 2, 3, 4];
+print(xs.map((x) => { for (const y of xs) if (y > x) return y; return 0; }).join()); print(xs.map((x) => { switch (x) { case 1: return 5; case 2: return 6; } return x; }).join());
+print(xs.map((x) => { try { if (x > 2) return x; if (x === 1) throw "e"; } catch { return 9; } return 2; }).join()); xs.forEach((x) => { do { if (x > 1) return; print(x); } while (false); });
+xs.forEach((x) => { xs.forEach((y) => { if (y > x) return; print(x, y); }); if (x > 2) return; print("end", x); });
+
+//@ callbacks that return early and closures
+const xs = [1, 2, 3]; const fs = xs.map((x) => { if (x > 2) return () => x; const y = x * 2; return () => y; }); print(fs.map((f) => f()).join());
+print(new Map(xs.map((x) => { if (x > 2) return ["big", x] as const; return ["small", x] as const; })).get("small"), new Set(xs.map((x) => { if (x > 2) return 1; return x; })).size());
+
+//@ filters that are only counted
+const xs = [1, 2, 3]; let n = 0; const f = (x: number) => { n++; return x > 1; }; const m = new Map([[1, xs]]);
+print(xs.filter(f).size(), xs.filter(f).isEmpty(), n, m.get(1)?.filter(f).size(), m.get(2)?.filter(f).size(), !xs.filter((x) => x > 5).isEmpty());
+print(xs.map((x) => xs.filter((y) => { if (y > x) return true; n++; return false; }).size()).join(), n); while (xs.filter((x) => x > 0).size() > 1) xs.pop(); print(xs.size());
+
+//@ rest arguments in callbacks
+const on: Array<(...a: number[]) => void> = [(...a) => print(a.size(), a[0], a[1]), (x, y) => print(x, y)];
+const emit = (...args: number[]) => on.forEach((f) => f(...args)); emit(1, 2); emit(3); const later = (...args: number[]) => on.map((f) => () => f(...args)); later(4, 5).forEach((f) => f());
+const max = (first: number, ...args: number[]) => [1, 9].map((x) => { if (x > first) return x; return math.max(first, x, ...args); }).join(); print(max(2, 5, 6));
+const hidden = (...args: number[]) => { [7].forEach((x) => { const args = [x]; on.forEach((f) => f(...args)); }); [1].forEach(() => print(...args)); }; hidden(1, 2); const safe = (...args: number[]) => on.forEach((f) => { try { f(...args); } catch { print("no"); } }); safe(6, 7);

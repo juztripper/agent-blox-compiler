@@ -1,12 +1,13 @@
 //! `macros/constructorMacros.ts`
 
+use rbxts_luau::evaluation::node::LuauNode;
 use rbxts_luau::{AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, Stmt, create, globals};
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, temp_id};
 use crate::classes::transform_state::TransformState;
-use crate::macros::callbacks::drop_unused_key;
+use crate::macros::callbacks::{count_uses, drop_unused_key};
 use crate::macros::types::ConstructorMacro;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::util::ensure_transform_order::{ensure_transform_order, transform_arguments};
@@ -94,6 +95,11 @@ fn fill_from_map(
         return false;
     };
     if !matches!(&list.left[..], [AnyIdentifier::Temporary(id)] if id.id == result.id) {
+        return false;
+    }
+    // (a callback with several `return`s sets it in several places)
+    if the_loop.statements.iter().map(|statement| count_uses(LuauNode::Stmt(statement), result.id)).sum::<usize>() != 1
+    {
         return false;
     }
     let Some(Stmt::Assignment(last)) = the_loop.statements.last_mut() else { return false };

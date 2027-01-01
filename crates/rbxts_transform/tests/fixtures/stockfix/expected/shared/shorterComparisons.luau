@@ -51,16 +51,13 @@ local function predicates(list)
 		return if value > 1 then 1 else nil
 	end
 	-- ▼ ReadonlyArray.filter ▼
-	local _newValue = {}
-	local _length = 0
+	local _count = 0
 	for _k, _v in list do
 		if isLarge(_v, _k - 1, list) then
-			_length += 1
-			_newValue[_length] = _v
+			_count += 1
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
-	local _exp = #_newValue
 	-- ▼ ReadonlyArray.find ▼
 	local _result
 	for _i, _v in list do
@@ -80,27 +77,21 @@ local function predicates(list)
 	end
 	-- ▲ ReadonlyArray.findIndex ▲
 	-- ▼ ReadonlyArray.filter ▼
-	local _newValue_1 = {}
-	local _length_1 = 0
+	local _count_1 = 0
 	for _k, _v in list do
 		if unsure(_v, _k - 1, list) == true then
-			_length_1 += 1
-			_newValue_1[_length_1] = _v
+			_count_1 += 1
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
-	local _exp_1 = #_newValue_1
 	-- ▼ ReadonlyArray.filter ▼
-	local _newValue_2 = {}
-	local _length_2 = 0
+	local _count_2 = 0
 	for _, value in list do
 		if value == true then
-			_length_2 += 1
-			_newValue_2[_length_2] = value
+			_count_2 += 1
 		end
 	end
 	-- ▲ ReadonlyArray.filter ▲
-	local _exp_2 = #_newValue_2
 	-- ▼ ReadonlyArray.every ▼
 	local _result_2 = true
 	for _, value in list do
@@ -110,7 +101,7 @@ local function predicates(list)
 		end
 	end
 	-- ▲ ReadonlyArray.every ▲
-	return { _exp, _result, _result_1, _exp_1, _exp_2, _result_2 }
+	return { _count, _result, _result_1, _count_1, _count_2, _result_2 }
 end
 return {
 	sizes = sizes,

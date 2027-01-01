@@ -26,6 +26,7 @@ pub mod expression_might_mutate;
 pub mod find_constructor;
 pub mod fixup_whitespace_and_decode_entities;
 pub mod fold;
+pub mod forward_rest;
 pub mod function_order;
 pub mod generator_loops;
 pub mod get_block_comment_text;

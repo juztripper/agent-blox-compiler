@@ -9,5 +9,7 @@ return {
 		{ call = "throughCallbacks", expect = { 2, 4 } },
 		{ call = "byIndex", expect = { 1, 2, 3, 2, 4 } },
 		{ call = "replaced", expect = { 1, 2 } },
+		{ call = "throughOthers", expect = { 1, 2, 3, 10, 20, 30 } },
+		{ call = "runOwnLists", expect = { 3, 5, 27140 } },
 	},
 }

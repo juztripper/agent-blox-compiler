@@ -108,7 +108,7 @@ pub fn try_mark_builtin_member(state: &mut TransformState<'_>, node: P<Node>, ex
 /// immutable value from their arguments and touch no other state. The JSX ordering (`get_jsx_effects`) lets them
 /// commute with later prerequisites (the ones that can throw only with prerequisites that have no effects:
 /// [`NEVER_THROWING_CONSTRUCTORS`]); `Instance.new` and every other call stay unknown.
-const PURE_DATATYPES: &[&str] = &[
+pub const PURE_DATATYPES: &[&str] = &[
     "Axes",
     "BrickColor",
     "CFrame",
