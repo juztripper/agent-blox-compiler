@@ -96,7 +96,11 @@ local function keptByFunctions(list)
 		local _i = 0
 		while _i < #list do
 			local i = _i
-			for _, x in list do
+			local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
+			for _k, x in list do
+				if _k > _last then
+					continue
+				end
 				if x > i then
 					table.insert(functions, function()
 						return x * 10 + i
@@ -140,21 +144,29 @@ local function unusedResults(list)
 	}
 	local seen = {}
 	local total = 0
-	for _, x in list do
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	for _k, x in list do
+		if _k > _last then
+			continue
+		end
 		if x > 1 then
 			table.insert(log, x)
 		end
 	end
-	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	local _last_1 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
-		if _k > _last then
+		if _k > _last_1 then
 			continue
 		end
 		if not (x > 2) then
 			table.insert(box.items, x)
 		end
 	end
-	for _, x in list do
+	local _last_2 = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	for _k, x in list do
+		if _k > _last_2 then
+			continue
+		end
 		if x > 1 then
 			total += x
 		else
@@ -169,9 +181,9 @@ local function unusedResults(list)
 			seen[x] = true
 		end
 	end
-	local _last_1 = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	local _last_3 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
-		if _k > _last_1 then
+		if _k > _last_3 then
 			continue
 		end
 		local _add = box.add
@@ -179,7 +191,11 @@ local function unusedResults(list)
 			_add(x * 100)
 		end
 	end
-	for _, x in list do
+	local _last_4 = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	for _k, x in list do
+		if _k > _last_4 then
+			continue
+		end
 		seen[x] = nil
 		-- ▼ ReadonlySet.size ▼
 		local _size = 0

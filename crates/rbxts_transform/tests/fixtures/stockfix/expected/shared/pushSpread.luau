@@ -128,7 +128,11 @@ function Bag:addTwice()
 end
 local function flattened(lists)
 	local all = {}
-	for _, list in lists do
+	local _last = if getmetatable(lists) == nil then table.maxn(lists) else math.huge
+	for _k, list in lists do
+		if _k > _last then
+			continue
+		end
 		table.move(list, 1, #list, #all + 1, all)
 	end
 	local _length = #all

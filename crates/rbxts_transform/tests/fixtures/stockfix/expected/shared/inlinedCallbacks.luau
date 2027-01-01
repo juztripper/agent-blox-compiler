@@ -215,7 +215,11 @@ local function reduced(list)
 	local _length = #_array
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#kept)
+	local _last = if getmetatable(kept) == nil then table.maxn(kept) else math.huge
 	for _k, read in kept do
+		if _k > _last then
+			continue
+		end
 		_newValue[_k] = read()
 	end
 	-- ▲ ReadonlyArray.map ▲
@@ -282,7 +286,11 @@ end
 -- a `return` before the end goes on with the next item
 local function earlyReturns(list)
 	local seen = {}
-	for _, x in list do
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	for _k, x in list do
+		if _k > _last then
+			continue
+		end
 		if x < 3 then
 			continue
 		end
@@ -308,7 +316,11 @@ local function earlyReturns(list)
 	-- ▼ ReadonlyArray.filter ▼
 	local kept = {}
 	local _length = 0
-	for _, x in list do
+	local _last_1 = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	for _k, x in list do
+		if _k > _last_1 then
+			continue
+		end
 		if x < 3 then
 			_length += 1
 			kept[_length] = x
@@ -462,7 +474,11 @@ local function longValues(list)
 	local clicks = {}
 	-- ▼ ReadonlyArray.map ▼
 	local rows = table.create(#list)
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
+		if _k > _last then
+			continue
+		end
 		local i = _k - 1
 		table.insert(clicks, function()
 			return x + i
@@ -500,7 +516,11 @@ local function longValues(list)
 	local _array = { rows[2].id, rows[2].position.y, rows[3].children[2].text }
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#clicks)
+	local _last_1 = if getmetatable(clicks) == nil then table.maxn(clicks) else math.huge
 	for _k, click in clicks do
+		if _k > _last_1 then
+			continue
+		end
 		_newValue[_k] = click()
 	end
 	-- ▲ ReadonlyArray.map ▲

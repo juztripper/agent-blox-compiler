@@ -45,7 +45,11 @@ local function uses()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#read)
+	local _last = if getmetatable(read) == nil then table.maxn(read) else math.huge
 	for _k, f in read do
+		if _k > _last then
+			continue
+		end
 		_newValue[_k] = f()
 	end
 	-- ▲ ReadonlyArray.map ▲

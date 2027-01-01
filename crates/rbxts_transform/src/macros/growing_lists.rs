@@ -1,24 +1,22 @@
 //! rbxts-rs: list methods whose callback may add values to the list. JavaScript visits none of them, while a Luau loop
 //! over the list does, which may never end. Such a loop leaves out what stands behind the last value of its start.
 //!
-//! What a callback calls can do anything, so the loop only does without the check where that is certain: nothing else
-//! has the list, or everything that the callback does is known (`Reach`).
+//! What a callback calls can do anything, so the loop only does without the check where that is certain: the list is made
+//! right there, or the callback only calls what is known and gives no list a value (`Reach`).
 
 use std::rc::Rc;
 
 use rbxts_luau::{AnyIdentifier, BinaryOperator, ElseBody, ForStatement, Stmt, create, globals};
 use rustc_hash::FxHashMap;
-use tsrs_ast::{Kind, ModifierFlags, Node, NodeFlags, Symbol};
+use tsrs_ast::{Kind, Node, NodeFlags, Symbol};
 use tsrs_checker::SignatureKind;
 use tsrs_core::P;
 
-use super::callbacks::{LOOPS, REDUCE, goes_on_later, runs_at_once};
+use super::callbacks::{LOOPS, REDUCE, goes_on_later};
 use crate::classes::prereqs::temp_id;
 use crate::classes::transform_state::TransformState;
 use crate::util::evaluation::builtins::{PURE_DATATYPES, is_builtin_library, is_stable_builtin_member};
-use crate::util::traversal::{
-    get_ancestor, has_syntactic_modifier, is_function_like, references_in, skip_downwards, skip_upwards, source_file_of,
-};
+use crate::util::traversal::{is_function_like, references_in, skip_downwards, skip_upwards, source_file_of};
 use crate::util::types::{
     get_first_construct_symbol, get_first_defined_symbol, has_type, is_definitely_type, is_generator_type,
     is_in_rbxts_types, is_iterable_function_lua_tuple_type, is_iterable_function_type, is_iterable_type,
@@ -31,17 +29,6 @@ pub struct Reach {
     adds: bool,
     /// The functions of this file that it calls.
     calls: Vec<P<Node>>,
-}
-
-/// A use of a local variable that holds a list.
-pub struct ListUse {
-    reference: P<Node>,
-    /// Nothing else has the list because of it.
-    stays: bool,
-    /// It is in a function declaration, which can be called above it.
-    is_hoisted: bool,
-    /// It may add a value.
-    grows: bool,
 }
 
 /// Global functions of Roblox and Luau that call nothing and change no list.
@@ -174,44 +161,7 @@ fn is_constant(declaration: P<Node>) -> bool {
     declaration.parent().is_some_and(|list| list.flags().intersects(NodeFlags::Const))
 }
 
-/// `a[b]` or `a.b` gets a value, in whatever way: `=`, `+=`, `++`, in a pattern, as the variable of a loop.
-fn is_target(access: P<Node>) -> bool {
-    tsrs_ast::is_assignment_target(skip_upwards(access))
-}
-
-/// The call of a method of `list`, where `access` is `list.push` or `list["push"]`.
-fn method_call(access: P<Node>) -> Option<P<Node>> {
-    let callee = skip_upwards(access);
-    let call = callee.parent().filter(|call| call.kind() == Kind::CallExpression)?;
-    (call.expression() == Some(callee)).then_some(call)
-}
-
-/// `reference`, a list, is only read in its place, or loses values.
-fn never_grows(state: &mut TransformState<'_>, reference: P<Node>) -> bool {
-    let list = skip_upwards(reference);
-    let Some(parent) = list.parent() else { return false };
-    match parent.kind() {
-        Kind::ForOfStatement | Kind::SpreadElement => true,
-        Kind::ElementAccessExpression | Kind::PropertyAccessExpression => match method_call(parent) {
-            Some(call) => macro_name(state, call).is_some_and(|name| {
-                name.starts_with("ReadonlyArray.") && name != "ReadonlyArray.move"
-                    || matches!(
-                        name,
-                        "ArrayLike.size"
-                            | "Array.clear"
-                            | "Array.pop"
-                            | "Array.remove"
-                            | "Array.shift"
-                            | "Array.sort"
-                            | "Array.unorderedRemove"
-                    )
-            }),
-            None => !is_target(parent),
-        },
-        _ => false,
-    }
-}
-
+/// A variable, `a[b]` or `a.b` gets a value, in whatever way: `=`, `+=`, `++`, in a pattern, as the variable of a loop.
 fn is_assigned(reference: P<Node>) -> bool {
     tsrs_ast::is_assignment_target(skip_upwards(reference))
 }
@@ -221,100 +171,6 @@ fn takes_no_list(function: P<Node>, method: &str) -> bool {
     let parameters = function.parameters();
     parameters.len() < (if method == REDUCE { 4 } else { 3 })
         && parameters.iter().all(|p| p.as_parameter_declaration().dot_dot_dot_token().is_none())
-}
-
-/// `reference` only uses the list in its place: nothing else has it afterwards.
-fn keeps_to_itself(state: &mut TransformState<'_>, reference: P<Node>) -> bool {
-    let list = skip_upwards(reference);
-    let Some(parent) = list.parent() else { return false };
-    match parent.kind() {
-        Kind::ForOfStatement => parent.expression() == Some(list),
-        Kind::SpreadElement => true,
-        Kind::ElementAccessExpression | Kind::PropertyAccessExpression if parent.expression() == Some(list) => {
-            let Some(call) = method_call(parent) else { return parent.kind() == Kind::ElementAccessExpression };
-            let Some(name) = macro_name(state, call) else { return false };
-            if name == "Array.sort" {
-                return skip_upwards(call).parent().is_some_and(|p| p.kind() == Kind::ExpressionStatement);
-            }
-            if !name.starts_with("ReadonlyArray.") && !name.starts_with("Array.") && !name.starts_with("ArrayLike.") {
-                return false;
-            }
-            !(LOOPS.contains(&name) || name == REDUCE)
-                || call.arguments().first().is_some_and(|&callback| {
-                    let callback = skip_downwards(callback);
-                    match callback.kind() {
-                        Kind::ArrowFunction | Kind::FunctionExpression => takes_no_list(callback, name),
-                        _ => function_named(state, callback).is_some_and(|function| takes_no_list(function, name)),
-                    }
-                })
-        }
-        _ => false,
-    }
-}
-
-/// The uses of the local variable `name`, and the block that it is for, if no one else had its list before `node` was done.
-/// The variable is made with a list of its own and never gets another.
-fn uses_of_own_list(
-    state: &mut TransformState<'_>,
-    name: P<Node>,
-    node: P<Node>,
-) -> Option<(P<Node>, Rc<Vec<ListUse>>)> {
-    if name.kind() != Kind::Identifier {
-        return None;
-    }
-    let symbol = state.checker.get_symbol_at_location_exported(name)?;
-    let [declaration] = *symbol.declarations() else { return None };
-    if declaration.kind() != Kind::VariableDeclaration || declaration.name()?.kind() != Kind::Identifier {
-        return None;
-    }
-    let value = declaration.initializer()?;
-    let statement = declaration.parent()?.parent()?;
-    if statement.kind() != Kind::VariableStatement
-        || has_syntactic_modifier(statement, ModifierFlags::Export | ModifierFlags::Ambient)
-        || !is_new_list(state, value)
-    {
-        return None;
-    }
-    let scope = statement.parent()?;
-    // (not in a `case`, whose variables the others see too)
-    if !matches!(scope.kind(), Kind::Block | Kind::SourceFile | Kind::ModuleBlock) {
-        return None;
-    }
-    // what comes after this can't have happened when `node` runs, unless something around it runs again
-    let mut done = Some(node.end());
-    let mut around = node.parent();
-    while let Some(outer) = around.filter(|&outer| outer != scope) {
-        if tsrs_ast::is_iteration_statement(outer, false) || runs_at_once(state, outer) {
-            done = done.map(|_| outer.end());
-        } else if is_function_like(outer) || tsrs_ast::is_class_like(outer) {
-            done = None;
-        }
-        around = outer.parent();
-    }
-    around?;
-    let uses = list_uses(state, symbol, scope);
-    uses.iter()
-        .all(|a| a.stays || !a.is_hoisted && done.is_some_and(|done| a.reference.pos() >= done))
-        .then_some((scope, uses))
-}
-
-fn list_uses(state: &mut TransformState<'_>, symbol: P<Symbol>, scope: P<Node>) -> Rc<Vec<ListUse>> {
-    if let Some(uses) = state.list_uses.get(&symbol) {
-        return Rc::clone(uses);
-    }
-    let name = symbol.value_declaration().and_then(|declaration| declaration.name());
-    let uses = references_in(state, symbol, scope).into_iter().map(|reference| {
-        let stays = name == Some(reference) || keeps_to_itself(state, reference);
-        ListUse {
-            reference,
-            stays,
-            is_hoisted: get_ancestor(reference, |a| a == scope || a.kind() == Kind::FunctionDeclaration) != Some(scope),
-            grows: stays && name != Some(reference) && !never_grows(state, reference),
-        }
-    });
-    let uses = Rc::new(uses.collect::<Vec<_>>());
-    state.list_uses.insert(symbol, Rc::clone(&uses));
-    uses
 }
 
 /// What `node`, a part of a function, does when it runs. `index` is the parameter of a callback that has the index of its
@@ -351,7 +207,7 @@ fn look_at(state: &mut TransformState<'_>, node: P<Node>, index: Option<P<Symbol
                 matches!(assignment.left().kind(), Kind::ArrayLiteralExpression | Kind::ObjectLiteralExpression);
             reach.adds |= is_pattern && tsrs_ast::is_assignment_operator(assignment.operator_token.kind());
         }
-        Kind::ElementAccessExpression | Kind::PropertyAccessExpression if is_target(node) => {
+        Kind::ElementAccessExpression | Kind::PropertyAccessExpression if is_assigned(node) => {
             look_at_target(state, node, index, reach);
         }
         Kind::NewExpression => {
@@ -387,7 +243,7 @@ fn look_at_target(state: &mut TransformState<'_>, target: P<Node>, index: Option
         // (also where the type says that it is an object: it can be a list that got another type)
         let t = state.get_type(key);
         if !is_item && !is_definitely_type(state, t, &[&is_string_type]) {
-            look_at_growth(state, target, receiver, reach);
+            look_at_growth(state, receiver, reach);
         }
     }
     // `part.Name = …` runs the listeners of the change
@@ -395,9 +251,9 @@ fn look_at_target(state: &mut TransformState<'_>, target: P<Node>, index: Option
     reach.adds |= has_type(state, t, is_roblox_userdata_type);
 }
 
-fn look_at_growth(state: &mut TransformState<'_>, node: P<Node>, list: P<Node>, reach: &mut Reach) {
+fn look_at_growth(state: &mut TransformState<'_>, list: P<Node>, reach: &mut Reach) {
     let list = skip_downwards(list);
-    reach.adds |= !is_new_list(state, list) && uses_of_own_list(state, list, node).is_none();
+    reach.adds |= !is_new_list(state, list);
 }
 
 /// The global of `@rbxts/types`, not something else with its name.
@@ -422,7 +278,7 @@ fn look_at_call(state: &mut TransformState<'_>, call: P<Node>, reach: &mut Reach
         match name {
             "Array.push" | "Array.unshift" | "Array.insert" => {
                 let list = callee.expression().expect("a method has a receiver");
-                look_at_growth(state, call, list, reach);
+                look_at_growth(state, list, reach);
             }
             // the last can move into another list, and handlers of a settled promise run at once
             "ReadonlyArray.move" | "Promise.then" => reach.adds = true,
@@ -586,23 +442,6 @@ pub fn may_grow(state: &mut TransformState<'_>, method: &str, node: P<Node>) -> 
     let Some(function) = function else { return true };
     if takes_no_list(function, method) && is_new_list(state, list) {
         return false;
-    }
-    if takes_no_list(function, method)
-        && let Some((scope, uses)) = uses_of_own_list(state, list, node)
-    {
-        // it grows in this callback, or in a function that somebody may call meanwhile
-        return uses.iter().filter(|a| a.grows).any(|a| {
-            let mut around = a.reference.parent();
-            while let Some(outer) = around.filter(|&outer| outer != scope) {
-                if is_function_like(outer) && (outer == callback || !runs_at_once(state, outer))
-                    || tsrs_ast::is_class_like(outer)
-                {
-                    return true;
-                }
-                around = outer.parent();
-            }
-            false
-        });
     }
     let mut reach = Reach { adds: false, calls: Vec::new() };
     let index = function.parameters().get(1).and_then(|parameter| parameter.name());

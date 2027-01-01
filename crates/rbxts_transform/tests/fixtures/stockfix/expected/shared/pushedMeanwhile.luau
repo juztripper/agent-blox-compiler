@@ -304,11 +304,7 @@ local function byIndex()
 		end
 	end
 	local same = { 1, 2 }
-	local _last_1 = if getmetatable(same) == nil then table.maxn(same) else math.huge
 	for _k, x in same do
-		if _k > _last_1 then
-			continue
-		end
 		local i = _k - 1
 		same[i + 1] = x * 2
 	end
@@ -392,21 +388,29 @@ local function ownLists(list, call)
 	end
 	-- ▲ ReadonlyArray.map ▲
 	local results = {}
-	for _, x in doubles do
+	local _last = if getmetatable(doubles) == nil then table.maxn(doubles) else math.huge
+	for _k, x in doubles do
+		if _k > _last then
+			continue
+		end
 		table.insert(results, call(x))
 	end
 	local byId = {}
 	byId[71] = 1
 	byId[9001] = 2
 	local sum = 0
+	local _last_1 = if getmetatable(byId) == nil then table.maxn(byId) else math.huge
 	for _k, x in byId do
+		if _k > _last_1 then
+			continue
+		end
 		local id = _k - 1
 		local _readable = sum
 		sum = _readable + call(x) * id
 	end
-	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	local _last_2 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, x in list do
-		if _k > _last then
+		if _k > _last_2 then
 			continue
 		end
 		call(x)

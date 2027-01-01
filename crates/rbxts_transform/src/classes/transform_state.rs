@@ -14,7 +14,7 @@ use tsrs_core::{CompilerOptions, P, TextRange};
 use crate::classes::diagnostic_service::DiagnosticService;
 use crate::classes::macro_manager::MacroManager;
 use crate::classes::multi_transform_state::MultiTransformState;
-use crate::macros::growing_lists::{ListUse, Reach};
+use crate::macros::growing_lists::Reach;
 use crate::shared::constants::PARENT_FIELD;
 use crate::shared::diagnostics::{errors, internal_error, warnings};
 use crate::util::create_get_service::create_get_service;
@@ -118,8 +118,6 @@ pub struct TransformState<'a> {
     pub after_super: Option<TemporaryIdentifier>,
     /// rbxts-rs: whether each function adds to lists, for those that were asked about.
     pub reach_by_function: FxHashMap<P<Node>, Rc<Reach>>,
-    /// rbxts-rs: the uses of the local lists that were asked about.
-    pub list_uses: FxHashMap<P<Symbol>, Rc<Vec<ListUse>>>,
     /// rbxts-rs: which functions have too many variables for callbacks to be written into their loops
     /// (`callbacks::is_in_long_function`).
     pub is_long_function: FxHashMap<P<Node>, bool>,
@@ -189,7 +187,6 @@ impl<'a> TransformState<'a> {
             statement_orders: FxHashMap::default(),
             after_super: None,
             reach_by_function: FxHashMap::default(),
-            list_uses: FxHashMap::default(),
             is_long_function: FxHashMap::default(),
             class_uses: None,
             switch_continue_flags: FxHashMap::default(),

@@ -283,7 +283,11 @@ local function closures()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#reads)
+	local _last = if getmetatable(reads) == nil then table.maxn(reads) else math.huge
 	for _k, read in reads do
+		if _k > _last then
+			continue
+		end
 		_newValue[_k] = read()
 	end
 	-- ▲ ReadonlyArray.map ▲

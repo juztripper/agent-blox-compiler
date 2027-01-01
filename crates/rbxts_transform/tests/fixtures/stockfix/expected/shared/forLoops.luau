@@ -68,7 +68,11 @@ local function shadowedAtContinue()
 	local _exp = table.concat(log, " ")
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#functions)
+	local _last = if getmetatable(functions) == nil then table.maxn(functions) else math.huge
 	for _k, f in functions do
+		if _k > _last then
+			continue
+		end
 		_newValue[_k] = f()
 	end
 	-- ▲ ReadonlyArray.map ▲
@@ -186,14 +190,22 @@ local function closures()
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#bumps)
+	local _last = if getmetatable(bumps) == nil then table.maxn(bumps) else math.huge
 	for _k, f in bumps do
+		if _k > _last then
+			continue
+		end
 		_newValue[_k] = f()
 	end
 	-- ▲ ReadonlyArray.map ▲
 	local _exp = table.concat(_newValue, " ")
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue_1 = table.create(#own)
+	local _last_1 = if getmetatable(own) == nil then table.maxn(own) else math.huge
 	for _k, f in own do
+		if _k > _last_1 then
+			continue
+		end
 		_newValue_1[_k] = f()
 	end
 	-- ▲ ReadonlyArray.map ▲

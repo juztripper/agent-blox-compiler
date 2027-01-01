@@ -105,17 +105,29 @@ end
 local function callbacks()
 	local log = {}
 	local list = { 1, 2, 3 }
-	for _, x in list do
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	for _k, x in list do
+		if _k > _last then
+			continue
+		end
 		if x > 1 then
 			table.insert(log, x)
 		end
 	end
-	for _, x in list do
+	local _last_1 = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	for _k, x in list do
+		if _k > _last_1 then
+			continue
+		end
 		if x > 2 then
 			table.insert(log, x * 10)
 		end
 	end
-	for _, x in list do
+	local _last_2 = if getmetatable(list) == nil then table.maxn(list) else math.huge
+	for _k, x in list do
+		if _k > _last_2 then
+			continue
+		end
 		table.insert(log, -x)
 	end
 	return log

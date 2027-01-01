@@ -114,11 +114,12 @@ This takes 10 to 40 % of the time of a call that does nothing (Luau alone), so n
 list with a metatable, such as a draft of `@rbxts/immut`, is visited as with roblox-ts, because its values are
 elsewhere.
 
-A loop is plain where it is certain that the list doesn't grow: nothing else has it (`players.GetPlayers().forEach(…)`,
-`const names = list.map(…)`), or all that the callback calls is known: functions of the same file, Luau's libraries and
-methods such as `FindFirstChild`. A method of a class isn't, also a private one, because anybody can replace it. A list
-with gaps is visited in full, in no order, as with roblox-ts. `reduce` takes the length at the start, as there, and gets
-`nil` for an item that its callback removed.
+A loop is plain where the list is made right there (`players.GetPlayers().forEach(…)`), or where the callback gives no
+list a value and only calls what is known: functions of the same file, Luau's libraries and methods such as
+`FindFirstChild`. A method of a class isn't known, also a private one, because anybody can replace it.
+
+A list with gaps is visited in full, in no order, as with roblox-ts. `reduce` takes the length at the start, as there,
+and gets `nil` for an item that its callback removed.
 
 ## More of TypeScript
 

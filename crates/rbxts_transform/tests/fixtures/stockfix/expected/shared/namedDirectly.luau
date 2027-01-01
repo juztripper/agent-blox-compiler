@@ -79,7 +79,11 @@ local function laterChanges(list)
 	end
 	-- ▼ ReadonlyArray.map ▼
 	local kept = table.create(#list)
+	local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
 	for _k, _v in list do
+		if _k > _last then
+			continue
+		end
 		kept[_k] = _arg0(_v, _k - 1, list)
 	end
 	-- ▲ ReadonlyArray.map ▲

@@ -29,7 +29,11 @@ return function()
 		end
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue = table.create(#callbacks)
+		local _last = if getmetatable(callbacks) == nil then table.maxn(callbacks) else math.huge
 		for _k, callback in callbacks do
+			if _k > _last then
+				continue
+			end
 			_newValue[_k] = callback()
 		end
 		-- ▲ ReadonlyArray.map ▲
@@ -100,7 +104,11 @@ return function()
 		end
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue = table.create(#values)
+		local _last = if getmetatable(values) == nil then table.maxn(values) else math.huge
 		for _k, read in values do
+			if _k > _last then
+				continue
+			end
 			_newValue[_k] = read()
 		end
 		-- ▲ ReadonlyArray.map ▲
@@ -127,14 +135,22 @@ return function()
 		end
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue = table.create(#initial)
+		local _last = if getmetatable(initial) == nil then table.maxn(initial) else math.huge
 		for _k, read in initial do
+			if _k > _last then
+				continue
+			end
 			_newValue[_k] = read()
 		end
 		-- ▲ ReadonlyArray.map ▲
 		expect(table.concat(_newValue, ",")).to.equal("0,0,0")
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue_1 = table.create(#iterations)
+		local _last_1 = if getmetatable(iterations) == nil then table.maxn(iterations) else math.huge
 		for _k, read in iterations do
+			if _k > _last_1 then
+				continue
+			end
 			_newValue_1[_k] = read()
 		end
 		-- ▲ ReadonlyArray.map ▲
@@ -224,7 +240,11 @@ return function()
 		expect(table.concat(slots, ",")).to.equal("0,1,3,4,5,6,7,8,9")
 		-- ▼ ReadonlyArray.map ▼
 		local _newValue = table.create(#callbacks)
+		local _last = if getmetatable(callbacks) == nil then table.maxn(callbacks) else math.huge
 		for _k, read in callbacks do
+			if _k > _last then
+				continue
+			end
 			_newValue[_k] = read()
 		end
 		-- ▲ ReadonlyArray.map ▲
