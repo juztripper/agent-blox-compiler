@@ -208,4 +208,91 @@ return {
 		local _, reason = Promise.new(function() end):timeout(0.05):awaitStatus()
 		expect.equal(string.find(tostring(reason), "Timeout of 0.05 seconds exceeded", 1, true) ~= nil, true)
 	end,
+
+	["resolve makes a settled promise, also of several values, nil and another promise"] = function(expect, load)
+		local Promise = load().Promise
+		local several = Promise.resolve(1, nil, 3, nil)
+		expect.equal(several:getStatus(), "Resolved")
+		expect.equal(select("#", several:expect()), 4)
+		expect.equal({ several:expect() }, { 1, nil, 3 })
+		expect.equal({ Promise.resolve():await() }, { true })
+		local seen = {}
+		Promise.resolve("a")
+			:andThen(function(value)
+				table.insert(seen, value)
+				return Promise.resolve("b")
+			end)
+			:finally(function(status)
+				table.insert(seen, status)
+			end)
+		expect.equal(seen, { "a", "Resolved" })
+		several:cancel()
+		expect.equal(several:getStatus(), "Resolved")
+
+		local settle
+		local inner = Promise.new(function(resolve)
+			settle = resolve
+		end)
+		local outer = Promise.resolve(inner)
+		expect.equal(outer:getStatus(), "Started")
+		settle(5)
+		expect.equal(outer:expect(), 5)
+	end,
+
+	["all and allSettled read what has resolved and wait for the others"] = function(expect, load)
+		local Promise = load().Promise
+		local settle
+		local function pending()
+			return Promise.new(function(resolve)
+				settle = resolve
+			end)
+		end
+		local all = Promise.all({ Promise.resolve(1, 9), pending(), Promise.resolve(nil), Promise.resolve(4) })
+		expect.equal(all:getStatus(), "Started")
+		settle(2)
+		expect.equal(all:expect(), { 1, 2, nil, 4 })
+		expect.equal(Promise.all({ Promise.resolve(1), Promise.resolve(2) }):expect(), { 1, 2 })
+		expect.equal(Promise.some({ Promise.resolve(1), Promise.resolve(2), pending() }, 2):expect(), { 1, 2 })
+
+		local settled = Promise.allSettled({ Promise.resolve(1), pending(), Promise.reject("no") })
+		expect.equal(settled:getStatus(), "Started")
+		settle(2)
+		expect.equal(settled:expect(), { "Resolved", "Resolved", "Rejected" })
+	end,
+
+	["cancelling all cancels what waits behind a promise that has resolved"] = function(expect, load)
+		local Promise = load().Promise
+		for _, combine in { Promise.all, Promise.allSettled } do
+			local cancelled = {}
+			local function pending(name)
+				return Promise.new(function(_, _, onCancel)
+					onCancel(function()
+						table.insert(cancelled, name)
+					end)
+				end)
+			end
+			combine({ Promise.resolve(1), pending("a"), Promise.resolve(2), pending("b") }):cancel()
+			expect.equal(cancelled, { "a", "b" })
+		end
+		-- also when one rejects, or enough have resolved
+		local left = {}
+		local function other()
+			return Promise.new(function(_, _, onCancel)
+				onCancel(function()
+					table.insert(left, 1)
+				end)
+			end)
+		end
+		local _, reason = Promise.all({ Promise.resolve(1), other(), Promise.reject("no") }):await()
+		expect.equal(reason, "no")
+		expect.equal(Promise.some({ Promise.resolve(1), other(), Promise.resolve(2), other() }, 2):expect(), { 1, 2 })
+		expect.equal(#left, 3)
+	end,
+
+	["all chains to promises of another library"] = function(expect, load)
+		local Promise, Other = load().Promise, load().Promise
+		expect.equal(Promise.all({ Other.resolve(1), Promise.resolve(2) }):expect(), { 1, 2 })
+		expect.equal(Promise.allSettled({ Other.resolve(1), Other.resolve(2) }):expect(), { "Resolved", "Resolved" })
+		expect.equal(Promise.resolve(Other.resolve(3)):expect(), 3)
+	end,
 }

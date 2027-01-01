@@ -19,6 +19,8 @@
 	11. A thread that awaits waits in the promise's own queue, not in two more promises.
 	12. `delay` uses `task.delay`. The list of its own took longer the more delays there were.
 	13. `expect` throws the rejection value as it is, without this file's position before a string.
+	14. `resolve` makes its promise without a thread, and `all`, `some` and `allSettled` read promises that have resolved
+	   already instead of chaining to them.
 ]]
 
 local ERROR_NON_PROMISE_IN_LIST = "Non-promise value passed into %s at index %s"
@@ -529,9 +531,23 @@ Promise.async = Promise.defer
 ]=]
 function Promise.resolve(...)
 	local length, values = pack(...)
-	return Promise._new(debug.traceback(nil, 2), function(resolve)
-		resolve(unpack(values, 1, length))
-	end)
+
+	-- The new promise follows this one.
+	if Promise.is((...)) then
+		return Promise._new(debug.traceback(nil, 2), function(resolve)
+			resolve(unpack(values, 1, length))
+		end)
+	end
+
+	-- What `_new` and `_resolve` leave behind.
+	return setmetatable({
+		_source = debug.traceback(nil, 2),
+		_status = Promise.Status.Resolved,
+		_values = values,
+		_valuesLength = length,
+		_unhandledRejection = true,
+		_consumers = if (Promise :: any).TEST then setmetatable({}, MODE_KEY_METATABLE) else nil,
+	}, Promise)
 end
 
 --[=[
@@ -692,9 +708,23 @@ function Promise._all(traceback, promises, amount)
 		-- We can assume the values inside `promises` are all promises since we
 		-- checked above.
 		for i, promise in ipairs(promises) do
-			newPromises[i] = promise:andThen(function(...)
-				resolveOne(i, ...)
-			end, rejectOne)
+			-- One that has resolved is read at once. Not the one that `some` is still waiting for: it cancels the
+			-- others, and what their hooks do must not stop this loop.
+			if
+				getmetatable(promise) == Promise
+				and promise._status == Promise.Status.Resolved
+				and (amount == nil or resolvedCount + 1 < amount)
+			then
+				resolveOne(i, promise._values[1])
+				continue
+			end
+
+			table.insert(
+				newPromises,
+				promise:andThen(function(...)
+					resolveOne(i, ...)
+				end, rejectOne)
+			)
 			onInputCancelled(promise, i, rejectOne)
 		end
 
@@ -883,9 +913,17 @@ function Promise.allSettled(promises)
 		-- We can assume the values inside `promises` are all promises since we
 		-- checked above.
 		for i, promise in ipairs(promises) do
-			newPromises[i] = promise:finally(function(...)
-				resolveOne(i, ...)
-			end)
+			if getmetatable(promise) == Promise and promise._status == Promise.Status.Resolved then
+				resolveOne(i, promise._status)
+				continue
+			end
+
+			table.insert(
+				newPromises,
+				promise:finally(function(...)
+					resolveOne(i, ...)
+				end)
+			)
 		end
 	end)
 end

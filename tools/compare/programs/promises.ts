@@ -209,3 +209,9 @@ const n = [3][0]; for (let i = 0; i < n; i++) { (async () => { print("a", i); })
 //@ async early await
 //= fixed: a function is written before the first statement that may call it
 start().then(() => print("end")); async function start() { const v = await load(); print(v); for (const x of [1, 2]) { await step(x); } } async function load() { return "loaded" } async function step(n: number) { print("step", n) }
+
+//@ lists of promises that have settled and that wait
+const wait = (s: number) => new Promise<number>((r) => { task.delay(s, () => r(s * 100)); });
+async function load(n: number) { if (n % 2 === 0) await wait(0.01 * n); return n * 10; }
+async function run() { const all = await Promise.all([load(1), load(2), load(3), load(4)]); print(all[0], all[1], all[2], all[3]); const mixed = [Promise.resolve(1), load(2), Promise.resolve(3)]; const read = await Promise.all(mixed); print(read[0], read[1], read[2]); const s = await Promise.allSettled([Promise.resolve(1), load(2)]); print(s.size()); const r = await Promise.resolve(load(4)); print(r); try { await Promise.all([Promise.resolve(1), load(3), (async () => { throw "no"; })()]); } catch { print("failed"); } }
+void run();

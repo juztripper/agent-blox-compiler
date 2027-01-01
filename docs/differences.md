@@ -342,6 +342,9 @@ Times are from a live game, or from Luau's own command line program where it say
   packed into a table. Luau alone.
 - A call of an `async` function takes half the time, an `await` that waits a fifth, and `Promise.delay` no longer gets
   slower with the number of delays. A settled promise of an `async` function holds 0.6 KB instead of 2.5 KB. Luau alone.
+- `Promise.resolve` makes its promise without a thread, in a sixth of the time. `Promise.all`, `some` and `allSettled`
+  read promises that have resolved already instead of chaining to them: 0.1 to 0.4 of the time from ten on, and about half
+  for fewer. Luau alone.
 - Comparisons that only ask whether there is something don't count: `map.size() > 0` is `next(map) ~= nil`, and
   `list.indexOf(value) !== -1` is `table.find(list, value) ~= nil`. `filter`, `find` and `findIndex` don't compare with
   `true` what a callback returns that only gives booleans (or nothing).
