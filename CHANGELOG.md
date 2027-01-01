@@ -6,6 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+The first version of this copy. [docs/differences.md](docs/differences.md) has every difference from roblox-ts with its reason.
+
+### Your code does what JavaScript does
+
+Where roblox-ts 3.0.0 builds these without a word:
+
+- `continue` in a `switch`, `default` before other cases, and functions used above their declaration work
+- `list.forEach(…)` and the like visit what was in the list at the start, whatever the callback adds
+- `finally` runs when a loop leaves its generator or an async function is cancelled, and a generator can wait
+- a value that is thrown again arrives as it was
+- an import sees later changes of an exported variable, and `import(…)` in a function works between modules that import each other
+- properties of a subclass are set after `super(…)`, wherever it stands
+- a file that Luau can't load is an error of the build, not of the game
+
+### More of TypeScript
+
+- `list.push(...values)`, names that Luau reserves (`end`, `type`), and functions that are given to a method
+- `/** @native */` above a function compiles it to machine code, with types for its vectors
+
+### Errors
+
+- every error of every file at once, with what to write instead: `items.size()` for `items.length`
+- `rbxtsc check` writes no files, and `--json` prints errors as objects
+- new: `Promise.try(() => store.GetAsync(key))`, which roblox-ts 3.0.0 builds, is an error. Write `store.GetAsync(key)[0]`
+
+### Luau
+
+- shorter and plainer: `a and a.b` for `a?.b`, `if … elseif` for `switch`, `pcall` for `try` and `catch`, `for i = 0, n - 1`, and
+  functions have their names in stack traces
+- faster where it was measured: small callbacks, `reduce`, `new Map(list.map(…))`, `[...list, item]`, making instances, async
+  functions. [bench](bench/README.md) compares 25 modules with Luau written by hand
+- private methods stay methods. As functions they were faster, but specs and subclasses could no longer replace them
+
 ## [0.3.1](https://github.com/apemallet/rbxts-rs/compare/v0.3.0...v0.3.1) - 2026-12-30
 
 ### Features
