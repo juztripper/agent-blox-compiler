@@ -31,9 +31,10 @@ local Counter = setmetatable({}, {
 })
 Counter.__index = Counter
 function Counter.new(limit)
-	local self = setmetatable({}, Counter)
-	self:constructor(limit)
-	return self
+	return setmetatable({
+		limit = limit,
+		value = 0,
+	}, Counter)
 end
 function Counter:constructor(limit)
 	self.limit = limit

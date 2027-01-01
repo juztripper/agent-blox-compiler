@@ -10,9 +10,7 @@ local Klass = setmetatable({}, {
 })
 Klass.__index = Klass
 function Klass.new()
-	local self = setmetatable({}, Klass)
-	self:constructor()
-	return self
+	return setmetatable({}, Klass)
 end
 function Klass:constructor()
 end
@@ -45,9 +43,7 @@ do
 	})
 	InnerClass.__index = InnerClass
 	function InnerClass.new()
-		local self = setmetatable({}, InnerClass)
-		self:constructor()
-		return self
+		return setmetatable({}, InnerClass)
 	end
 	function InnerClass:constructor()
 	end

@@ -147,9 +147,9 @@ local Queue = setmetatable({}, {
 })
 Queue.__index = Queue
 function Queue.new()
-	local self = setmetatable({}, Queue)
-	self:constructor()
-	return self
+	return setmetatable({
+		jobs = { 1, 2, 3 },
+	}, Queue)
 end
 function Queue:constructor()
 	self.jobs = { 1, 2, 3 }
@@ -179,9 +179,10 @@ local Pool = setmetatable({}, {
 })
 Pool.__index = Pool
 function Pool.new()
-	local self = setmetatable({}, Pool)
-	self:constructor()
-	return self
+	return setmetatable({
+		items = { 1, 2, 3 },
+		left = 9,
+	}, Pool)
 end
 function Pool:constructor()
 	self.items = { 1, 2, 3 }

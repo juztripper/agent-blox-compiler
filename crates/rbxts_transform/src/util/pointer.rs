@@ -39,7 +39,7 @@ pub fn assign_to_map_pointer(prereqs: &mut Prereqs, ptr: &mut Pointer, mut left:
     }
 
     if let Expr::Map(fields) = &mut ptr.value {
-        fields.push(MapField { index: left, value: right });
+        fields.push(MapField { comments: Vec::new(), index: left, value: right });
     } else {
         prereqs.push(create::assignment(
             create::computed_index(ptr.value.clone(), left),

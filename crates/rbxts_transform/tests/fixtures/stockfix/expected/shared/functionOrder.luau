@@ -55,11 +55,7 @@ do
 	})
 	Counter.__index = Counter
 	function Counter.new()
-		local self = setmetatable({}, Counter)
-		self:constructor()
-		return self
-	end
-	function Counter:constructor()
+		return setmetatable({}, Counter)
 	end
 	function Counter:next()
 		return Counter.first + step()
@@ -193,9 +189,9 @@ local function inConstructor()
 	})
 	Base.__index = Base
 	function Base.new(size)
-		local self = setmetatable({}, Base)
-		self:constructor(size)
-		return self
+		return setmetatable({
+			size = size,
+		}, Base)
 	end
 	function Base:constructor(size)
 		self.size = size
@@ -251,11 +247,7 @@ local function unchanged()
 	})
 	Caller.__index = Caller
 	function Caller.new()
-		local self = setmetatable({}, Caller)
-		self:constructor()
-		return self
-	end
-	function Caller:constructor()
+		return setmetatable({}, Caller)
 	end
 	function Caller:call()
 		return below()

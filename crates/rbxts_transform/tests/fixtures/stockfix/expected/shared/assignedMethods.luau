@@ -8,12 +8,9 @@ local Carpenter = setmetatable({}, {
 })
 Carpenter.__index = Carpenter
 function Carpenter.new()
-	local self = setmetatable({}, Carpenter)
-	self:constructor()
-	return self
-end
-function Carpenter:constructor()
-	self.width = 100
+	return setmetatable({
+		width = 100,
+	}, Carpenter)
 end
 function Carpenter:furnish(door)
 	function door.open(self)

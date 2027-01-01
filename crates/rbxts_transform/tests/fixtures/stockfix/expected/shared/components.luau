@@ -28,9 +28,7 @@ local Shapes = setmetatable({}, {
 })
 Shapes.__index = Shapes
 function Shapes.new()
-	local self = setmetatable({}, Shapes)
-	self:constructor()
-	return self
+	return setmetatable({}, Shapes)
 end
 function Shapes:constructor()
 end

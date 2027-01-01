@@ -837,3 +837,23 @@ class A{ n=0; private join(a:number,b:number,...c:number[]){return `${a} ${b} ${
 
 //@ private methods that call each other
 class A{ private even(n:number):boolean{return n===0||this.odd(n-1)} private odd(n:number):boolean{return n!==0&&this.even(n-1)} private both(n:number){return this.even(n)!==this.odd(n)} run(){return [this.even(3),this.odd(3),this.both(3)]} } print(...new A().run());
+
+//@ fields in the table of new
+class A{ l:number[]=[]; m=new Map<string,number>([["k",1]]); d={a:1,b:[1,2]}; e?:string; constructor(readonly n:number,public o=n+1,p?:number){} size(){return this.l.size()+this.m.size()+this.d.b.size()+this.n+this.o} } print(new A(1).size(),new A(1,5).size(),new A(2).e===undefined); class E{ m(){return 1} } print(new E().m());
+
+//@ fields in the table of new: order of effects
+let n=0; const t=(s:string)=>{print(s,++n);return n}; class A{ a=t("a"); b=[t("b1"),t("b2")]; c; constructor(readonly p:number){ this.c=t("c")+p } } const a=new A(t("p")); print(a.a,a.b.join(),a.c); const fail=():number=>{throw "x"}; class B{ a=t("before"); b=fail(); c=t("never") } try{new B()}catch{print("caught",n)}
+
+//@ fields in the table of new: constructors that others call
+import {O} from "./other"; class A{ l=[1]; constructor(readonly x:number){} } class B extends A{ y=this.x+this.l.size() } class C extends O{ z=this.w*2 } class S{ constructor(readonly x:number){} static me(){return this} } class T extends S.me(){ q=1 } const V=class{ constructor(readonly x:number){} }; class W extends V{} function mix<K extends new(x:number)=>object>(k:K){return k} class M{ constructor(readonly x:number){} } const N=mix(M); class P extends N{} print(new B(1).y,new C(4).z,new T(5).x,new W(6).x,new P(7).x,new A(8).x);
+//@@ other
+export class O{ l:number[]=[]; constructor(readonly w:number){} }
+
+//@ fields in the table of new: constructors that do more
+class A{ a=1; b=this.a+1; f=()=>this.a } class B{ x; constructor(v:number){ v*=2; this.x=v } } class C{ constructor(public h:number){ this.h=math.max(h,0) } } class D{ static all:D[]=[]; v=2; constructor(){ D.all.push(this) } } class E{ v=1; constructor(s:boolean){ if(s)return; this.v=2 } } class F{ g=1; constructor(readonly F:number){} } class G{ v=1; w=2; constructor(){ this.init() } init(){ this.v+=this.w } } const a=new A(); a.a=9; print(a.b,a.f(),new B(4).x,new C(-1).h,new D().v+D.all.size(),new E(true).v,new E(false).v,new F(3).F,new G().v);
+
+//@ the constructor in new
+class Q{ l:number[]=[]; n=0; s; constructor(a:number,b=2){ for(const i of [a,b])this.l.push(i); this.n=this.l.size(); this.s=this.sum() } sum(){return this.l.reduce((x,y)=>x+y,0)} } print(new Q(1).s,new Q(1,5).s,new Q(3).n); class C{ f; g=()=>this.n; n=3; constructor(v:number){ this.f=()=>{ if(v>2)return this.n+v; return 0 }; v++ } } const c=new C(2); c.n=5; print(c.f(),c.g()); class T{ a=1; b=this.a; constructor(f:()=>number){ try{this.a=f()}catch{this.a=-1}finally{this.b++} } } const t=new T(()=>{throw "x"}); print(t.a,t.b,new T(()=>7).a);
+
+//@ the constructor in new: returns and errors
+class Q{ a=1; b=this.a; constructor(v:number){ if(v>2)return; this.a=v } } print(new Q(2).a,new Q(5).a); class E{ a=1; b=this.a; constructor(v:number){ if(v>2)throw "big"; this.a=v } } print(new E(0).a); try{new E(5)}catch{print("caught")} class L{ static last?:L; a=1; constructor(reuse:boolean){ if(reuse&&L.last)return L.last; L.last=this } } const l=new L(false); print(new L(true)===l,new L(false)===l);

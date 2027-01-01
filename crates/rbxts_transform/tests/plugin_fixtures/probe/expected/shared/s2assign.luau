@@ -7,9 +7,15 @@ local Comp = setmetatable({}, {
 })
 Comp.__index = Comp
 function Comp.new()
-	local self = setmetatable({}, Comp)
-	self:constructor()
-	return self
+	return setmetatable({
+		attrs = {
+			count = 0,
+			label = "",
+		},
+		plain = {
+			count = 0,
+		},
+	}, Comp)
 end
 function Comp:constructor()
 	-- @probeattrs

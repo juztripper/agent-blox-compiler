@@ -19,9 +19,9 @@ local function keyOf(x, z)
 	return row(z) + x
 end
 function Grid.new()
-	local self = setmetatable({}, Grid)
-	self:constructor()
-	return self
+	return setmetatable({
+		cells = {},
+	}, Grid)
 end
 function Grid:constructor()
 	self.cells = {}
@@ -62,13 +62,10 @@ local function kinds()
 		return if n < 2 then 1 else n * factorial(n - 1)
 	end
 	function Kinds.new(items)
-		local self = setmetatable({}, Kinds)
-		self:constructor(items)
-		return self
-	end
-	function Kinds:constructor(items)
-		self.items = items
-		self.first = pick({ 1, 2 }, 1)
+		return setmetatable({
+			items = items,
+			first = pick({ 1, 2 }, 1),
+		}, Kinds)
 	end
 	function Kinds:half(n)
 		return divide(n, 2) + divide(n, 4)
@@ -109,11 +106,7 @@ local function names()
 		return `<{text}>`
 	end
 	function Names.new()
-		local self = setmetatable({}, Names)
-		self:constructor()
-		return self
-	end
-	function Names:constructor()
+		return setmetatable({}, Names)
 	end
 	function Names:run()
 		local double = _double(1)
@@ -130,11 +123,7 @@ local function names()
 		return n * 20
 	end
 	function Same.new()
-		local self = setmetatable({}, Same)
-		self:constructor()
-		return self
-	end
-	function Same:constructor()
+		return setmetatable({}, Same)
 	end
 	function Same:run()
 		return _double_1(1)
@@ -154,11 +143,7 @@ local function readByName()
 	})
 	ReadByName.__index = ReadByName
 	function ReadByName.new()
-		local self = setmetatable({}, ReadByName)
-		self:constructor()
-		return self
-	end
-	function ReadByName:constructor()
+		return setmetatable({}, ReadByName)
 	end
 	function ReadByName:inBrackets(n)
 		return n + 1
@@ -184,11 +169,7 @@ local function readAtRunTime()
 	})
 	Commands.__index = Commands
 	function Commands.new()
-		local self = setmetatable({}, Commands)
-		self:constructor()
-		return self
-	end
-	function Commands:constructor()
+		return setmetatable({}, Commands)
 	end
 	function Commands:onJump()
 		return "jump"
@@ -216,11 +197,7 @@ local function callEachOther()
 	})
 	Parity.__index = Parity
 	function Parity.new()
-		local self = setmetatable({}, Parity)
-		self:constructor()
-		return self
-	end
-	function Parity:constructor()
+		return setmetatable({}, Parity)
 	end
 	function Parity:isEven(n)
 		return n == 0 or self:isOdd(n - 1)
@@ -241,11 +218,7 @@ local function level()
 	})
 	Checks.__index = Checks
 	function Checks.new()
-		local self = setmetatable({}, Checks)
-		self:constructor()
-		return self
-	end
-	function Checks:constructor()
+		return setmetatable({}, Checks)
 	end
 	function Checks:refuse(text)
 		error(text, 2)
@@ -265,9 +238,7 @@ local function replaced()
 	})
 	Base.__index = Base
 	function Base.new()
-		local self = setmetatable({}, Base)
-		self:constructor()
-		return self
+		return setmetatable({}, Base)
 	end
 	function Base:constructor()
 	end

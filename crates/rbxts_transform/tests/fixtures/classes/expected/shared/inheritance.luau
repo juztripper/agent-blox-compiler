@@ -15,9 +15,10 @@ local Base = setmetatable({}, {
 })
 Base.__index = Base
 function Base.new(id)
-	local self = setmetatable({}, Base)
-	self:constructor(id)
-	return self
+	return setmetatable({
+		id = id,
+		name = "base",
+	}, Base)
 end
 function Base:constructor(id)
 	self.id = id
@@ -150,9 +151,7 @@ do
 	})
 	Implementer.__index = Implementer
 	function Implementer.new()
-		local self = setmetatable({}, Implementer)
-		self:constructor()
-		return self
+		return setmetatable({}, Implementer)
 	end
 	function Implementer:constructor()
 	end

@@ -11,9 +11,9 @@ local Base = setmetatable({}, {
 })
 Base.__index = Base
 function Base.new(...)
-	local self = setmetatable({}, Base)
-	self:constructor(...)
-	return self
+	return setmetatable({
+		size = count(...),
+	}, Base)
 end
 function Base:constructor(...)
 	self.size = count(...)
@@ -97,12 +97,9 @@ local function kept()
 		})
 		Holder.__index = Holder
 		function Holder.new()
-			local self = setmetatable({}, Holder)
-			self:constructor()
-			return self
-		end
-		function Holder:constructor()
-			self.size = count(unpack(values))
+			return setmetatable({
+				size = count(unpack(values)),
+			}, Holder)
 		end
 		return Holder.new().size
 	end

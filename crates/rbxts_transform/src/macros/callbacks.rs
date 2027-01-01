@@ -134,7 +134,7 @@ pub fn take_small(method: &str, callback: &mut Expr) -> Option<InlineCallback> {
 }
 
 /// `error(message, 2)`, `debug.info(1, "l")`: what it does depends on the functions around it, so none may go missing.
-fn counts_functions(call: &CallExpression) -> bool {
+pub fn counts_functions(call: &CallExpression) -> bool {
     match &call.expression {
         Expr::Identifier(callee) if callee.name == "error" => {
             call.args.get(1).is_some_and(|level| !matches!(level, Expr::Number(n) if n.value == "0" || n.value == "1"))

@@ -198,9 +198,7 @@ local function classes()
 		})
 		_then.__index = _then
 		function _then.new()
-			local self = setmetatable({}, _then)
-			self:constructor()
-			return self
+			return setmetatable({}, _then)
 		end
 		function _then:constructor()
 		end

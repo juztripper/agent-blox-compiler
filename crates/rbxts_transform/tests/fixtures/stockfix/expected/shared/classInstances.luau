@@ -179,12 +179,9 @@ do
 	})
 	Counter.__index = Counter
 	function Counter.new()
-		local self = setmetatable({}, Counter)
-		self:constructor()
-		return self
-	end
-	function Counter:constructor()
-		self.count = Counter.start
+		return setmetatable({
+			count = Counter.start,
+		}, Counter)
 	end
 	local _value = settings.start
 	if _value == nil then
@@ -203,9 +200,9 @@ local _class = setmetatable({}, {
 })
 _class.__index = _class
 function _class.new()
-	local self = setmetatable({}, _class)
-	self:constructor()
-	return self
+	return setmetatable({
+		value = 3,
+	}, _class)
 end
 function _class:constructor()
 	self.value = 3

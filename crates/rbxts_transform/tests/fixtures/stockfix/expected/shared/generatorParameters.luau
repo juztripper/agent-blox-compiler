@@ -75,12 +75,9 @@ local Counter = setmetatable({}, {
 })
 Counter.__index = Counter
 function Counter.new()
-	local self = setmetatable({}, Counter)
-	self:constructor()
-	return self
-end
-function Counter:constructor()
-	self.step = 2
+	return setmetatable({
+		step = 2,
+	}, Counter)
 end
 function Counter:count(from, ...)
 	if from == nil then

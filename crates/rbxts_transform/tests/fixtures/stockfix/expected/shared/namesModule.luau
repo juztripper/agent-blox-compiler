@@ -12,9 +12,7 @@ local _table = setmetatable({}, {
 })
 _table.__index = _table
 function _table.new()
-	local self = setmetatable({}, _table)
-	self:constructor()
-	return self
+	return setmetatable({}, _table)
 end
 function _table:constructor()
 end

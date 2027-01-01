@@ -8,7 +8,8 @@ take one of these.
 | | worth | what to mind |
 | --- | --- | --- |
 | **Types of parameters that hold a `Vector3`, in files with `//!native`.** Without them Luau's native code expects numbers. | up to 2 times faster for vector arithmetic in native code, nothing elsewhere | Only `Vector3`, `number`, `boolean`, `string`, `buffer` and tables of these: a type that Luau misreads makes code slower |
-| **The values of the fields in the table that `new` makes**, instead of `nil` and a call of the constructor. | making an object takes 1.5 to 2.9 times as long as by hand | Only for classes without `extends` whose constructor just sets fields. `Class.constructor` has to stay for subclasses in other files |
+| **The values of the fields in the table that `new` makes, also for a class with `extends`.** | making an object of a subclass takes up to twice as long as by hand | The constructor of the base class can be in another file or package, and can call a method of the subclass before its fields are set |
+| **The constructor in `new`, also for a class that its file exports.** | one function less to read, and a fifth of the time where the constructor does more than to set fields | Only the whole program knows that nobody extends the class or passes it on, and a package never does. Changing that would compile every file again |
 | **`Promise.all` that reads settled promises at once**, and `Promise.resolve` without an executor. | 5 to 10 times faster when hundreds of promises have settled already. Nothing beside a real request | Cancelling and unhandled errors |
 | **`list.filter(f).size()` that only counts.** | 2 to 3 times faster, and no list | The callback can have effects, so `isEmpty()` can't stop early |
 | **`...` for rest arguments that a callback in a loop passes on**, as in an event bus. | 8 % less time and no table | Known only after the callback is written into its loop |

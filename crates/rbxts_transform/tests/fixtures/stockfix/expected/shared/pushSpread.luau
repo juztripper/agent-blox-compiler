@@ -107,9 +107,9 @@ local Bag = setmetatable({}, {
 })
 Bag.__index = Bag
 function Bag.new()
-	local self = setmetatable({}, Bag)
-	self:constructor()
-	return self
+	return setmetatable({
+		items = { 1 },
+	}, Bag)
 end
 function Bag:constructor()
 	self.items = { 1 }

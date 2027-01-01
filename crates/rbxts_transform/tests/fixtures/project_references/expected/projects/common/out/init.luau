@@ -12,9 +12,9 @@ local Counter = setmetatable({}, {
 })
 Counter.__index = Counter
 function Counter.new()
-	local self = setmetatable({}, Counter)
-	self:constructor()
-	return self
+	return setmetatable({
+		value = 0,
+	}, Counter)
 end
 function Counter:constructor()
 	self.value = 0

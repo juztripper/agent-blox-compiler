@@ -27,9 +27,9 @@ local T = setmetatable({}, {
 })
 T.__index = T
 function T.new()
-	local self = setmetatable({}, T)
-	self:constructor()
-	return self
+	return setmetatable({
+		y = u,
+	}, T)
 end
 function T:constructor()
 	self.y = u

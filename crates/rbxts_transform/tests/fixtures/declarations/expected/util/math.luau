@@ -9,9 +9,10 @@ local Vector = setmetatable({}, {
 })
 Vector.__index = Vector
 function Vector.new(x, y)
-	local self = setmetatable({}, Vector)
-	self:constructor(x, y)
-	return self
+	return setmetatable({
+		x = x,
+		y = y,
+	}, Vector)
 end
 function Vector:constructor(x, y)
 	self.x = x

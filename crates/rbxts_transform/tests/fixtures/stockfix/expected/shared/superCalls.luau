@@ -9,9 +9,9 @@ local Weapon = setmetatable({}, {
 })
 Weapon.__index = Weapon
 function Weapon.new(damage)
-	local self = setmetatable({}, Weapon)
-	self:constructor(damage)
-	return self
+	return setmetatable({
+		damage = damage,
+	}, Weapon)
 end
 function Weapon:constructor(damage)
 	self.damage = damage

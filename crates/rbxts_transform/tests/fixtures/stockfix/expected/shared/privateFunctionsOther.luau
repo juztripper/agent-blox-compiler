@@ -10,9 +10,7 @@ local function readHere(n)
 	return n * 3
 end
 function Other.new()
-	local self = setmetatable({}, Other)
-	self:constructor()
-	return self
+	return setmetatable({}, Other)
 end
 function Other:constructor()
 end

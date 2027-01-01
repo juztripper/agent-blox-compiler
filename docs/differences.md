@@ -166,8 +166,20 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   `function self.onHit(part)` is `self.onHit = function(part)` in Luau. `return;` in a function that returns nothing is
   `return`.
 - **Classes.** `new` has the parameters of the constructor instead of `...`, and `or self` only if the constructor
-  returns a value. A class is one `local Class = setmetatable(…)`, without a block around it, unless something in it
-  needs a local, such as `super`. The comments of its members are in the output, as those of statements are.
+  returns a value. A constructor that nothing else can call, because the class is only used to make instances in its own
+  file, is a part of `new`:
+
+  ```lua
+  function Timer.new(seconds)
+  	local self = setmetatable({}, Timer)
+  	self.seconds = seconds
+  	self:start()
+  	return self
+  end
+  ```
+
+  A class is one `local Class = setmetatable(…)`, without a block around it, unless something in it needs a local, such as
+  `super`. The comments of its members are in the output, as those of statements are.
 - **Enums.** One with known values is one table: `setmetatable({ Red = 0 }, { __index = { [0] = "Red" } })`.
 - **Parentheses** are where Luau needs them, not wherever the TypeScript has them: `part:FindFirstChild("A"):Destroy()`.
   Those around a call that make one value of several stay.
@@ -284,21 +296,28 @@ Times are from a live game, or from Luau's own command line program where it say
   fields and the space of a list that was cleared.)
 - `(...args) => f(...args)` is `f(...)`. A rest parameter that is only passed on needs no table, which takes a fifth of
   the time (Luau alone), and `undefined` at the end arrives, as in JavaScript. With roblox-ts it is lost.
-- `new` gives an instance room for the fields that its constructors set, from three on. Otherwise its table grows with
-  each of them. Luau alone: making an instance takes about 40 % less time.
+- A constructor that only sets fields gives their values to the table that `new` makes, instead of being called for them.
+  Luau alone: making an instance takes 20 to 60 % less time, as little as in Luau written by hand. The constructor
+  is still there if a subclass or another file could call it.
 
   ```lua
   -- class Animal { hp = 100; constructor(readonly name: string, private speed = 5) {} }
   function Animal.new(name, speed)
-  	local self = setmetatable({
-  		name = nil,
-  		speed = nil,
-  		hp = nil,
+  	if speed == nil then
+  		speed = 5
+  	end
+  	return setmetatable({
+  		name = name,
+  		speed = speed,
+  		hp = 100,
   	}, Animal)
-  	self:constructor(name, speed)
-  	return self
   end
   ```
+
+  That is for classes without `extends` and decorators, whose fields don't read each other (`area = this.width * 2`) and hold
+  no function. The instance of any other class starts with room for the fields that its constructors set, from three on:
+  `local self = setmetatable({ name = nil, speed = nil, hp = nil }, Animal)`. Otherwise its table grows with each of them,
+  and making it takes about 1.7 times as long.
 - A `private` method that doesn't use `this` is a `local function` in front of the class's methods. Luau inlines small
   ones, which it never does with a method. Luau alone: looking up the cells of a grid takes 40 to 60 % less time.
 

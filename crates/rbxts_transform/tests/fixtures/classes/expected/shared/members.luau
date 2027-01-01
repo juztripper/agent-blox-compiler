@@ -77,9 +77,7 @@ local function makeLocal()
 	})
 	InFunction.__index = InFunction
 	function InFunction.new()
-		local self = setmetatable({}, InFunction)
-		self:constructor()
-		return self
+		return setmetatable({}, InFunction)
 	end
 	function InFunction:constructor()
 	end

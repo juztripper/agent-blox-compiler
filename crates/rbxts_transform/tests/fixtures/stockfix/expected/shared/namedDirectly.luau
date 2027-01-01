@@ -108,9 +108,9 @@ local function selfReference()
 	})
 	_class.__index = _class
 	function _class.new()
-		local self = setmetatable({}, _class)
-		self:constructor()
-		return self
+		return setmetatable({
+			value = 1,
+		}, _class)
 	end
 	function _class:constructor()
 		self.value = 1
@@ -128,9 +128,7 @@ local function selfReference()
 		})
 		Inner.__index = Inner
 		function Inner.new()
-			local self = setmetatable({}, Inner)
-			self:constructor()
-			return self
+			return setmetatable({}, Inner)
 		end
 		function Inner:constructor()
 		end

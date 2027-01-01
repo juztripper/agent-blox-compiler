@@ -174,9 +174,10 @@ local function ownName()
 	})
 	Item.__index = Item
 	function Item.new(_Item, other)
-		local self = setmetatable({}, Item)
-		self:constructor(_Item, other)
-		return self
+		return setmetatable({
+			value = Item.start,
+			sum = _Item + other,
+		}, Item)
 	end
 	function Item:constructor(_Item, other)
 		self.value = Item.start

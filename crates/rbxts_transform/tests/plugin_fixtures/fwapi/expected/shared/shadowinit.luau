@@ -27,9 +27,10 @@ local Q = setmetatable({}, {
 })
 Q.__index = Q
 function Q.new(u)
-	local self = setmetatable({}, Q)
-	self:constructor(u)
-	return self
+	return setmetatable({
+		u = u,
+		x = u_1,
+	}, Q)
 end
 function Q:constructor(u)
 	self.u = u

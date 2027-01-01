@@ -180,12 +180,9 @@ local function closures()
 			})
 			Item.__index = Item
 			function Item.new()
-				local self = setmetatable({}, Item)
-				self:constructor()
-				return self
-			end
-			function Item:constructor()
-				self.value = i
+				return setmetatable({
+					value = i,
+				}, Item)
 			end
 			table.insert(instances, Item.new())
 			_i += 1

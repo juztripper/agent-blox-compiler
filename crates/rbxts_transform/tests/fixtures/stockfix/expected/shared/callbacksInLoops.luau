@@ -208,12 +208,9 @@ local function usedResults()
 	})
 	Bag.__index = Bag
 	function Bag.new()
-		local self = setmetatable({}, Bag)
-		self:constructor()
-		return self
-	end
-	function Bag:constructor()
-		self.items = { 1, 2, 3, 4 }
+		return setmetatable({
+			items = { 1, 2, 3, 4 },
+		}, Bag)
 	end
 	function Bag:forEach(callback)
 		for _, item in self.items do
