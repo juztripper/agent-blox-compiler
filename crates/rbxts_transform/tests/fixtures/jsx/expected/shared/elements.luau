@@ -25,7 +25,7 @@ local function List()
 	-- children arrays from map, keyed
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#items)
-	local _last = table.maxn(items)
+	local _last = if getmetatable(items) == nil then table.maxn(items) else math.huge
 	for _k, item in items do
 		if _k > _last then
 			continue
@@ -186,7 +186,7 @@ local _exp = React.createElement("textlabel", {
 })
 -- ▼ ReadonlyArray.map ▼
 local _newValue = table.create(#items)
-local _last = table.maxn(items)
+local _last = if getmetatable(items) == nil then table.maxn(items) else math.huge
 for _k, item in items do
 	if _k > _last then
 		continue

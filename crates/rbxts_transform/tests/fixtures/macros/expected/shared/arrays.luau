@@ -201,7 +201,7 @@ local function receivers(getArr, f)
 	local _list = getArr()
 	-- ▼ ReadonlyArray.map ▼
 	local mapped = table.create(#_list)
-	local _last = table.maxn(_list)
+	local _last = if getmetatable(_list) == nil then table.maxn(_list) else math.huge
 	for _k, v in _list do
 		if _k > _last then
 			continue

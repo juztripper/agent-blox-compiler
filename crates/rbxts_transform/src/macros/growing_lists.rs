@@ -179,32 +179,35 @@ fn is_target(access: P<Node>) -> bool {
     tsrs_ast::is_assignment_target(skip_upwards(access))
 }
 
+/// The call of a method of `list`, where `access` is `list.push` or `list["push"]`.
+fn method_call(access: P<Node>) -> Option<P<Node>> {
+    let callee = skip_upwards(access);
+    let call = callee.parent().filter(|call| call.kind() == Kind::CallExpression)?;
+    (call.expression() == Some(callee)).then_some(call)
+}
+
 /// `reference`, a list, is only read in its place, or loses values.
 fn never_grows(state: &mut TransformState<'_>, reference: P<Node>) -> bool {
     let list = skip_upwards(reference);
     let Some(parent) = list.parent() else { return false };
     match parent.kind() {
         Kind::ForOfStatement | Kind::SpreadElement => true,
-        Kind::ElementAccessExpression | Kind::PropertyAccessExpression => {
-            let access = skip_upwards(parent);
-            let call = access.parent().filter(|call| call.kind() == Kind::CallExpression);
-            match call.filter(|call| call.expression() == Some(access)) {
-                Some(call) => macro_name(state, call).is_some_and(|name| {
-                    name.starts_with("ReadonlyArray.") && name != "ReadonlyArray.move"
-                        || matches!(
-                            name,
-                            "ArrayLike.size"
-                                | "Array.clear"
-                                | "Array.pop"
-                                | "Array.remove"
-                                | "Array.shift"
-                                | "Array.sort"
-                                | "Array.unorderedRemove"
-                        )
-                }),
-                None => !is_target(parent),
-            }
-        }
+        Kind::ElementAccessExpression | Kind::PropertyAccessExpression => match method_call(parent) {
+            Some(call) => macro_name(state, call).is_some_and(|name| {
+                name.starts_with("ReadonlyArray.") && name != "ReadonlyArray.move"
+                    || matches!(
+                        name,
+                        "ArrayLike.size"
+                            | "Array.clear"
+                            | "Array.pop"
+                            | "Array.remove"
+                            | "Array.shift"
+                            | "Array.sort"
+                            | "Array.unorderedRemove"
+                    )
+            }),
+            None => !is_target(parent),
+        },
         _ => false,
     }
 }
@@ -225,15 +228,10 @@ fn keeps_to_itself(state: &mut TransformState<'_>, reference: P<Node>) -> bool {
     let list = skip_upwards(reference);
     let Some(parent) = list.parent() else { return false };
     match parent.kind() {
-        Kind::ElementAccessExpression => parent.expression() == Some(list),
         Kind::ForOfStatement => parent.expression() == Some(list),
         Kind::SpreadElement => true,
-        Kind::PropertyAccessExpression => {
-            let callee = skip_upwards(parent);
-            let Some(call) = callee.parent().filter(|call| call.kind() == Kind::CallExpression) else { return false };
-            if call.expression() != Some(callee) {
-                return false;
-            }
+        Kind::ElementAccessExpression | Kind::PropertyAccessExpression if parent.expression() == Some(list) => {
+            let Some(call) = method_call(parent) else { return parent.kind() == Kind::ElementAccessExpression };
             let Some(name) = macro_name(state, call) else { return false };
             if name == "Array.sort" {
                 return skip_upwards(call).parent().is_some_and(|p| p.kind() == Kind::ExpressionStatement);

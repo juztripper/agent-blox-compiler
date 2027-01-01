@@ -693,6 +693,14 @@ const e = [1, 2, 3]; e.forEach((x) => { n++; if (e.size() < 9) e[e.size()] ??= x
 class F { list = [1, 2, 3]; run() { const record = this.list as unknown as Record<number, number>; this.list.forEach((x) => { n++; if (this.list.size() < 9) record[this.list.size()] = x; }); } } const f = new F(); if (1 in f.list) f.run();
 print(n, last, count((list, x) => list.push(x)), count((list, x) => { [list[list.size()]] = [x]; }));
 
+//@ lists that get out through a method in brackets
+//= fixed: list methods visit what the list had at the start
+const grow = (list: readonly number[]) => { if (list.size() < 9) (list as number[]).push(0); };
+const a = [1, 2, 3]; let first: readonly number[] = []; a["forEach"]((x, i, all) => { first = all; }); let n = 0; a.forEach(() => { n++; grow(first); });
+const b = [3, 1, 2]; const sorted = b["sort"](); b.forEach(() => { n++; grow(sorted); });
+const c = [1, 2, 3]; let last: readonly number[] = []; c["reduce"]((sum, x, i, all) => { last = all; return sum; }, 0); c.forEach(() => { n++; grow(last); });
+print(n);
+
 //@ private methods and functions that are replaced and then add to the list
 //= fixed: list methods visit what the list had at the start
 import { Bus } from "./bus";

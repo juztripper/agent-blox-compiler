@@ -34,7 +34,7 @@ end
 -- ▼ ReadonlyArray.mapFiltered ▼
 local called = {}
 local _length_1 = 0
-local _last = table.maxn(list)
+local _last = if getmetatable(list) == nil then table.maxn(list) else math.huge
 for _k, _v in list do
 	if _k > _last then
 		continue
@@ -88,7 +88,7 @@ end
 -- ▼ ReadonlyArray.filter ▼
 local maybe = {}
 local _length_2 = 0
-local _last_1 = table.maxn(list)
+local _last_1 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 for _k, item in list do
 	if _k > _last_1 then
 		continue
@@ -99,7 +99,7 @@ for _k, item in list do
 	end
 end
 -- ▲ ReadonlyArray.filter ▲
-local _last_2 = table.maxn(list)
+local _last_2 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 for _k, item in list do
 	if _k > _last_2 then
 		continue
@@ -112,7 +112,7 @@ end
 for _, item in list do
 	local _ = item.left
 end
-local _last_3 = table.maxn(list)
+local _last_3 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 for _k, item in list do
 	if _k > _last_3 then
 		continue
@@ -133,7 +133,7 @@ for _k, item in list do
 end
 -- ▲ ReadonlyArray.map ▲
 -- a callback that leaves early, and some that have to stay functions: they write to a parameter, or take the list
-local _last_4 = table.maxn(list)
+local _last_4 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 for _k, item in list do
 	if _k > _last_4 then
 		continue
@@ -186,7 +186,7 @@ local _arg0_3 = function(item)
 	use(item.left + 5, item.left + 6, item.left + 7, item.left + 8)
 	use(item.left + 9, item.left + 10, item.left + 11, item.left + 12)
 end
-local _last_5 = table.maxn(list)
+local _last_5 = if getmetatable(list) == nil then table.maxn(list) else math.huge
 for _k, _v in list do
 	if _k > _last_5 then
 		continue

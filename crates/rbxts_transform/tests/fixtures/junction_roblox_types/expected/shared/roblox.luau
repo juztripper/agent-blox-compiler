@@ -32,7 +32,7 @@ local function nativeReceiver(values)
 	local _self = part
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#values)
-	local _last = table.maxn(values)
+	local _last = if getmetatable(values) == nil then table.maxn(values) else math.huge
 	for _k, _v in values do
 		if _k > _last then
 			continue
