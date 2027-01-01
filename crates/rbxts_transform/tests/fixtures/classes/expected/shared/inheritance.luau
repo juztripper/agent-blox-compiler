@@ -319,7 +319,6 @@ do
 	function SuperMiddle:constructor()
 		-- before super
 		super.constructor(self, 1)
-		-- trailing
 		self.q = 1
 		-- set up
 		print("x")

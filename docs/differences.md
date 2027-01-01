@@ -21,6 +21,7 @@ is the same, letter for letter.
 | `if (big) super(10); else super(5);` in a class with properties of its own | the properties are set first, without those of the base class | they are set after `super(…)`, wherever it stands |
 | `door.open = function () { return this.width; }`, where the type of `door` declares `open()` as a method | the function gets no `self`: `this` is that of the code around it, or `nil`; with parameters it is an error | the function gets the object as its `self` |
 | `add: function (n: number) {}` in an object that another project or a package exports | declared as `add: (n: number) => void`, so it is called without its `self` | declared as the method `add(n: number): void` |
+| A comment at the end of a constructor | is written twice | is written once |
 | A function returned inside `try`, `catch` or `finally` | is lost, or reading it fails | is returned |
 | `throw 5`, `throw e` in a `catch`, and errors that pass through `await`, `finally` or a generator | each time a script position is written before the text (`a:3: a:9: boom`), and a number becomes a text, so `e === 5` is false | the value arrives as it was. `throw "text"` still puts the position of the `throw` before the text |
 

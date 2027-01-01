@@ -17,6 +17,7 @@ function Shop:constructor(first)
 	self.items = {}
 	-- the first item
 	table.insert(self.items, first)
+	-- open now
 end
 --[[
 	Adds an item.

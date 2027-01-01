@@ -12,7 +12,7 @@ use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::transform_parameters::{TransformedParameters, transform_parameters};
 use crate::nodes::transform_property_name::transform_property_name;
-use crate::nodes::transform_statement_list::transform_statement_list;
+use crate::nodes::transform_statement_list::{transform_ordered_statements, transform_statement_list};
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
 use crate::util::function_order::{declared_names, order_functions};
@@ -229,7 +229,8 @@ pub fn transform_class_constructor(
     // rbxts-rs: `function Class:constructor(…)` (with `self`), for plugins (`live_before_statement`)
     let live = crate::plugins::live::push(state, || LiveFrame::function(parameters.len() + 1, &statements));
     let prologue = statements.len();
-    statements.extend(transform_statement_list(state, Some(body), &body_statements[..split]));
+    // (roblox-ts writes the comments at the end of the constructor here too)
+    statements.extend(transform_ordered_statements(state, Some(body), &body_statements[..split], None));
 
     if after_super.is_none() {
         statements.extend(assign_parameter_properties(state, node));
