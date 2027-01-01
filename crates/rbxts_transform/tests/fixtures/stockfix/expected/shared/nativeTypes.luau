@@ -85,7 +85,16 @@ end
 function Path:at(offset: Vector3, distance: number)
 	return self.from + offset * (distance / self.length)
 end
--- helpers that are functions, called in a callback that stands in its loop
+local function chase(
+	body: { target: any, ready: any, position: Vector3, velocity: Vector3 },
+	dt: number
+)
+	local target = body.target
+	if target and body:ready() then
+		body.velocity = body.velocity + (target - body.position) * dt
+	end
+	return body.velocity
+end
 local Flock = setmetatable({}, {
 	__tostring = function()
 		return "Flock"
@@ -121,16 +130,39 @@ local function run()
 	local function wrong(value)
 		return value
 	end
-	local _exp = { lerp(Vector3.zero, one, 0.5), step({ body }, 2)[1], unpacked(body, { one, one }), maybe(nil, one), maybe(one, one), sum({
+	local _exp = lerp(Vector3.zero, one, 0.5)
+	local _exp_1 = step({ body }, 2)[1]
+	local _exp_2 = unpacked(body, { one, one })
+	local _exp_3 = sum({
 		a = one,
 	}, { {
 		at = one,
-	} }), fallen(one, one, 2), halfway(one), Path.new(Vector3.zero, one):at(one, 3), lerp(wrong(1), wrong(3), 0.5), maybe(wrong("5"), wrong(1)), (pcall(lerp, wrong(nil), one, 1)), total(1, 2), touched({
+	} })
+	local _exp_4 = halfway(one)
+	local _exp_5 = Path.new(Vector3.zero, one):at(one, 3)
+	local _exp_6 = (pcall(lerp, wrong(nil), one, 1))
+	local _exp_7 = touched({
 		Position = one,
-	}, one), Flock.new():places({ body }, one)[1] }
+	}, one)
+	local _exp_8 = Flock.new():places({ body }, one)[1]
+	local _object = table.clone(spawned(one, one))
+	setmetatable(_object, nil)
+	_object.target = one * 3
+	_object.name = "a"
+	function _object.ready()
+		return true
+	end
+	local _exp_9 = chase(_object, 2)
+	local _object_1 = table.clone(spawned(one, one))
+	setmetatable(_object_1, nil)
+	_object_1.name = "b"
+	function _object_1.ready()
+		return true
+	end
+	local _exp_10 = { _exp, _exp_1, _exp_2, maybe(nil, one), maybe(one, one), _exp_3, fallen(one, one, 2), _exp_4, _exp_5, lerp(wrong(1), wrong(3), 0.5), maybe(wrong("5"), wrong(1)), _exp_6, total(1, 2), _exp_7, _exp_8, _exp_9, chase(_object_1, 2) }
 	-- ▼ ReadonlyArray.map ▼
-	local _newValue = table.create(#_exp)
-	for _k, value in _exp do
+	local _newValue = table.create(#_exp_10)
+	for _k, value in _exp_10 do
 		_newValue[_k] = tostring(value)
 	end
 	-- ▲ ReadonlyArray.map ▲

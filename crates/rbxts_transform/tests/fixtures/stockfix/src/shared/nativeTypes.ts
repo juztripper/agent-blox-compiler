@@ -72,7 +72,19 @@ class Path {
 	}
 }
 
-// helpers that are functions, called in a callback that stands in its loop
+// fields of another kind are `any`, so that the type has every field that the function reads
+interface Chaser extends Body {
+	target?: Vector3;
+	name: string;
+	ready(): boolean;
+}
+
+function chase(body: Chaser, dt: number) {
+	const { target } = body;
+	if (target && body.ready()) body.velocity = body.velocity.add(target.sub(body.position).mul(dt));
+	return body.velocity;
+}
+
 class Flock {
 	private moved({ position, velocity }: Body, dt: number) {
 		return position.add(velocity.mul(dt));
@@ -106,5 +118,7 @@ export const run = () => {
 		total(1, 2),
 		touched({ Position: one } as Part, one),
 		new Flock().places([body], one)[0],
+		chase({ ...spawned(one, one), target: one.mul(3), name: "a", ready: () => true }, 2),
+		chase({ ...spawned(one, one), name: "b", ready: () => true }, 2),
 	].map(value => tostring(value));
 };

@@ -92,17 +92,18 @@ fn get_table_type(
     let mut found = false;
     for &property in state.checker.get_properties_of_type_exported(t) {
         let name = property.name();
-        if !names.contains(name)
-            || !rbxts_luau::is_valid_identifier(name)
-            || property.flags().intersects(SymbolFlags::Method)
-        {
+        if !names.contains(name) || !rbxts_luau::is_valid_identifier(name) {
             continue;
         }
-        let field = state.checker.get_type_of_symbol_exported(property);
-        if let Some(field) = get_luau_type(state, field, names, around) {
-            found |= field.holds_vector;
-            fields.push(format!("{name}: {}", field.text));
-        }
+        let field = if property.flags().intersects(SymbolFlags::Method) {
+            None
+        } else {
+            let field = state.checker.get_type_of_symbol_exported(property);
+            get_luau_type(state, field, names, around)
+        };
+        found |= field.as_ref().is_some_and(holds_vector);
+        // (a field that is left out would be an error where Luau checks the types)
+        fields.push(format!("{name}: {}", field.as_ref().map_or("any", |field| &field.text)));
     }
     found.then(|| LuauType { text: format!("{{ {} }}", fields.join(", ")), holds_vector: true })
 }

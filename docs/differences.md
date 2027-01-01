@@ -111,12 +111,14 @@ end
 ```
 
 This takes 10 to 40 % of the time of a call that does nothing (Luau alone), so nothing beside one that does something. A
-list with a metatable, such as a draft of `@rbxts/immut`, is visited as with roblox-ts, because its values are elsewhere.
+list with a metatable, such as a draft of `@rbxts/immut`, is visited as with roblox-ts, because its values are
+elsewhere.
 
 A loop is plain where it is certain that the list doesn't grow: nothing else has it (`players.GetPlayers().forEach(…)`,
 `const names = list.map(…)`), or all that the callback calls is known: functions of the same file, Luau's libraries and
-methods such as `FindFirstChild`. A method of a class isn't, also a private one, because anybody can replace it. A list with gaps is visited in full, in no order, as
-with roblox-ts. `reduce` takes the length at the start, as there, and gets `nil` for an item that its callback removed.
+methods such as `FindFirstChild`. A method of a class isn't, also a private one, because anybody can replace it. A list
+with gaps is visited in full, in no order, as with roblox-ts. `reduce` takes the length at the start, as there, and gets
+`nil` for an item that its callback removed.
 
 ## More of TypeScript
 
@@ -153,8 +155,8 @@ take a quarter to 85 % of the time, moving 100 projectiles half. Outside native 
 local function step(projectiles: { { position: Vector3, velocity: Vector3, drag: number } }, dt: number)
 ```
 
-- Only `Vector3`, `number`, and lists, maps and objects of these, with the fields that the function names. Other types gain
-  nothing or make the code slower, and a function without vectors gains nothing either.
+- Only `Vector3`, `number`, and lists, maps and objects of these, with the fields that the function names. Fields of other
+  types are `any`. Other types gain nothing or make the code slower, and a function without vectors gains nothing either.
 - They are hints. Whatever a value really is, also after a cast, the function does the same as without them: native code checks
   each value, and a build keeps the types only where Luau's compiler makes the same instructions with and without them. It
   does not for `0.5 * dt`, which it turns around for a number. Write `dt * 0.5`, and the function keeps its types.
@@ -204,7 +206,8 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
 
 - **Conditions.** `if (count && name)` checks each operand:
   `if count ~= 0 and count == count and count and name ~= "" and name then`. roblox-ts makes a value of the whole
-  expression first. `if (list.size())` is `if #list ~= 0 then`, and `!(a === b)` is `a ~= b`.
+  expression first. `if (list.size())` is `if #list ~= 0 then`, and `!(a === b)` is `a ~= b`. An `else`
+  that holds only an `if` is an `elseif`.
 - **`??` and `||`.** `count ?? 1` is `count or 1` where the type says that `count` can't be `false`. Where it can
   (`boolean`, `unknown`, a type parameter), it is `if flag == nil then true else flag`, and `flag or false` for
   `flag ?? false`. `name || "none"`, with its check for `""`, is one `if` expression too. roblox-ts uses a variable and an `if` statement.
@@ -236,7 +239,9 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
 
   An `async` function is declared first, `local function load(id) … end`, and then `local load = TS.async(load)`, so that
   it has its name too. Those in an object literal (`{ async load() {} }`) or an argument have none, and in a function or
-  file with more than about 90 of them they stay in the call, because each takes one more of Luau's 200 locals.
+  file with more than about 90 of them they stay in the call, because each takes one more of Luau's 200 locals. A linter
+  that reads the output, such as luau-lsp, warns of the second `local` (`LocalShadow`). It is there because functions that
+  use a constant are cheaper to make.
 - **Classes.** `new` has the parameters of the constructor instead of `...`, and `or self` only if the constructor
   returns a value. A constructor that nothing else can call, because the class is only used to make instances in its own
   file, is a part of `new`:

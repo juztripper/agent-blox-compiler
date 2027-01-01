@@ -19,6 +19,8 @@ return {
 				"3",
 				tostring(vector.one * 2),
 				tostring(vector.one * -4),
+				tostring(vector.one * 5),
+				tostring(vector.one * 1),
 			},
 		},
 	},
