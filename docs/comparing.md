@@ -1,6 +1,8 @@
 # Comparing with roblox-ts and JavaScript
 
-For people who change the compiler: does a program still do what it should? `just compare` compiles the programs in `tools/compare/programs` with roblox-ts and with this compiler, runs both in Lune,
+For people who change the compiler: does a program still do what it should?
+
+`just compare` compiles the programs in `tools/compare/programs` with roblox-ts and with this compiler, runs both in Lune,
 each with its own runtime library, and the JavaScript in Node. It prints what differs from the verdict above each program:
 
 ```ts

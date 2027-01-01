@@ -25,35 +25,36 @@ All of these are in `compilerOptions`.
 
 If you have `types` already, keep what is in it and add `"compiler-types"`. A Studio plugin has `["types/plugin", "compiler-types"]`.
 
-This is the finished file of a game that was made with `npm create roblox-ts`:
+This is the finished file of a game that was made with `npm create roblox-ts`. If you copy it, take your own other options over, such as an `include` or `jsx`. The last line is new: it keeps files beside `src`, such as an `eslint.config.ts`, out of the game.
 
 ```jsonc
 {
-	"compilerOptions": {
-		// required
-		"allowSyntheticDefaultImports": true,
-		"jsx": "react",
-		"jsxFactory": "React.createElement",
-		"jsxFragmentFactory": "React.Fragment",
-		"module": "preserve",
-		"moduleResolution": "bundler",
-		"noLib": true,
-		"resolveJsonModule": true,
-		"experimentalDecorators": true,
-		"forceConsistentCasingInFileNames": true,
-		"moduleDetection": "force",
-		"strict": true,
-		"target": "ESNext",
-		"typeRoots": ["node_modules/@rbxts"],
-		"types": ["types", "compiler-types"],
+  "compilerOptions": {
+    // required
+    "allowSyntheticDefaultImports": true,
+    "jsx": "react",
+    "jsxFactory": "React.createElement",
+    "jsxFragmentFactory": "React.Fragment",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "noLib": true,
+    "resolveJsonModule": true,
+    "experimentalDecorators": true,
+    "forceConsistentCasingInFileNames": true,
+    "moduleDetection": "force",
+    "strict": true,
+    "target": "ESNext",
+    "typeRoots": ["node_modules/@rbxts"],
+    "types": ["types", "compiler-types"],
 
-		// configurable
-		"rootDir": "src",
-		"outDir": "out",
-		"paths": { "*": ["./src/*"] },
-		"incremental": true,
-		"tsBuildInfoFile": "out/tsconfig.tsbuildinfo"
-	}
+    // configurable
+    "rootDir": "src",
+    "outDir": "out",
+    "paths": { "*": ["./src/*"] },
+    "incremental": true,
+    "tsBuildInfoFile": "out/tsconfig.tsbuildinfo"
+  },
+  "include": ["src"]
 }
 ```
 
@@ -79,6 +80,7 @@ TypeScript 7 finds some mistakes that TypeScript 5 did not. These are the usual 
 | TS2307, “Cannot find module”, for a path inside of a package | The `exports` in the package.json of that package don't have this path. Import one that they have. |
 | TS2304, “Cannot find name”, for a global of a package | Add the package to `types`. The name is its folder in `node_modules/@rbxts`. `"types": ["*"]` takes all of them, as TypeScript 5 did. |
 | TS5102 or TS5108, an option “has been removed” | Delete the option, or look into the table above. |
+| TS6059, a file “is not under 'rootDir'” | Add `"include": ["src"]` to the tsconfig, outside of `compilerOptions`. |
 | `tsconfig plugin "…" is not compiled into this toolchain` | The project uses a transformer. See the top of this page. |
 
 Is it something else, and the code worked before? Look for it in [all differences](differences.md). If it is not there, [tell us](https://github.com/juztripper/agent-blox-compiler/issues).
@@ -96,7 +98,7 @@ With version 7 the editor reports an error at each loop over a `Map` or a `Set` 
 ## The way back
 
 1. Commit what you have, and go back to your old branch: `git switch -`. Your old `tsconfig.json` and `package.json` are there. Run `npm install`.
-2. **Delete the folders `out` and `include`.** roblox-ts 3.0.0 calls the files in `include` `.lua`, and here they are `.luau`. With both, Rojo makes two runtime libraries out of them.
+2. **Delete the folders `out` and `include`.** In `include`, the files of roblox-ts 3.0.0 end in `.lua`, and the ones from here in `.luau`. If both stay there, your game has two runtime libraries.
 3. Build with roblox-ts.
 4. Did you write new code in the meantime? Some code is right only here. roblox-ts reports some of it, and some just does something else. Look for:
    - a `continue` inside a `switch`, which leaves only the `switch` there
