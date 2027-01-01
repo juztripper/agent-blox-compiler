@@ -68,8 +68,9 @@ pub fn transform_implicit_class_constructor(
 
     if get_extends_node(node).is_some() {
         has_dot_dot_dot = true;
+        let base = state.base_classes.get(&node).cloned().unwrap_or_else(globals::super_);
         statements.push(create::call_statement(create::call(
-            create::property(globals::super_(), CONSTRUCTOR),
+            create::property(base, CONSTRUCTOR),
             vec![globals::self_(), create::var_args()],
         )));
     }

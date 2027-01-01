@@ -26,31 +26,27 @@ local _self_3 = holder
 local _f6 = _self_3.fn
 local f6 = _f6 and useRecv(_self_3, 6)
 -- super calls by symbol
-local Sub
-do
-	local super = SelfBase
-	Sub = setmetatable({}, {
-		__tostring = function()
-			return "Sub"
-		end,
-		__index = super,
-	})
-	Sub.__index = Sub
-	function Sub.new(...)
-		local self = setmetatable({}, Sub)
-		self:constructor(...)
-		return self
-	end
-	function Sub:constructor(...)
-		super.constructor(self, ...)
-	end
-	function Sub:m(v)
-		return wrap(super.m(self, v))
-	end
-	function Sub:n(v)
-		local _n = super.n
-		return _n and _n(self, v, "injected", nil) or 0
-	end
+local Sub = setmetatable({}, {
+	__tostring = function()
+		return "Sub"
+	end,
+	__index = SelfBase,
+})
+Sub.__index = Sub
+function Sub.new(...)
+	local self = setmetatable({}, Sub)
+	self:constructor(...)
+	return self
+end
+function Sub:constructor(...)
+	SelfBase.constructor(self, ...)
+end
+function Sub:m(v)
+	return wrap(SelfBase.m(self, v))
+end
+function Sub:n(v)
+	local _n = SelfBase.n
+	return _n and _n(self, v, "injected", nil) or 0
 end
 return {
 	o1 = o1,

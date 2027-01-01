@@ -857,3 +857,11 @@ class Q{ l:number[]=[]; n=0; s; constructor(a:number,b=2){ for(const i of [a,b])
 
 //@ the constructor in new: returns and errors
 class Q{ a=1; b=this.a; constructor(v:number){ if(v>2)return; this.a=v } } print(new Q(2).a,new Q(5).a); class E{ a=1; b=this.a; constructor(v:number){ if(v>2)throw "big"; this.a=v } } print(new E(0).a); try{new E(5)}catch{print("caught")} class L{ static last?:L; a=1; constructor(reuse:boolean){ if(reuse&&L.last)return L.last; L.last=this } } const l=new L(false); print(new L(true)===l,new L(false)===l);
+
+//@ super by the name of the base class
+import {O} from "./other"; import * as ns from "./other"; class A{ constructor(readonly x=1){} m(){return this.x} static s(){return "s"} } class B extends A{ m(){return super.m()+1} n(){return [1,2].map(()=>super.m()).join(",")} static s(){return super.s()+"b"} } class P extends A{ constructor(A:number){super(A)} m(){return super.m()*2} } class L extends A{ m(){const A=5;return super.m()+A} } class I extends O{ m(){return super.m()+1} } class N extends ns.O{ m(){return super.m()+2} } let V:typeof A=A; class W extends V{ m(){return super.m()+3} } V=B; const K=B; class X extends K{ m(){return super["m"]()+4} } print(new B(3).m(),new B(3).n(),B.s(),new P(4).m(),new L(1).m(),new I().m(),new N().m(),new W().m(),new V().m(),new X().m());
+//@@ other
+export class O{ m(){return 100} }
+
+//@ super by the name of the base class: classes in classes
+class A{ m(){return 1} } class P{ m(){return 100} } class B extends A{ m(){ class In extends P{ k=super.m(); m(){return super.m()+1} } const E=class extends P{ m(){return super.m()+2} }; return super.m()+new In().m()+new In().k+new E().m() } } print(new B().m()); abstract class S<T>{ constructor(protected v:T){} m():T{return this.v} } class D extends S<number>{ m(){return super.m()*2} } print(new D(4).m());

@@ -17,7 +17,7 @@ use rbxts_luau::{
     AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, MapField, MethodDeclaration, Stmt, create,
     globals,
 };
-use tsrs_ast::{Kind, ModifierFlags, Node, SymbolFlags};
+use tsrs_ast::{Kind, ModifierFlags, Node, Symbol, SymbolFlags};
 use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, as_any_identifier, temp_id};
@@ -38,8 +38,8 @@ use crate::shared::diagnostics::errors;
 use crate::util::find_constructor::find_constructor;
 use crate::util::get_instance_fields::get_instance_fields;
 use crate::util::pointer::Pointer;
-use crate::util::private_functions::{find_private_functions, is_constructor_unseen};
-use crate::util::symbols::get_extends_node;
+use crate::util::private_functions::{find_private_functions, is_constructor_unseen, is_property_name};
+use crate::util::symbols::{get_extends_node, is_symbol_mutable};
 use crate::util::traversal::has_syntactic_modifier;
 use crate::util::types::get_error_type;
 use crate::util::validate_method_assignment::validate_method_assignment;
@@ -58,6 +58,23 @@ pub struct TransformedClass {
 /// `function() return "name" end`
 fn create_name_function(name: &str) -> Expr {
     create::function(Vec::new(), false, vec![create::return_stmt(create::string(name))])
+}
+
+/// rbxts-rs: whether `base`, which is `written` in the output, is the same variable with the same value everywhere in
+/// `class`. Then `super.move()` is `Animal.move(self)`, and the class needs no `local super = Animal` and no block for it.
+fn is_constant_in_class(state: &mut TransformState<'_>, class: P<Node>, base: P<Node>, written: &Expr) -> bool {
+    fn is_hidden(state: &mut TransformState<'_>, symbol: P<Symbol>, name: P<Node>, node: P<Node>) -> bool {
+        let is_same_text = node.kind() == Kind::Identifier && node.text() == name.text();
+        is_same_text && !is_property_name(node) && state.checker.get_symbol_at_location_exported(node) != Some(symbol)
+            || node.for_each_child(&mut |child| is_hidden(state, symbol, name, child))
+    }
+    if base.kind() != Kind::Identifier || !matches!(written, Expr::Identifier(_) | Expr::TemporaryIdentifier(_)) {
+        return false;
+    }
+    let Some(symbol) = state.checker.get_symbol_at_location_exported(base) else { return false };
+    symbol.flags().intersects(SymbolFlags::Class | SymbolFlags::BlockScopedVariable | SymbolFlags::Alias)
+        && !is_symbol_mutable(state, symbol)
+        && !is_hidden(state, symbol, base, class)
 }
 
 /// `createBoilerplate`: the class table and its metatable. (`Class.new` is `create_new_function`.)
@@ -90,9 +107,14 @@ fn create_boilerplate(
             let extends_expression = extends_node.expression().expect("an extends clause has an expression");
             let extends_exp = transform_expression(state, &mut extends_exp_prereqs, extends_expression);
             statements.extend(extends_exp_prereqs.statements);
-            let super_id = create::any_id("super");
-            statements.push(create::local(super_id.clone(), Some(extends_exp)));
-            metatable_fields.push((globals::strings::__index(), super_id.into()));
+            if is_constant_in_class(state, node, extends_expression, &extends_exp) {
+                state.base_classes.insert(node, extends_exp.clone());
+                metatable_fields.push((globals::strings::__index(), extends_exp));
+            } else {
+                let super_id = create::any_id("super");
+                statements.push(create::local(super_id.clone(), Some(extends_exp)));
+                metatable_fields.push((globals::strings::__index(), super_id.into()));
+            }
         }
 
         let metatable = create::call(globals::setmetatable(), vec![create::map([]), create::map(metatable_fields)]);

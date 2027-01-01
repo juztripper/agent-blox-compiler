@@ -196,32 +196,28 @@ local function inConstructor()
 	function Base:constructor(size)
 		self.size = size
 	end
-	local Box
-	do
-		local super = Base
-		Box = setmetatable({}, {
-			__tostring = function()
-				return "Box"
-			end,
-			__index = super,
-		})
-		Box.__index = Box
-		function Box.new(size)
-			local self = setmetatable({}, Box)
-			self:constructor(size)
-			return self
+	local Box = setmetatable({}, {
+		__tostring = function()
+			return "Box"
+		end,
+		__index = Base,
+	})
+	Box.__index = Box
+	function Box.new(size)
+		local self = setmetatable({}, Box)
+		self:constructor(size)
+		return self
+	end
+	function Box:constructor(size)
+		local function double()
+			return size * 2
 		end
-		function Box:constructor(size)
-			local function double()
-				return size * 2
-			end
-			super.constructor(self, double())
-			self.area = self.size * self.size
-			local function describe(area)
-				return `{size} {area}`
-			end
-			table.insert(log, describe(self.area))
+		Base.constructor(self, double())
+		self.area = self.size * self.size
+		local function describe(area)
+			return `{size} {area}`
 		end
+		table.insert(log, describe(self.area))
 	end
 	Box.new(3)
 	return log

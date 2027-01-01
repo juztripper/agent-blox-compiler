@@ -178,8 +178,10 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   end
   ```
 
-  A class is one `local Class = setmetatable(…)`, without a block around it, unless something in it needs a local, such as
-  `super`. The comments of its members are in the output, as those of statements are.
+  `super.move()` is `Animal.move(self)`, where roblox-ts has a `local super = Animal`. That is still there where `Animal`
+  means something else in the class, can change (`let`) or is read from a module (`animals.Animal`). A class is one
+  `local Class = setmetatable(…)`, without a block around it, unless something in it needs a local. The comments of its
+  members are in the output, as those of statements are.
 - **Enums.** One with known values is one table: `setmetatable({ Red = 0 }, { __index = { [0] = "Red" } })`.
 - **Parentheses** are where Luau needs them, not wherever the TypeScript has them: `part:FindFirstChild("A"):Destroy()`.
   Those around a call that make one value of several stay.

@@ -53,12 +53,11 @@ _class_1.x = 1
 takesClass(_class_1)
 local _class_2
 do
-	local super = Named
 	local Local = setmetatable({}, {
 		__tostring = function()
 			return "Local"
 		end,
-		__index = super,
+		__index = Named,
 	})
 	Local.__index = Local
 	function Local.new(...)
@@ -67,7 +66,7 @@ do
 		return self
 	end
 	function Local:constructor(...)
-		super.constructor(self, ...)
+		Named.constructor(self, ...)
 	end
 	Local.y = Local
 	_class_2 = Local

@@ -34,12 +34,11 @@ function Base:count()
 	return 1
 end
 do
-	local super = Base
 	Derived = setmetatable({}, {
 		__tostring = function()
 			return "Derived"
 		end,
-		__index = super,
+		__index = Base,
 	})
 	Derived.__index = Derived
 	function Derived.new(id, tag)
@@ -54,25 +53,24 @@ do
 	end
 	function Derived:constructor(id, tag)
 		print("before super")
-		super.constructor(self, id)
+		Base.constructor(self, id)
 		self.tag = tag
 		self.extra = 1
 		print("after super", self.extra)
 	end
 	function Derived:greet(greeting)
-		return super.greet(self, greeting) .. "!"
+		return Base.greet(self, greeting) .. "!"
 	end
 	function Derived:count()
-		return super.count(self) + 1
+		return Base.count(self) + 1
 	end
 end
 do
-	local super = Derived
 	ImplicitDerived = setmetatable({}, {
 		__tostring = function()
 			return "ImplicitDerived"
 		end,
-		__index = super,
+		__index = Derived,
 	})
 	ImplicitDerived.__index = ImplicitDerived
 	function ImplicitDerived.new(...)
@@ -87,17 +85,16 @@ do
 		return self
 	end
 	function ImplicitDerived:constructor(...)
-		super.constructor(self, ...)
+		Derived.constructor(self, ...)
 		self.more = "x"
 	end
 end
 do
-	local super = Base
 	EmptyDerived = setmetatable({}, {
 		__tostring = function()
 			return "EmptyDerived"
 		end,
-		__index = super,
+		__index = Base,
 	})
 	EmptyDerived.__index = EmptyDerived
 	function EmptyDerived.new(...)
@@ -106,20 +103,19 @@ do
 		return self
 	end
 	function EmptyDerived:constructor(...)
-		super.constructor(self, ...)
+		Base.constructor(self, ...)
 	end
 end
 do
-	local super = Base
 	AbstractDerived = setmetatable({}, {
 		__tostring = function()
 			return "AbstractDerived"
 		end,
-		__index = super,
+		__index = Base,
 	})
 	AbstractDerived.__index = AbstractDerived
 	function AbstractDerived:constructor(...)
-		super.constructor(self, ...)
+		Base.constructor(self, ...)
 	end
 end
 local function getBase()
@@ -160,12 +156,11 @@ do
 	end
 end
 do
-	local super = Base
 	SuperIndexed = setmetatable({}, {
 		__tostring = function()
 			return "SuperIndexed"
 		end,
-		__index = super,
+		__index = Base,
 	})
 	SuperIndexed.__index = SuperIndexed
 	function SuperIndexed.new(...)
@@ -174,20 +169,19 @@ do
 		return self
 	end
 	function SuperIndexed:constructor(...)
-		super.constructor(self, ...)
+		Base.constructor(self, ...)
 	end
 	function SuperIndexed:greet(greeting)
 		-- comment before the super call
-		return super.greet(self, greeting)
+		return Base.greet(self, greeting)
 	end
 end
 do
-	local super = Base
 	NestedSuper = setmetatable({}, {
 		__tostring = function()
 			return "NestedSuper"
 		end,
-		__index = super,
+		__index = Base,
 	})
 	NestedSuper.__index = NestedSuper
 	function NestedSuper.new(flag)
@@ -204,25 +198,24 @@ do
 			self.field = "field"
 		end
 		if flag then
-			super.constructor(self, 1)
+			Base.constructor(self, 1)
 			_initialize()
 		else
-			super.constructor(self, 2)
+			Base.constructor(self, 2)
 			_initialize()
 		end
 		print(self.field)
 	end
 	function NestedSuper:make()
-		return super.create(5)
+		return Base.create(5)
 	end
 end
 do
-	local super = Base
 	SuperNotFirst = setmetatable({}, {
 		__tostring = function()
 			return "SuperNotFirst"
 		end,
-		__index = super,
+		__index = Base,
 	})
 	SuperNotFirst.__index = SuperNotFirst
 	function SuperNotFirst.new(label)
@@ -236,37 +229,32 @@ do
 	end
 	function SuperNotFirst:constructor(label)
 		local id = 3
-		super.constructor(self, id)
+		Base.constructor(self, id)
 		self.label = label
 	end
 end
-local _class
-do
-	local super = Base
-	_class = setmetatable({}, {
-		__tostring = function()
-			return "Anonymous"
-		end,
-		__index = super,
-	})
-	_class.__index = _class
-	function _class.new(...)
-		local self = setmetatable({}, _class)
-		self:constructor(...)
-		return self
-	end
-	function _class:constructor(...)
-		super.constructor(self, ...)
-	end
+local _class = setmetatable({}, {
+	__tostring = function()
+		return "Anonymous"
+	end,
+	__index = Base,
+})
+_class.__index = _class
+function _class.new(...)
+	local self = setmetatable({}, _class)
+	self:constructor(...)
+	return self
+end
+function _class:constructor(...)
+	Base.constructor(self, ...)
 end
 local BaseExpression = _class
 do
-	local super = BaseExpression
 	FromExpression = setmetatable({}, {
 		__tostring = function()
 			return "FromExpression"
 		end,
-		__index = super,
+		__index = BaseExpression,
 	})
 	FromExpression.__index = FromExpression
 	function FromExpression.new(...)
@@ -275,35 +263,30 @@ do
 		return self
 	end
 	function FromExpression:constructor(...)
-		super.constructor(self, ...)
+		BaseExpression.constructor(self, ...)
 	end
 end
-local NamedDefaultClass
-do
-	local super = Base
-	NamedDefaultClass = setmetatable({}, {
-		__tostring = function()
-			return "NamedDefaultClass"
-		end,
-		__index = super,
-	})
-	NamedDefaultClass.__index = NamedDefaultClass
-	function NamedDefaultClass.new()
-		local self = setmetatable({}, NamedDefaultClass)
-		self:constructor()
-		return self
-	end
-	function NamedDefaultClass:constructor()
-		super.constructor(self, 4)
-	end
+local NamedDefaultClass = setmetatable({}, {
+	__tostring = function()
+		return "NamedDefaultClass"
+	end,
+	__index = Base,
+})
+NamedDefaultClass.__index = NamedDefaultClass
+function NamedDefaultClass.new()
+	local self = setmetatable({}, NamedDefaultClass)
+	self:constructor()
+	return self
+end
+function NamedDefaultClass:constructor()
+	Base.constructor(self, 4)
 end
 do
-	local super = Base
 	SuperMiddle = setmetatable({}, {
 		__tostring = function()
 			return "SuperMiddle"
 		end,
-		__index = super,
+		__index = Base,
 	})
 	SuperMiddle.__index = SuperMiddle
 	function SuperMiddle.new()
@@ -317,7 +300,7 @@ do
 	end
 	function SuperMiddle:constructor()
 		-- before super
-		super.constructor(self, 1)
+		Base.constructor(self, 1)
 		self.q = 1
 		-- set up
 		print("x")

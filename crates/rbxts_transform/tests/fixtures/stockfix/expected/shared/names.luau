@@ -166,28 +166,24 @@ function _repeat:next()
 end
 _repeat["nil"] = 1
 local function classes()
-	local _type_1
-	do
-		local super = _repeat
-		_type_1 = setmetatable({}, {
-			__tostring = function()
-				return "type"
-			end,
-			__index = super,
-		})
-		_type_1.__index = _type_1
-		function _type_1.new(...)
-			local self = setmetatable({
-				["end"] = nil,
-				["$id"] = nil,
-				type = nil,
-			}, _type_1)
-			self:constructor(...)
-			return self
-		end
-		function _type_1:constructor(...)
-			super.constructor(self, ...)
-		end
+	local _type_1 = setmetatable({}, {
+		__tostring = function()
+			return "type"
+		end,
+		__index = _repeat,
+	})
+	_type_1.__index = _type_1
+	function _type_1.new(...)
+		local self = setmetatable({
+			["end"] = nil,
+			["$id"] = nil,
+			type = nil,
+		}, _type_1)
+		self:constructor(...)
+		return self
+	end
+	function _type_1:constructor(...)
+		_repeat.constructor(self, ...)
 	end
 	local made
 	do

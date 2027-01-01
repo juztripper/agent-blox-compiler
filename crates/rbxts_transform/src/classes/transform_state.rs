@@ -78,6 +78,8 @@ pub struct TransformState<'a> {
     pub has_export_from: bool,
     /// `classIdentifierMap`: the identifier each class is known by inside its own body.
     pub class_identifier_map: FxHashMap<P<Node>, AnyIdentifier>,
+    /// rbxts-rs: the base class of each class that has no `local super` for it.
+    pub base_classes: FxHashMap<P<Node>, Expr>,
     /// `tryUsesStack`: the exits of the enclosing try statements, innermost last.
     pub try_uses_stack: Vec<TryUses>,
     /// rbxts-rs: the try statements whose block only ends by returning, so its function returns just the value
@@ -167,6 +169,7 @@ impl<'a> TransformState<'a> {
             has_export_equals: false,
             has_export_from: false,
             class_identifier_map: FxHashMap::default(),
+            base_classes: FxHashMap::default(),
             try_uses_stack: Vec::new(),
             untagged_tries: FxHashSet::default(),
             yield_ids: Vec::new(),

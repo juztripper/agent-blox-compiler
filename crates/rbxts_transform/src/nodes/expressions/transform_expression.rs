@@ -120,7 +120,7 @@ pub fn transform_expression(state: &mut TransformState<'_>, prereqs: &mut Prereq
         Kind::PropertyAccessExpression => transform_property_access_expression(state, prereqs, node),
         Kind::SpreadElement => transform_spread_element(state, prereqs, node),
         Kind::StringLiteral => transform_string_literal(state, node),
-        Kind::SuperKeyword => transform_super_keyword(),
+        Kind::SuperKeyword => transform_super_keyword(state, node),
         Kind::TaggedTemplateExpression => transform_tagged_template_expression(state, prereqs, node),
         Kind::TemplateExpression => transform_template_expression(state, prereqs, node),
         Kind::ThisKeyword => transform_this_expression(state, node),

@@ -125,29 +125,25 @@ function Base:constructor(size)
 	self.size = size
 	self.list = { 1 }
 end
-local Derived
-do
-	local super = Base
-	Derived = setmetatable({}, {
-		__tostring = function()
-			return "Derived"
-		end,
-		__index = super,
-	})
-	Derived.__index = Derived
-	function Derived.new(...)
-		local self = setmetatable({
-			size = nil,
-			list = nil,
-			own = nil,
-		}, Derived)
-		self:constructor(...)
-		return self
-	end
-	function Derived:constructor(...)
-		super.constructor(self, ...)
-		self.own = self.size + #self.list
-	end
+local Derived = setmetatable({}, {
+	__tostring = function()
+		return "Derived"
+	end,
+	__index = Base,
+})
+Derived.__index = Derived
+function Derived.new(...)
+	local self = setmetatable({
+		size = nil,
+		list = nil,
+		own = nil,
+	}, Derived)
+	self:constructor(...)
+	return self
+end
+function Derived:constructor(...)
+	Base.constructor(self, ...)
+	self.own = self.size + #self.list
 end
 local Passed = setmetatable({}, {
 	__tostring = function()
@@ -186,24 +182,20 @@ do
 	end
 end
 local function subclasses()
-	local Loud
-	do
-		local super = Signal
-		Loud = setmetatable({}, {
-			__tostring = function()
-				return "Loud"
-			end,
-			__index = super,
-		})
-		Loud.__index = Loud
-		function Loud.new()
-			local self = setmetatable({}, Loud)
-			self:constructor()
-			return self
-		end
-		function Loud:constructor()
-			super.constructor(self, "loud")
-		end
+	local Loud = setmetatable({}, {
+		__tostring = function()
+			return "Loud"
+		end,
+		__index = Signal,
+	})
+	Loud.__index = Loud
+	function Loud.new()
+		local self = setmetatable({}, Loud)
+		self:constructor()
+		return self
+	end
+	function Loud:constructor()
+		Signal.constructor(self, "loud")
 	end
 	return { Derived.new(2).own, Base.new(3).size, DerivedFromValue.new(4).size, Loud.new().name, Signal.new("quiet").name }
 end
