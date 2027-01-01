@@ -101,7 +101,7 @@ TypeScript 7 finds some mistakes that TypeScript 5 did not. These are the usual 
 | TS5102 or TS5108, an option “has been removed” | Delete the option, or look into the table above. |
 | TS6059, a file “is not under 'rootDir'” | Add `"include": ["src"]` to the tsconfig, outside of `compilerOptions`. |
 | `"module" must be commonjs` | This comes from roblox-ts, which still runs. See [step 3](#3-install-it-and-build). |
-| `Invalid "tsconfig.json" configuration!` with `"module" must be "preserve"` | This comes from here. [Step 2](#2-change-tsconfigjson) is what you need. The link under it leads to the page of roblox-ts, which says the opposite. |
+| `Invalid "tsconfig.json" configuration!` with `"module" must be "preserve"` | This comes from here. [Step 2](#2-change-tsconfigjson) is what you need. |
 | `tsconfig plugin "…" is not compiled into this toolchain` | The project uses a transformer. See the top of this page. |
 
 Is it something else, and the code worked before? Look for it in [all differences](differences.md). If it is not there, [tell us](https://github.com/juztripper/agent-blox-compiler/issues).

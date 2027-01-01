@@ -17,3 +17,13 @@ for (const [key, value] of map.entries()) print(key, value);
 print(set.values(), map.toString());
 list.length = 0;
 print(list?.length);
+interface Item {
+	price: number;
+	name: string;
+}
+declare const items: Array<Item>;
+items.sort((a, b) => a.price - b.price);
+items.sort(function (first, second) {
+	return second.price - first.price;
+});
+items.sort((a, b) => math.sign(a.price - b.price));

@@ -20,6 +20,9 @@ use crate::rojo::{NetworkType, ROJO_DEFAULT_NAME, RbxPath, RojoError, RojoResolv
 
 const NODE_MODULES: &str = "node_modules";
 const RBXTS_SCOPE: &str = "@rbxts";
+/// roblox-ts links its own page here, which asks for the opposite of what TypeScript 7 needs.
+const TSCONFIG_PAGE: &str =
+    "https://github.com/juztripper/agent-blox-compiler/blob/main/docs/upgrading.md#2-change-tsconfigjson";
 
 /// How the output is deployed: a game (absolute imports from services), a model, or a package (relative imports, the
 /// runtime passed in by the consumer).
@@ -705,9 +708,7 @@ pub fn validate_compiler_options(opts: &CompilerOptions, project_path: &str) -> 
         return Ok(());
     }
     let list: String = errors.iter().map(|e| format!("- {e}\n")).collect();
-    Err(ProjectError::new(format!(
-        "Invalid \"tsconfig.json\" configuration!\nhttps://roblox-ts.com/docs/quick-start#project-folder-setup\n{list}"
-    )))
+    Err(ProjectError::new(format!("Invalid \"tsconfig.json\" configuration!\n{TSCONFIG_PAGE}\n{list}")))
 }
 
 // ---------------------------------------------------------------------------------------------------------------

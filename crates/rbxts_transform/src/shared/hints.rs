@@ -305,29 +305,37 @@ fn with_hint(checker: &mut Checker, options: P<CompilerOptions>, diagnostic: P<D
     let file = diagnostic.file()?;
     let (pos, end) = (diagnostic.pos()?, diagnostic.end()?);
     let code = diagnostic.code();
-    if !matches!(
-        code,
-        2304 | 2307
-            | 2339
-            | 2345
-            | 2349
-            | 2362
-            | 2363
-            | 2365
-            | 2550
-            | 2551
-            | 2552
-            | 2580
-            | 2583
-            | 2584
-            | 2591
-            | 2693
-            | 18046
-    ) {
+    // "Did you forget to use 'await'?" It says so only where that would be right.
+    let missing_await = diagnostic.related_information().iter().copied().find(|related| related.code() == 2773);
+    if missing_await.is_none()
+        && !matches!(
+            code,
+            2304 | 2307
+                | 2339
+                | 2345
+                | 2349
+                | 2362
+                | 2363
+                | 2365
+                | 2550
+                | 2551
+                | 2552
+                | 2580
+                | 2583
+                | 2584
+                | 2591
+                | 2693
+                | 18046
+        )
+    {
         return None;
     }
     let node = node_at(file, pos, end)?;
-    let hint = Hints { checker, options, has_guess: code == 2551, node }.find(code);
+    let mut hints = Hints { checker, options, has_guess: code == 2551, node };
+    let hint = match missing_await {
+        Some(at) => Some(hints.missing_await(at.pos().zip(at.end()).and_then(|(pos, end)| node_at(file, pos, end)))),
+        None => hints.find(code),
+    };
     let message = diagnostic.localize();
     // "Do you need to change your target library? …", "Do you need to install type definitions for node? …"
     let advice = message.find(" Do you need to ").filter(|_| matches!(code, 2550 | 2580 | 2583 | 2584 | 2591));
@@ -658,15 +666,39 @@ impl Hints<'_> {
             "sort" if self.checker.is_array_like_type_exported(receiver) => {
                 let signature = *self.checker.get_signatures_of_type_exported(argument, SignatureKind::Call).first()?;
                 let returned = self.checker.get_return_type_of_signature_exported(signature);
-                returned
-                    .flags()
-                    .intersects(TypeFlags::NumberLike)
-                    .then(|| "Return whether `a` comes first: `(a, b) => a < b`.".to_owned())
+                let is_number = returned.flags().intersects(TypeFlags::NumberLike)
+                    || self.is_union_of(returned, TypeFlags::NumberLike);
+                is_number.then(|| {
+                    let order = compared_by_difference(self.node).unwrap_or_else(|| "(a, b) => a < b".to_owned());
+                    format!("Return whether `a` comes first: `{order}`.")
+                })
             }
             "match" | "find" | "gsub" | "gmatch" if self.node.kind() == Kind::RegularExpressionLiteral => {
                 Some("Use a Luau string pattern, such as `\"%d+\"`.".to_owned())
             }
             _ => None,
+        }
+    }
+
+    /// TypeScript misses an `await` at `node`: at the promise, at the name that is read from it, or at the whole calculation.
+    fn missing_await(&mut self, node: Option<P<Node>>) -> String {
+        let awaited = node.and_then(|node| match node.parent() {
+            Some(parent) if parent.kind() == Kind::PropertyAccessExpression && parent.name() == Some(node) => {
+                Some(format!("(await {}).{}", source_text(parent.expression()?)?, node.text()))
+            }
+            _ if node.kind() == Kind::BinaryExpression => {
+                let binary = node.as_binary_expression();
+                let promise = [binary.left, binary.right()].into_iter().find(|&operand| {
+                    let t = self.checker.get_type_at_location(operand);
+                    self.type_name(t) == "Promise"
+                });
+                Some(format!("await {}", source_text(promise?)?))
+            }
+            _ => Some(format!("await {}", source_text(node)?)),
+        });
+        match awaited {
+            Some(awaited) => format!("Write `{awaited}`, in an `async` function."),
+            None => "Write `await` before what gives a promise, in an `async` function.".to_owned(),
         }
     }
 
@@ -693,6 +725,34 @@ impl Hints<'_> {
     fn interface_has(&mut self, interface: &str, name: &str) -> bool {
         self.global_interface(interface).is_some_and(|t| self.checker.get_property_of_type_exported(t, name).is_some())
     }
+}
+
+/// `(a, b) => a.price < b.price` for `(a, b) => a.price - b.price`, which is how JavaScript sorts.
+fn compared_by_difference(function: P<Node>) -> Option<String> {
+    if !matches!(function.kind(), Kind::ArrowFunction | Kind::FunctionExpression) {
+        return None;
+    }
+    let body = function.body()?;
+    let mut value = match body.kind() {
+        Kind::Block => match body.statements() {
+            [only] if only.kind() == Kind::ReturnStatement => only.expression()?,
+            _ => return None,
+        },
+        _ => body,
+    };
+    while value.kind() == Kind::ParenthesizedExpression {
+        value = value.expression()?;
+    }
+    if value.kind() != Kind::BinaryExpression {
+        return None;
+    }
+    let binary = value.as_binary_expression();
+    if binary.operator_token.kind() != Kind::MinusToken {
+        return None;
+    }
+    let [a, b] = function.parameters() else { return None };
+    let (a, b) = (source_text(*a)?, source_text(*b)?);
+    Some(format!("({a}, {b}) => {} < {}", source_text(binary.left)?, source_text(binary.right())?))
 }
 
 /// Where an import would look in the project: next to its file, or through `paths` of the tsconfig, `/`-separated.

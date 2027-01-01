@@ -5,7 +5,7 @@
  "overrides": {},
  "projects": [],
  "error": [
-  "Invalid \"tsconfig.json\" configuration!\nhttps://roblox-ts.com/docs/quick-start#project-folder-setup\n- \"noLib\" must be true\n- \"strict\" must be true\n- \"module\" must be \"preserve\", and \"moduleResolution\" must be \"bundler\"\n- \"typeRoots\" must contain a node_modules/@rbxts directory, such as {root}\\invalid-options\\node_modules\\@rbxts\n- \"typeRoots\" lead to no folder. Install the project's packages (npm install), so that there is {root}\\invalid-options\\types\n- \"outDir\" must be defined\n"
+  "Invalid \"tsconfig.json\" configuration!\nhttps://github.com/juztripper/agent-blox-compiler/blob/main/docs/upgrading.md#2-change-tsconfigjson\n- \"noLib\" must be true\n- \"strict\" must be true\n- \"module\" must be \"preserve\", and \"moduleResolution\" must be \"bundler\"\n- \"typeRoots\" must contain a node_modules/@rbxts directory, such as {root}\\invalid-options\\node_modules\\@rbxts\n- \"typeRoots\" lead to no folder. Install the project's packages (npm install), so that there is {root}\\invalid-options\\types\n- \"outDir\" must be defined\n"
  ],
  "graphWarnings": []
 }

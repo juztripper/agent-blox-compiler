@@ -56,6 +56,7 @@ Both roblox-ts and rbxts-rs 0.3.1 built these, and then the game did something e
 ### Errors
 
 - TypeScript's errors about what Roblox does not have say what to write: `.length`, `setTimeout`, `Math`, `JSON` and many more.
+- A forgotten `await` and a list that is sorted as in JavaScript get the line that is right, with your own names.
 - A type error in one file no longer hides what roblox-ts does not support in another file. In the same file it still does.
 - A file that Luau can't load is an error of the build, for example one with more than 200 local variables. Before, it failed in
   the game.

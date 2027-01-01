@@ -99,3 +99,15 @@ try {
 const bound = (...args: Array<number>) => math.max(...args);
 print(bound(1), {} as object);
 print(new UDim2().sub(new UDim2()), frame.mul(frame), vector.create(1, 2, 3).mul(2));
+interface Item {
+	price: number;
+	name: string;
+}
+declare const items: Array<Item>;
+items.sort((a, b) => a.price < b.price);
+declare function load(): Promise<number>;
+declare function open(name: string): Promise<{ gold: number }>;
+export async function remembered() {
+	const gold: number = await load();
+	print(math.abs(await load()), (await open("bob")).gold, (await load()) + gold);
+}

@@ -1,5 +1,5 @@
 // Is the compiler template (templates/compiler) up to date? It builds the version in Cargo.toml with our Rust version, and
-// every page names that Rust version too. Run by crates/rbxts_cli/tests/launcher.rs, and by itself: node tools/test-launcher.mjs
+// every page names that Rust version too. Run by crates/rbxts_cli/tests/template.rs, and by itself: node tools/test-template.mjs
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

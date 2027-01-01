@@ -101,7 +101,7 @@ fn tsconfig_errors_have_a_place() {
 fn module_options_of_roblox_ts() {
     let Some(project) = Project::new("module") else { return };
     let invalid = "error TS roblox-ts: Invalid \"tsconfig.json\" configuration!\n\
-                   https://roblox-ts.com/docs/quick-start#project-folder-setup\n\
+                   https://github.com/juztripper/agent-blox-compiler/blob/main/docs/upgrading.md#2-change-tsconfigjson\n\
                    - \"module\" must be \"preserve\", and \"moduleResolution\" must be \"bundler\"\n";
     project.replace("tsconfig.json", "\"preserve\"", "\"commonjs\"");
     project.fails(&[], invalid);
@@ -136,7 +136,7 @@ fn missing_compiler_types() {
     project.fails(
         &[],
         "error TS roblox-ts: Invalid \"tsconfig.json\" configuration!\n\
-         https://roblox-ts.com/docs/quick-start#project-folder-setup\n\
+         https://github.com/juztripper/agent-blox-compiler/blob/main/docs/upgrading.md#2-change-tsconfigjson\n\
          - \"typeRoots\" lead to no folder. Install the project's packages (npm install), so that there is \
          <dir>/other/node_modules/@rbxts\n",
     );

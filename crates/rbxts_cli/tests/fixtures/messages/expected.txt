@@ -54,6 +54,16 @@ src/collections.ts(18,6): error TS2339: Property 'length' does not exist on type
   Suggestion: Write `list.size()`.
 src/collections.ts(19,13): error TS2339: Property 'length' does not exist on type 'number[]'.
   Suggestion: Write `list.size()`.
+src/collections.ts(25,12): error TS2345: Argument of type '(a: Item, b: Item) => number' is not assignable to parameter of type '(a: Item, b: Item) => boolean'.
+  Type 'number' is not assignable to type 'boolean'.
+  Suggestion: Return whether `a` comes first: `(a, b) => a.price < b.price`.
+src/collections.ts(26,12): error TS2345: Argument of type '(first: Item, second: Item) => number' is not assignable to parameter of type '(a: Item, b: Item) => boolean'.
+  Type 'number' is not assignable to type 'boolean'.
+  Suggestion: Return whether `a` comes first: `(first, second) => second.price < first.price`.
+src/collections.ts(29,12): error TS2345: Argument of type '(a: Item, b: Item) => -1 | 0 | 1' is not assignable to parameter of type '(a: Item, b: Item) => boolean'.
+  Type 'number' is not assignable to type 'boolean'.
+    Type 'number' is not assignable to type 'boolean'.
+  Suggestion: Return whether `a` comes first: `(a, b) => a < b`.
 src/globals.ts(3,1): error TS2584: Cannot find name 'console'.
   Suggestion: Write `print(...)`.
 src/globals.ts(4,1): error TS2584: Cannot find name 'console'.
@@ -218,6 +228,30 @@ src/paths.ts(5,31): error TS2307: Cannot find module 'features/inventory' or its
   Suggestion: There is no such file in the project.
 src/paths.ts(6,32): error TS2307: Cannot find module '~/entirely-different' or its corresponding type declarations.
   Suggestion: There is no such file in the project.
+src/promises.ts(4,17): error TS2345: Argument of type 'Promise<number>' is not assignable to parameter of type 'number'.
+  Suggestion: Write `await load()`, in an `async` function.
+src/promises.ts(5,8): error TS2322: Type 'Promise<number>' is not assignable to type 'number'.
+src/promises.ts(6,20): error TS2339: Property 'gold' does not exist on type 'Promise<{ gold: number; }>'.
+  Suggestion: Write `(await open("bob")).gold`, in an `async` function.
+src/promises.ts(6,26): error TS2365: Operator '+' cannot be applied to types 'Promise<number>' and '1'.
+  Suggestion: Write `await load()`, in an `async` function.
+src/promises.ts(6,42): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `await load()`, in an `async` function.
+src/promises.ts(8,6): error TS2365: Operator '>' cannot be applied to types 'Promise<number>' and 'number'.
+  Suggestion: Write `await load()`, in an `async` function.
+src/promises.ts(8,32): error TS2339: Property 'gold' does not exist on type 'Promise<{ gold: number; }>'.
+  Suggestion: Write `(await save).gold`, in an `async` function.
+src/promises.ts(9,6): error TS2365: Operator '<' cannot be applied to types 'number' and 'Promise<number>'.
+  Suggestion: Write `await load()`, in an `async` function.
+src/promises.ts(9,27): error TS2365: Operator '+' cannot be applied to types '1' and 'Promise<number>'.
+  Suggestion: Write `await load()`, in an `async` function.
+src/promises.ts(9,39): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `await load()`, in an `async` function.
+src/promises.ts(9,48): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+  Suggestion: Write `await load()`, in an `async` function.
+src/promises.ts(10,17): error TS2345: Argument of type 'Promise<{ gold: number; }>' is not assignable to parameter of type 'number'.
+src/promises.ts(13,15): error TS2339: Property 'length' does not exist on type 'Promise<number>'.
+src/promises.ts(13,32): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
 src/refused.tsx(9,7): error TS roblox-ts: `typeof` operator is not supported!
 Suggestion: Use `typeIs(value, "string")` instead.
 src/refused.tsx(9,47): error TS roblox-ts: `typeof` operator is not supported!
