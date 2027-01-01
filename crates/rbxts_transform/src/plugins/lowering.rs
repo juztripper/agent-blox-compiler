@@ -400,7 +400,7 @@ fn lower_permuted(
         .iter()
         .map(|&i| {
             let (index, value) = pairs[i as usize].take().expect("checked to be a permutation");
-            MapField { index, value }
+            MapField { comments: Vec::new(), index, value }
         })
         .collect::<Vec<_>>();
     Ok(Expr::Map(fields))

@@ -11,9 +11,9 @@ local Base = setmetatable({}, {
 })
 Base.__index = Base
 function Base.new(...)
-	local self = setmetatable({}, Base)
-	self:constructor(...)
-	return self
+	return setmetatable({
+		size = count(...),
+	}, Base)
 end
 function Base:constructor(...)
 	self.size = count(...)
@@ -21,27 +21,23 @@ end
 function Base:add(...)
 	return self.size + count(...)
 end
-local Derived
-do
-	local super = Base
-	Derived = setmetatable({}, {
-		__tostring = function()
-			return "Derived"
-		end,
-		__index = super,
-	})
-	Derived.__index = Derived
-	function Derived.new(first, ...)
-		local self = setmetatable({}, Derived)
-		self:constructor(first, ...)
-		return self
-	end
-	function Derived:constructor(first, ...)
-		super.constructor(self, ...)
-	end
-	function Derived:add(...)
-		return super.add(self, ...) + 100
-	end
+local Derived = setmetatable({}, {
+	__tostring = function()
+		return "Derived"
+	end,
+	__index = Base,
+})
+Derived.__index = Derived
+function Derived.new(first, ...)
+	local self = setmetatable({}, Derived)
+	self:constructor(first, ...)
+	return self
+end
+function Derived:constructor(first, ...)
+	Base.constructor(self, ...)
+end
+function Derived:add(...)
+	return Base.add(self, ...) + 100
 end
 local function passedOn()
 	local function make(...)
@@ -97,12 +93,9 @@ local function kept()
 		})
 		Holder.__index = Holder
 		function Holder.new()
-			local self = setmetatable({}, Holder)
-			self:constructor()
-			return self
-		end
-		function Holder:constructor()
-			self.size = count(unpack(values))
+			return setmetatable({
+				size = count(unpack(values)),
+			}, Holder)
 		end
 		return Holder.new().size
 	end

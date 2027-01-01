@@ -330,7 +330,7 @@ fn map_field(v: &Value) -> R<MapField> {
     if kind(v)? != "MapField" {
         return Err(format!("expected a MapField, got {}", kind(v)?));
     }
-    Ok(MapField { index: expr(field(v, "index")?)?, value: expr(field(v, "value")?)? })
+    Ok(MapField { comments: Vec::new(), index: expr(field(v, "index")?)?, value: expr(field(v, "value")?)? })
 }
 
 fn expr(v: &Value) -> R<Expr> {

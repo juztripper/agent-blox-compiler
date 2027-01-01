@@ -77,33 +77,27 @@ local function makeLocal()
 	})
 	InFunction.__index = InFunction
 	function InFunction.new()
-		local self = setmetatable({}, InFunction)
-		self:constructor()
-		return self
+		return setmetatable({}, InFunction)
 	end
 	function InFunction:constructor()
 	end
 	InFunction.x = 1
 	do
-		local InBlock
-		do
-			local super = InFunction
-			InBlock = setmetatable({}, {
-				__tostring = function()
-					return "InBlock"
-				end,
-				__index = super,
-			})
-			InBlock.__index = InBlock
-			function InBlock.new(...)
-				local self = setmetatable({}, InBlock)
-				self:constructor(...)
-				return self
-			end
-			function InBlock:constructor(...)
-				super.constructor(self, ...)
-				self.y = InFunction.x
-			end
+		local InBlock = setmetatable({}, {
+			__tostring = function()
+				return "InBlock"
+			end,
+			__index = InFunction,
+		})
+		InBlock.__index = InBlock
+		function InBlock.new(...)
+			local self = setmetatable({}, InBlock)
+			self:constructor(...)
+			return self
+		end
+		function InBlock:constructor(...)
+			InFunction.constructor(self, ...)
+			self.y = InFunction.x
 		end
 		return InBlock
 	end

@@ -21,6 +21,7 @@ is the same, letter for letter.
 | `if (big) super(10); else super(5);` in a class with properties of its own | the properties are set first, without those of the base class | they are set after `super(…)`, wherever it stands |
 | `door.open = function () { return this.width; }`, where the type of `door` declares `open()` as a method | the function gets no `self`: `this` is that of the code around it, or `nil`; with parameters it is an error | the function gets the object as its `self` |
 | `add: function (n: number) {}` in an object that another project or a package exports | declared as `add: (n: number) => void`, so it is called without its `self` | declared as the method `add(n: number): void` |
+| A comment at the end of a constructor | is written twice | is written once |
 | A function returned inside `try`, `catch` or `finally` | is lost, or reading it fails | is returned |
 | `throw 5`, `throw e` in a `catch`, and errors that pass through `await`, `finally` or a generator | each time a script position is written before the text (`a:3: a:9: boom`), and a number becomes a text, so `e === 5` is false | the value arrives as it was. `throw "text"` still puts the position of the `throw` before the text |
 
@@ -188,8 +189,22 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   `function self.onHit(part)` is `self.onHit = function(part)` in Luau. `return;` in a function that returns nothing is
   `return`.
 - **Classes.** `new` has the parameters of the constructor instead of `...`, and `or self` only if the constructor
-  returns a value. A class is one `local Class = setmetatable(…)`, without a block around it, unless something in it
-  needs a local, such as `super`. The comments of its members are in the output, as those of statements are.
+  returns a value. A constructor that nothing else can call, because the class is only used to make instances in its own
+  file, is a part of `new`:
+
+  ```lua
+  function Timer.new(seconds)
+  	local self = setmetatable({}, Timer)
+  	self.seconds = seconds
+  	self:start()
+  	return self
+  end
+  ```
+
+  `super.move()` is `Animal.move(self)`, where roblox-ts has a `local super = Animal`. That is still there where `Animal`
+  means something else in the class, can change (`let`) or is read from a module (`animals.Animal`). A class is one
+  `local Class = setmetatable(…)`, without a block around it, unless something in it needs a local. The comments of its
+  members are in the output, as those of statements are.
 - **Enums.** One with known values is one table: `setmetatable({ Red = 0 }, { __index = { [0] = "Red" } })`.
 - **Parentheses** are where Luau needs them, not wherever the TypeScript has them: `part:FindFirstChild("A"):Destroy()`.
   Those around a call that make one value of several stay.
@@ -321,21 +336,47 @@ Times are from a live game, or from Luau's own command line program where it say
   the time (Luau alone), and `undefined` at the end arrives, as in JavaScript. With roblox-ts it is lost. That goes for
   a callback in its loop too: `listeners.forEach((listener) => listener(...args))` calls `listener(...)`,
   which takes half to 90 % of the time.
-- `new` gives an instance room for the fields that its constructors set, from three on. Otherwise its table grows with
-  each of them. Luau alone: making an instance takes about 40 % less time.
+- A constructor that only sets fields gives their values to the table that `new` makes, instead of being called for them.
+  Luau alone: making an instance takes 20 to 60 % less time, as little as in Luau written by hand. The constructor is still
+  there if a subclass or another file could call it.
 
   ```lua
   -- class Animal { hp = 100; constructor(readonly name: string, private speed = 5) {} }
   function Animal.new(name, speed)
-  	local self = setmetatable({
-  		name = nil,
-  		speed = nil,
-  		hp = nil,
+  	if speed == nil then
+  		speed = 5
+  	end
+  	return setmetatable({
+  		name = name,
+  		speed = speed,
+  		hp = 100,
   	}, Animal)
-  	self:constructor(name, speed)
-  	return self
   end
   ```
+
+  That is for classes without `extends` and decorators, whose fields don't read each other (`area = this.width * 2`) and hold
+  no function, and where nothing else happens. The instance of any other class starts with room for the fields that its constructors set, from three on:
+  `local self = setmetatable({ name = nil, speed = nil, hp = nil }, Animal)`. Otherwise its table grows with each of them,
+  and making it takes about 1.7 times as long.
+- A `private` method that doesn't use `this` is a `local function` in front of the class's methods. Luau inlines small
+  ones, which it never does with a method. Luau alone: looking up the cells of a grid takes 15 to 60 % less time.
+
+  ```lua
+  -- class Grid { private keyOf(x: number, z: number) { return z * 1000 + x; } get(x: number, z: number) { … } }
+  local function keyOf(x, z)
+  	return z * 1000 + x
+  end
+  function Grid:get(x, z)
+  	return self.cells[keyOf(x, z)]
+  end
+  ```
+
+  It is then not on the object. It stays a method if anything but `this.keyOf(…)` uses it: a file that reads
+  `grid["keyOf"]` or gives the grid a type with that name (`grid as unknown as { keyOf: () => number }`), as a spec does to
+  replace it, a constant with the text `"keyOf"`, or a class that gives itself another type
+  (`this as unknown as Record<string, Callback>`). So do `async` methods, generators, methods that call each other or that
+  call `error` with a level, and those of classes with decorators, such as Flamework's. What isn't seen is another file that
+  puts the name together at run time.
 - A counting loop of Luau takes 10 to 25 % less time than the `while` loop. Luau alone.
 - A round of the `while` loop above costs a fifth less, and 40 % less when a function uses the counter. Luau alone.
 - `try` with only a `catch` takes a third to 60 % of the time when nothing throws, and a returned value is no longer

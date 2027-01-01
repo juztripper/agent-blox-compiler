@@ -815,3 +815,62 @@ print(new B(true).twice, new B(false).twice);
 const kind = "outer";
 class C extends A { c = kind + this.b; constructor(kind: string) { const n = kind.size(); if (n > 3) { super(n); return; } super(-n); print(kind, this.c); } }
 print(new C("long").c, new C("abc").c);
+
+//@ private methods without this
+class Grid { private cells=new Map<number,string>(); private keyOf(x:number,z:number){return this.rowOf(z)+x} private rowOf(z:number){return z*Grid.W} static W=100; set(x:number,z:number,v:string){this.cells.set(this.keyOf(x,z),v)} get(x:number,z:number){return this.cells.get(this.keyOf(x,z))} } const g=new Grid(); g.set(1,2,"a"); print(g.get(1,2),g.get(2,1));
+
+//@ private methods without this: static, generic, overloaded, recursive
+class A<T extends defined>{ private static half(n:number){return n/2} static Q=A.half(10); static { print(A.half(3),this.half(5)) } private pick(l:T[],i=0){return l[i]} private count(a:string):number; private count(...a:string[]):number; private count(...a:string[]){return a.size()} private fact(n:number):number{return n<2?1:n*this.fact(n-1)} first=this.pick([]); run(l:T[]){return [this.pick(l),this.count("a","b"),this.fact(4),["x","y"].map(t=>this.count(t)).size(),A.half(this.fact(3))] as const} } print(A.Q,new A<string>().first,...new A<string>().run(["q","r"]));
+
+//@ private methods without this: names around them
+const wide=(n:number)=>n*100; class A{ private wide(n:number){return n*2+wide(1)} private deep(n:number){return n+1} private print(t:string){return `<${t}>`} private _under(n:number){const under=n*3;return under} run(){const deep=this.deep(1);const again=this.deep(deep);return [this.wide(1),deep,again,this.print("a"),this._under(2)]} low(wide:number){return this.wide(wide)} } class B{ private deep(n:number){return n+10} run(){return this.deep(1)} } print(new A().run().join(","),new A().low(5),new B().run(),wide(1));
+
+//@ private methods without this that are read by name
+const INDIRECT="viaConst"; class A{ private viaBrackets(n:number){return n+1} private viaConst(n:number){return n+2} private viaIn(n:number){return n+3} run(){return this.viaBrackets(1)+this.viaConst(1)+this.viaIn(1)} } const a=new A(); print(a.run(),a["viaBrackets"](1),a[INDIRECT](1),"viaIn" in a);
+
+//@ private methods without this that are called by a name made at run time
+class A{ private onOpen(){return "open"} private onShut(){return "shut"} first(){return this.onOpen()+this.onShut()} call(name:string){return (this as unknown as Record<string,()=>string>)[`on${name}`]()} } print(new A().first(),new A().call("Open"),new A().call("Shut"));
+
+//@ private methods that another module reads by name
+import {A} from "./other"; const a=new A(); print(a.run(),a["readOutside"](7));
+//@@ other
+export class A{ private readOutside(n:number){return n+1} private readInside(n:number){return n+2} run(){return this.readOutside(1)+this.readInside(1)} }
+
+//@ private methods that another module gives a type
+import {A} from "./other"; interface Inside{ behindInterface:(n:number)=>number } const a=new A(); (a as unknown as {behindLiteral:(n:number)=>number}).behindLiteral=()=>50; print(a.run()); (a as unknown as Inside).behindInterface=()=>70; print(a.run());
+//@@ other
+export class A{ private behindLiteral(n:number){return n+1} private behindInterface(n:number){return n+2} run(){return this.behindLiteral(1)+this.behindInterface(1)} }
+
+//@ private methods without this: order of arguments
+class A{ n=0; private join(a:number,b:number,...c:number[]){return `${a} ${b} ${c.size()}`} inc(){return ++this.n} run(){return [this.join(this.inc(),this.n++,this.inc()),this.join(this.n,[1,2].map(x=>x+this.inc())[1]),this.join(1,2,...[3,4])]} } print(new A().run().join("; "));
+
+//@ private methods that call each other
+class A{ private even(n:number):boolean{return n===0||this.odd(n-1)} private odd(n:number):boolean{return n!==0&&this.even(n-1)} private both(n:number){return this.even(n)!==this.odd(n)} run(){return [this.even(3),this.odd(3),this.both(3)]} } print(...new A().run());
+
+//@ fields in the table of new
+class A{ l:number[]=[]; m=new Map<string,number>([["k",1]]); d={a:1,b:[1,2]}; e?:string; constructor(readonly n:number,public o=n+1,p?:number){} size(){return this.l.size()+this.m.size()+this.d.b.size()+this.n+this.o} } print(new A(1).size(),new A(1,5).size(),new A(2).e===undefined); class E{ m(){return 1} } print(new E().m());
+
+//@ fields in the table of new: order of effects
+let n=0; const t=(s:string)=>{print(s,++n);return n}; class A{ a=t("a"); b=[t("b1"),t("b2")]; c; constructor(readonly p:number){ this.c=t("c")+p } } const a=new A(t("p")); print(a.a,a.b.join(),a.c); const fail=():number=>{throw "x"}; class B{ a=t("before"); b=fail(); c=t("never") } try{new B()}catch{print("caught",n)}
+
+//@ fields in the table of new: constructors that others call
+import {O} from "./other"; class A{ l=[1]; constructor(readonly x:number){} } class B extends A{ y=this.x+this.l.size() } class C extends O{ z=this.w*2 } class S{ constructor(readonly x:number){} static me(){return this} } class T extends S.me(){ q=1 } const V=class{ constructor(readonly x:number){} }; class W extends V{} function mix<K extends new(x:number)=>object>(k:K){return k} class M{ constructor(readonly x:number){} } const N=mix(M); class P extends N{} print(new B(1).y,new C(4).z,new T(5).x,new W(6).x,new P(7).x,new A(8).x);
+//@@ other
+export class O{ l:number[]=[]; constructor(readonly w:number){} }
+
+//@ fields in the table of new: constructors that do more
+class A{ a=1; b=this.a+1; f=()=>this.a } class B{ x; constructor(v:number){ v*=2; this.x=v } } class C{ constructor(public h:number){ this.h=math.max(h,0) } } class D{ static all:D[]=[]; v=2; constructor(){ D.all.push(this) } } class E{ v=1; constructor(s:boolean){ if(s)return; this.v=2 } } class F{ g=1; constructor(readonly F:number){} } class G{ v=1; w=2; constructor(){ this.init() } init(){ this.v+=this.w } } const a=new A(); a.a=9; print(a.b,a.f(),new B(4).x,new C(-1).h,new D().v+D.all.size(),new E(true).v,new E(false).v,new F(3).F,new G().v);
+
+//@ the constructor in new
+class Q{ l:number[]=[]; n=0; s; constructor(a:number,b=2){ for(const i of [a,b])this.l.push(i); this.n=this.l.size(); this.s=this.sum() } sum(){return this.l.reduce((x,y)=>x+y,0)} } print(new Q(1).s,new Q(1,5).s,new Q(3).n); class C{ f; g=()=>this.n; n=3; constructor(v:number){ this.f=()=>{ if(v>2)return this.n+v; return 0 }; v++ } } const c=new C(2); c.n=5; print(c.f(),c.g()); class T{ a=1; b=this.a; constructor(f:()=>number){ try{this.a=f()}catch{this.a=-1}finally{this.b++} } } const t=new T(()=>{throw "x"}); print(t.a,t.b,new T(()=>7).a);
+
+//@ the constructor in new: returns and errors
+class Q{ a=1; b=this.a; constructor(v:number){ if(v>2)return; this.a=v } } print(new Q(2).a,new Q(5).a); class E{ a=1; b=this.a; constructor(v:number){ if(v>2)throw "big"; this.a=v } } print(new E(0).a); try{new E(5)}catch{print("caught")} class L{ static last?:L; a=1; constructor(reuse:boolean){ if(reuse&&L.last)return L.last; L.last=this } } const l=new L(false); print(new L(true)===l,new L(false)===l);
+
+//@ super by the name of the base class
+import {O} from "./other"; import * as ns from "./other"; class A{ constructor(readonly x=1){} m(){return this.x} static s(){return "s"} } class B extends A{ m(){return super.m()+1} n(){return [1,2].map(()=>super.m()).join(",")} static s(){return super.s()+"b"} } class P extends A{ constructor(A:number){super(A)} m(){return super.m()*2} } class L extends A{ m(){const A=5;return super.m()+A} } class I extends O{ m(){return super.m()+1} } class N extends ns.O{ m(){return super.m()+2} } let V:typeof A=A; class W extends V{ m(){return super.m()+3} } V=B; const K=B; class X extends K{ m(){return super["m"]()+4} } print(new B(3).m(),new B(3).n(),B.s(),new P(4).m(),new L(1).m(),new I().m(),new N().m(),new W().m(),new V().m(),new X().m());
+//@@ other
+export class O{ m(){return 100} }
+
+//@ super by the name of the base class: classes in classes
+class A{ m(){return 1} } class P{ m(){return 100} } class B extends A{ m(){ class In extends P{ k=super.m(); m(){return super.m()+1} } const E=class extends P{ m(){return super.m()+2} }; return super.m()+new In().m()+new In().k+new E().m() } } print(new B().m()); abstract class S<T>{ constructor(protected v:T){} m():T{return this.v} } class D extends S<number>{ m(){return super.m()*2} } print(new D(4).m());

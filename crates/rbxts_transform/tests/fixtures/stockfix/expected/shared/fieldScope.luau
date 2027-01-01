@@ -126,38 +126,34 @@ local function beforeSuper()
 	function Base:constructor(value)
 		table.insert(log, value)
 	end
-	local Item
-	do
-		local super = Base
-		Item = setmetatable({}, {
-			__tostring = function()
-				return "Item"
-			end,
-			__index = super,
-		})
-		Item.__index = Item
-		function Item.new()
-			local self = setmetatable({}, Item)
-			self:constructor()
-			return self
+	local Item = setmetatable({}, {
+		__tostring = function()
+			return "Item"
+		end,
+		__index = Base,
+	})
+	Item.__index = Item
+	function Item.new()
+		local self = setmetatable({}, Item)
+		self:constructor()
+		return self
+	end
+	function Item:constructor()
+		local _name = "local"
+		local function _make()
+			return " made"
 		end
-		function Item:constructor()
-			local _name = "local"
-			local function _make()
-				return " made"
-			end
-			super.constructor(self, _name .. _make())
-			self.tag = name
-			self.label = make()
-			local _arg1 = self.tag
-			local _arg2 = self.label
-			-- ▼ Array.push ▼
-			table.insert(log, _name)
-			table.insert(log, _arg1)
-			table.insert(log, _arg2)
-			table.insert(log, _make())
-			-- ▲ Array.push ▲
-		end
+		Base.constructor(self, _name .. _make())
+		self.tag = name
+		self.label = make()
+		local _arg1 = self.tag
+		local _arg2 = self.label
+		-- ▼ Array.push ▼
+		table.insert(log, _name)
+		table.insert(log, _arg1)
+		table.insert(log, _arg2)
+		table.insert(log, _make())
+		-- ▲ Array.push ▲
 	end
 	Item.new()
 	return log
@@ -174,9 +170,10 @@ local function ownName()
 	})
 	Item.__index = Item
 	function Item.new(_Item, other)
-		local self = setmetatable({}, Item)
-		self:constructor(_Item, other)
-		return self
+		return setmetatable({
+			value = Item.start,
+			sum = _Item + other,
+		}, Item)
 	end
 	function Item:constructor(_Item, other)
 		self.value = Item.start

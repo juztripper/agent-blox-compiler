@@ -11,6 +11,7 @@ export class Shop {
 	constructor(first: string) {
 		// the first item
 		this.items.push(first);
+		// open now
 	}
 
 	// an overload

@@ -7,9 +7,9 @@ local _class = setmetatable({}, {
 })
 _class.__index = _class
 function _class.new()
-	local self = setmetatable({}, _class)
-	self:constructor()
-	return self
+	return setmetatable({
+		value = 1,
+	}, _class)
 end
 function _class:constructor()
 	self.value = 1
@@ -24,9 +24,7 @@ do
 	})
 	Inner.__index = Inner
 	function Inner.new()
-		local self = setmetatable({}, Inner)
-		self:constructor()
-		return self
+		return setmetatable({}, Inner)
 	end
 	function Inner:constructor()
 	end
@@ -47,9 +45,7 @@ local _class_1 = setmetatable({}, {
 })
 _class_1.__index = _class_1
 function _class_1.new()
-	local self = setmetatable({}, _class_1)
-	self:constructor()
-	return self
+	return setmetatable({}, _class_1)
 end
 function _class_1:constructor()
 end
@@ -57,12 +53,11 @@ _class_1.x = 1
 takesClass(_class_1)
 local _class_2
 do
-	local super = Named
 	local Local = setmetatable({}, {
 		__tostring = function()
 			return "Local"
 		end,
-		__index = super,
+		__index = Named,
 	})
 	Local.__index = Local
 	function Local.new(...)
@@ -71,7 +66,7 @@ do
 		return self
 	end
 	function Local:constructor(...)
-		super.constructor(self, ...)
+		Named.constructor(self, ...)
 	end
 	Local.y = Local
 	_class_2 = Local
@@ -89,9 +84,7 @@ do
 	})
 	Later.__index = Later
 	function Later.new()
-		local self = setmetatable({}, Later)
-		self:constructor()
-		return self
+		return setmetatable({}, Later)
 	end
 	function Later:constructor()
 	end

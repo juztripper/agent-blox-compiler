@@ -1,0 +1,47 @@
+{
+	"steps": [
+		{
+			"name": "N1 a class with a private method that is a function in the Luau",
+			"do": [
+				{
+					"write": {
+						"file": "src/shared/grid.ts",
+						"text": "export class Grid {\n\tprivate keyOf(x: number) {\n\t\treturn x * 2;\n\t}\n\tget(x: number) {\n\t\treturn this.keyOf(x);\n\t}\n}\n"
+					}
+				},
+				{
+					"write": {
+						"file": "src/shared/gridSpec.ts",
+						"text": "import { Grid } from \"./grid\";\nexport const key = new Grid().get(1);\n"
+					}
+				}
+			]
+		},
+		{
+			"name": "N2 another file reads it by its name: it has to be a method, though its file is the same",
+			"do": [
+				{ "append": { "file": "src/shared/gridSpec.ts", "text": "export const same = new Grid()[\"keyOf\"](1);\n" } }
+			]
+		},
+		{
+			"name": "N3 an edit of that file",
+			"do": [{ "append": { "file": "src/shared/gridSpec.ts", "text": "export const other = 1;\n" } }]
+		},
+		{
+			"name": "N4 nobody reads it any more",
+			"do": [
+				{
+					"patch": {
+						"file": "src/shared/gridSpec.ts",
+						"find": "export const same = new Grid()[\"keyOf\"](1);\n",
+						"replace": ""
+					}
+				}
+			]
+		},
+		{
+			"name": "N5 a constant in a third file could be its name",
+			"do": [{ "append": { "file": "src/shared/d.ts", "text": "export const KEY_OF = \"keyOf\";\n" } }]
+		}
+	]
+}

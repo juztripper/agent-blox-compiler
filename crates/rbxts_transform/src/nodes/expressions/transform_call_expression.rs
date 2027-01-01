@@ -20,6 +20,7 @@ use crate::util::evaluation::effects::{
     add_effects, effects_commute, get_effects, get_effects_of_statements, is_late_read, join_effects,
 };
 use crate::util::is_method::{is_method, is_method_from_type};
+use crate::util::private_functions::private_function_of;
 use crate::util::traversal::skip_downwards;
 use crate::util::types::{get_first_defined_symbol, is_possibly_type, is_roblox_type, may_return_nothing};
 use crate::util::validate_lua_tuple::get_validated_signature;
@@ -112,6 +113,11 @@ pub(crate) fn create_ordered_property_call(
     prereq_statements: Vec<rbxts_luau::Stmt>,
     method: bool,
 ) -> Expr {
+    // rbxts-rs: `this.name(…)` of a private method that doesn't use `this`
+    if let Some(function) = private_function_of(state, source) {
+        prereqs.push_list(prereq_statements);
+        return create::call(function.into(), args);
+    }
     let property = |state: &mut TransformState<'_>, base: &Expr| {
         let mut expression = match &key {
             PropertyKey::Name(name) => create::property(convert_to_indexable_expression(base.clone()), name.clone()),

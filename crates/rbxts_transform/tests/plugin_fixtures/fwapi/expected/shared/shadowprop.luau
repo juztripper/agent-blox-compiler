@@ -17,9 +17,9 @@ local C = setmetatable({}, {
 })
 C.__index = C
 function C.new()
-	local self = setmetatable({}, C)
-	self:constructor()
-	return self
+	return setmetatable({
+		u = 2,
+	}, C)
 end
 function C:constructor()
 	self.u = 2

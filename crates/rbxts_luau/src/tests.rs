@@ -385,10 +385,11 @@ fn blocks_and_empty_bodies() {
             vec![return_stmt(mixed_table(vec![
                 TableField::Value(number(1.0)),
                 TableField::Field(MapField {
+                    comments: Vec::new(),
                     index: string("key"),
                     value: function(vec![any_id("x")], false, vec![return_stmt(id("x"))]),
                 }),
-                TableField::Field(MapField { index: number(2.0), value: number(3.0) }),
+                TableField::Field(MapField { comments: Vec::new(), index: number(2.0), value: number(3.0) }),
             ]))],
         ),
         function_declaration(

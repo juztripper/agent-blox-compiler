@@ -84,6 +84,7 @@ use crate::project::copy_include::{IncludeCopy, prepare_copy_include};
 use crate::project::emit_declarations::emit_declarations;
 use crate::project::transformers::transform_paths::TransformPaths;
 use crate::shared::diagnostics::{internal_error, text_diagnostic};
+use crate::util::private_functions::{MemberNames, names_in_brackets};
 
 /// A program and its project setup, kept for the next build.
 struct Loaded {
@@ -247,6 +248,8 @@ pub struct BuildSession<'p> {
     /// Keep what watch rebuilds need in memory (the Luau of files using late strings).
     watch: bool,
     cache: Arc<SourceFileCache>,
+    /// The names of private methods and those in brackets, by file object (which are never freed).
+    member_names: FxHashMap<P<SourceFile>, MemberNames>,
     last: Option<Loaded>,
     committed: Option<Committed>,
     /// Paths touched since the last committed build.
@@ -367,6 +370,7 @@ impl<'p> BuildSession<'p> {
             rebuilds: 0,
             seed: None,
             disk_checked: false,
+            member_names: FxHashMap::default(),
             reads: None,
             config_reads: None,
             setup_reads: None,
@@ -1101,8 +1105,15 @@ impl<'p> BuildSession<'p> {
         report.plugins = active.iter().map(|p| p.info.name).collect();
         let plugin_ids: Vec<(String, String)> =
             active.iter().map(|p| (p.info.name.to_owned(), p.info.version.to_owned())).collect();
+        // rbxts-rs: a private method that some file reads by name stays one, so that file decides about another's Luau
+        let files = project.program.source_files();
+        for &file in files {
+            self.member_names.entry(file).or_insert_with(|| MemberNames::of(file));
+        }
+        let names_in_brackets = Arc::new(names_in_brackets(files.iter().map(|file| &self.member_names[file])));
         let salt = {
             let mut text = loaded.base_salt.clone();
+            text.extend(names_in_brackets.iter().map(|name| format!("in brackets {name}\n")));
             for (plugin, (name, version)) in active.iter().zip(&plugin_ids) {
                 text.push_str(&format!("plugin {name} {version} {:?}\n", plugin.entry));
             }
@@ -1611,7 +1622,14 @@ impl<'p> BuildSession<'p> {
                 file_indices: &file_indices,
                 claims_all,
             });
-            let transformed = checker_groups::transform_files(project, services, &ctx, plugins.as_ref(), &to_transform);
+            let transformed = checker_groups::transform_files(
+                project,
+                services,
+                &ctx,
+                plugins.as_ref(),
+                &names_in_brackets,
+                &to_transform,
+            );
             if let Some(fatal) = transformed.setup_fatal {
                 report.fatal.extend(fatal);
                 return (report, summary, committed, Some(loaded));

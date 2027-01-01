@@ -12,9 +12,10 @@ local Base = setmetatable({}, {
 })
 Base.__index = Base
 function Base.new()
-	local self = setmetatable({}, Base)
-	self:constructor()
-	return self
+	return setmetatable({
+		b2 = 1,
+		b1 = 2,
+	}, Base)
 end
 function Base:constructor()
 	self.b2 = 1

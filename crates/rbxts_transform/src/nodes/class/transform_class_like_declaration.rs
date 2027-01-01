@@ -12,14 +12,17 @@
 //!
 //! rbxts-rs: the block is only there when something in it needs a local, such as `local super = Base`.
 
+use rbxts_luau::evaluation::node::{LuauNode, for_each_child};
 use rbxts_luau::{
-    AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, MethodDeclaration, Stmt, create, globals,
+    AnyIdentifier, AssignmentOperator, BinaryOperator, ElseBody, Expr, MapField, MethodDeclaration, Stmt, create,
+    globals,
 };
-use tsrs_ast::{Kind, ModifierFlags, Node, SymbolFlags};
+use tsrs_ast::{Kind, ModifierFlags, Node, Symbol, SymbolFlags};
 use tsrs_core::P;
 
 use crate::classes::prereqs::{Prereqs, as_any_identifier, temp_id};
 use crate::classes::transform_state::TransformState;
+use crate::macros::callbacks::counts_functions;
 use crate::nodes::class::transform_class_constructor::{
     transform_class_constructor, transform_implicit_class_constructor,
 };
@@ -29,12 +32,14 @@ use crate::nodes::expressions::transform_expression::{kind_name, transform_expre
 use crate::nodes::expressions::transform_identifier::transform_identifier_defined;
 use crate::nodes::statements::transform_block::transform_block;
 use crate::nodes::transform_method_declaration::transform_method_declaration;
+use crate::plugins::dispatch::is_decorated;
 use crate::plugins::live::LiveFrame;
 use crate::shared::diagnostics::errors;
 use crate::util::find_constructor::find_constructor;
 use crate::util::get_instance_fields::get_instance_fields;
 use crate::util::pointer::Pointer;
-use crate::util::symbols::get_extends_node;
+use crate::util::private_functions::{find_private_functions, is_constructor_unseen, is_property_name};
+use crate::util::symbols::{get_extends_node, is_symbol_mutable};
 use crate::util::traversal::has_syntactic_modifier;
 use crate::util::types::get_error_type;
 use crate::util::validate_method_assignment::validate_method_assignment;
@@ -53,6 +58,23 @@ pub struct TransformedClass {
 /// `function() return "name" end`
 fn create_name_function(name: &str) -> Expr {
     create::function(Vec::new(), false, vec![create::return_stmt(create::string(name))])
+}
+
+/// rbxts-rs: whether `base`, which is `written` in the output, is the same variable with the same value everywhere in
+/// `class`. Then `super.move()` is `Animal.move(self)`, and the class needs no `local super = Animal` and no block for it.
+fn is_constant_in_class(state: &mut TransformState<'_>, class: P<Node>, base: P<Node>, written: &Expr) -> bool {
+    fn is_hidden(state: &mut TransformState<'_>, symbol: P<Symbol>, name: P<Node>, node: P<Node>) -> bool {
+        let is_same_text = node.kind() == Kind::Identifier && node.text() == name.text();
+        is_same_text && !is_property_name(node) && state.checker.get_symbol_at_location_exported(node) != Some(symbol)
+            || node.for_each_child(&mut |child| is_hidden(state, symbol, name, child))
+    }
+    if base.kind() != Kind::Identifier || !matches!(written, Expr::Identifier(_) | Expr::TemporaryIdentifier(_)) {
+        return false;
+    }
+    let Some(symbol) = state.checker.get_symbol_at_location_exported(base) else { return false };
+    symbol.flags().intersects(SymbolFlags::Class | SymbolFlags::BlockScopedVariable | SymbolFlags::Alias)
+        && !is_symbol_mutable(state, symbol)
+        && !is_hidden(state, symbol, base, class)
 }
 
 /// `createBoilerplate`: the class table and its metatable. (`Class.new` is `create_new_function`.)
@@ -84,10 +106,15 @@ fn create_boilerplate(
             let mut extends_exp_prereqs = Prereqs::new();
             let extends_expression = extends_node.expression().expect("an extends clause has an expression");
             let extends_exp = transform_expression(state, &mut extends_exp_prereqs, extends_expression);
-            let super_id = create::any_id("super");
             statements.extend(extends_exp_prereqs.statements);
-            statements.push(create::local(super_id.clone(), Some(extends_exp)));
-            metatable_fields.push((globals::strings::__index(), super_id.into()));
+            if is_constant_in_class(state, node, extends_expression, &extends_exp) {
+                state.base_classes.insert(node, extends_exp.clone());
+                metatable_fields.push((globals::strings::__index(), extends_exp));
+            } else {
+                let super_id = create::any_id("super");
+                statements.push(create::local(super_id.clone(), Some(extends_exp)));
+                metatable_fields.push((globals::strings::__index(), super_id.into()));
+            }
         }
 
         let metatable = create::call(globals::setmetatable(), vec![create::map([]), create::map(metatable_fields)]);
@@ -126,8 +153,169 @@ fn returns_value(statements: &[Stmt]) -> bool {
     })
 }
 
+/// The parameter of the constructor has the name of the class.
+fn hides_class(parameter: &AnyIdentifier, class_name: &AnyIdentifier) -> bool {
+    match (parameter, class_name) {
+        (AnyIdentifier::Identifier(id), AnyIdentifier::Identifier(class)) => id.name == class.name,
+        _ => false,
+    }
+}
+
+/// What a constructor does that only sets fields.
+struct FieldValues {
+    /// `if speed == nil then speed = 5 end`, and the comments that belong to no field.
+    defaults: Vec<Stmt>,
+    fields: Vec<MapField>,
+}
+
+/// The values of the fields, if `constructor` sets each one once and does nothing else, so that they can be in the table
+/// that `new` makes. They are evaluated there in the same order, and nothing else has the instance before all of them are.
+///
+/// None of them may use `self`, which isn't there yet, and functions are not written twice.
+fn get_field_values(class_name: &AnyIdentifier, constructor: &MethodDeclaration) -> Option<FieldValues> {
+    fn is_for_table(node: LuauNode<'_>) -> bool {
+        let is_for_table_itself = match node {
+            LuauNode::Expr(Expr::Function(_)) => false,
+            LuauNode::Expr(Expr::Identifier(id)) => id.name != "self",
+            LuauNode::Expr(Expr::Call(call)) => !counts_functions(call),
+            _ => true,
+        };
+        let mut is_all = is_for_table_itself;
+        for_each_child(node, &mut |child| is_all = is_all && is_for_table(child));
+        is_all
+    }
+    let is_parameter = |target: &Expr| constructor.parameters.iter().any(|p| Expr::from(p.clone()) == *target);
+    // a parameter that would hide the class has another name in `new`
+    if constructor.parameters.iter().any(|parameter| hides_class(parameter, class_name)) {
+        return None;
+    }
+
+    let mut values = FieldValues { defaults: Vec::new(), fields: Vec::new() };
+    let mut comments = Vec::new();
+    for statement in &constructor.statements {
+        match statement {
+            Stmt::Comment(text) => comments.push(text.clone()),
+            Stmt::If(node) if values.fields.is_empty() && is_for_table(LuauNode::Stmt(statement)) => {
+                let is_default = match (node.statements.as_slice(), &node.else_body) {
+                    ([Stmt::Assignment(set)], ElseBody::Block(rest)) => {
+                        rest.is_empty() && set.left.iter().all(is_parameter)
+                    }
+                    _ => false,
+                };
+                if !is_default {
+                    return None;
+                }
+                values.defaults.extend(comments.drain(..).map(Stmt::Comment));
+                values.defaults.push(statement.clone());
+            }
+            Stmt::Assignment(node) if node.operator == AssignmentOperator::Assign => {
+                let ([target], [value]) = (node.left.as_slice(), node.right.as_slice()) else { return None };
+                let (receiver, index) = match target {
+                    Expr::PropertyAccess(target) => (&target.expression, create::string(target.name.clone())),
+                    Expr::ComputedIndex(target) => (&target.expression, target.index.clone()),
+                    _ => return None,
+                };
+                let is_new = matches!(index, Expr::String(_)) && values.fields.iter().all(|field| field.index != index);
+                if *receiver != globals::self_() || !is_new || !is_for_table(LuauNode::Expr(value)) {
+                    return None;
+                }
+                let comments = std::mem::take(&mut comments);
+                values.fields.push(MapField { comments, index, value: value.clone() });
+            }
+            _ => return None,
+        }
+    }
+    // comments below the last field
+    values.defaults.extend(comments.into_iter().map(Stmt::Comment));
+    Some(values)
+}
+
+/// `Class.new` with the values of the fields, instead of a call of the constructor:
+///
+/// ```lua
+/// function Class.new(x, y)
+///     return setmetatable({ x = x, y = y, items = {} }, Class)
+/// end
+/// ```
+fn create_new_function_with_values(
+    class_name: &AnyIdentifier,
+    constructor: &MethodDeclaration,
+    values: FieldValues,
+) -> Stmt {
+    let class: Expr = class_name.clone().into();
+    let mut statements = values.defaults;
+    let instance = create::call(globals::setmetatable(), vec![Expr::Map(values.fields), class.clone()]);
+    statements.push(create::return_stmt(instance));
+    create::function_declaration(
+        false,
+        create::property(class, "new"),
+        constructor.parameters.clone(),
+        constructor.has_dot_dot_dot,
+        statements,
+    )
+}
+
 /// With this many fields or more, an instance starts as a table that has room for them.
 const MIN_FIELDS_TO_LIST: usize = 3;
+
+/// `local self = setmetatable({ x = nil, y = nil, z = nil }, Class)`
+fn create_instance(class: &Expr, fields: &[&'static str]) -> Stmt {
+    let fields = if fields.len() < MIN_FIELDS_TO_LIST { &[] } else { fields };
+    let instance = create::map(fields.iter().map(|&field| (create::string(field), Expr::Nil)).collect::<Vec<_>>());
+    create::local(
+        as_any_identifier(globals::self_()),
+        Some(create::call(globals::setmetatable(), vec![instance, class.clone()])),
+    )
+}
+
+/// Whether the body of the constructor does the same in `new`: it doesn't `return`, and nothing in it counts functions.
+fn can_be_in_new(class_name: &AnyIdentifier, constructor: &MethodDeclaration) -> bool {
+    fn fits(node: LuauNode<'_>, is_nested: bool) -> bool {
+        let fits_itself = match node {
+            LuauNode::Stmt(Stmt::Return(_)) => is_nested,
+            LuauNode::Expr(Expr::Call(call)) => !counts_functions(call),
+            _ => true,
+        };
+        let is_function = match node {
+            LuauNode::Expr(Expr::Function(_)) => true,
+            LuauNode::Stmt(statement) => statement.is_function_like(),
+            _ => false,
+        };
+        let mut all_fit = fits_itself;
+        for_each_child(node, &mut |child| all_fit = all_fit && fits(child, is_nested || is_function));
+        all_fit
+    }
+    !constructor.parameters.iter().any(|parameter| hides_class(parameter, class_name))
+        && constructor.statements.iter().all(|statement| fits(LuauNode::Stmt(statement), false))
+}
+
+/// `Class.new` with the body of a constructor that nothing else calls:
+///
+/// ```lua
+/// function Class.new(x)
+///     local self = setmetatable({}, Class)
+///     self.x = x
+///     self:start()
+///     return self
+/// end
+/// ```
+fn create_new_function_with_body(
+    class_name: &AnyIdentifier,
+    constructor: MethodDeclaration,
+    fields: &[&'static str],
+) -> Stmt {
+    let class: Expr = class_name.clone().into();
+    let mut statements = vec![create_instance(&class, fields)];
+    statements.extend(constructor.statements);
+    statements.push(create::return_stmt(globals::self_()));
+    create::function_declaration(
+        false,
+        create::property(class, "new"),
+        constructor.parameters,
+        constructor.has_dot_dot_dot,
+        statements,
+    )
+}
 
 /// `Class.new`, for the lowered `constructor`:
 ///
@@ -147,11 +335,8 @@ fn create_new_function(class_name: &AnyIdentifier, constructor: &MethodDeclarati
     let parameters: Vec<AnyIdentifier> = constructor
         .parameters
         .iter()
-        .map(|parameter| match (parameter, class_name) {
-            // a parameter that would hide the class
-            (AnyIdentifier::Identifier(id), AnyIdentifier::Identifier(class)) if id.name == class.name => {
-                temp_id(id.name.as_str()).into()
-            }
+        .map(|parameter| match parameter {
+            AnyIdentifier::Identifier(id) if hides_class(parameter, class_name) => temp_id(id.name.as_str()).into(),
             _ => parameter.clone(),
         })
         .collect();
@@ -160,12 +345,7 @@ fn create_new_function(class_name: &AnyIdentifier, constructor: &MethodDeclarati
         arguments.push(create::var_args());
     }
 
-    let fields = if fields.len() < MIN_FIELDS_TO_LIST { &[] } else { fields };
-    let instance = create::map(fields.iter().map(|&field| (create::string(field), Expr::Nil)).collect::<Vec<_>>());
-    let mut statements = vec![create::local(
-        as_any_identifier(globals::self_()),
-        Some(create::call(globals::setmetatable(), vec![instance, class.clone()])),
-    )];
+    let mut statements = vec![create_instance(&class, fields)];
     let construct = create::method_call(globals::self_(), "constructor", arguments);
     if returns_value(&constructor.statements) {
         statements.push(create::return_stmt(create::binary(construct, BinaryOperator::Or, globals::self_())));
@@ -182,11 +362,53 @@ fn create_new_function(class_name: &AnyIdentifier, constructor: &MethodDeclarati
     )
 }
 
+/// A class without a base class and decorators, whose instances are plain tables.
+fn is_plain_class(node: P<Node>) -> bool {
+    // `static __newindex = …` would see the constructor set the fields
+    let is_metamethod = |name: P<Node>| name.kind() != Kind::Identifier || name.text().starts_with("__");
+    !tsrs_ast::has_abstract_modifier(node)
+        && get_extends_node(node).is_none()
+        && !is_decorated(node)
+        && !node.members().iter().any(|m| tsrs_ast::has_static_modifier(*m) && m.name().is_some_and(is_metamethod))
+}
+
+/// `Class.new` and `Class:constructor`, or only the first where that does it all. `is_unseen`: nothing else can call the
+/// constructor.
+fn create_new_and_constructor(
+    state: &mut TransformState<'_>,
+    node: P<Node>,
+    class_name: &AnyIdentifier,
+    constructor: MethodDeclaration,
+    is_unseen: bool,
+) -> Vec<Stmt> {
+    let values = if is_plain_class(node) { get_field_values(class_name, &constructor) } else { None };
+    if let Some(mut values) = values {
+        if is_unseen {
+            return vec![create_new_function_with_values(class_name, &constructor, values)];
+        }
+        // the comments stay with the constructor
+        values.defaults.retain(|statement| !statement.is_comment());
+        values.fields.iter_mut().for_each(|field| field.comments.clear());
+        let new = create_new_function_with_values(class_name, &constructor, values);
+        return vec![new, Stmt::MethodDeclaration(Box::new(constructor))];
+    }
+    if tsrs_ast::has_abstract_modifier(node) {
+        return vec![Stmt::MethodDeclaration(Box::new(constructor))];
+    }
+    let fields = get_instance_fields(state, node);
+    if is_unseen && can_be_in_new(class_name, &constructor) {
+        return vec![create_new_function_with_body(class_name, constructor, &fields)];
+    }
+    let new = create_new_function(class_name, &constructor, &fields);
+    vec![new, Stmt::MethodDeclaration(Box::new(constructor))]
+}
+
 /// `local Class = …` instead of `local Class` and a block that assigns it, when nothing else in the block is a local.
-fn without_block(class_name: &AnyIdentifier, statements: &mut [Stmt]) -> bool {
+/// (`functions`: its private methods that are local functions, whose names nothing after the class uses.)
+fn without_block(class_name: &AnyIdentifier, functions: &[Expr], statements: &mut [Stmt]) -> bool {
     let declares_locals = |statement: &Stmt| match statement {
         Stmt::VariableDeclaration(_) => true,
-        Stmt::FunctionDeclaration(node) => node.localize,
+        Stmt::FunctionDeclaration(node) => node.localize && !functions.contains(&node.name),
         _ => false,
     };
     if statements.iter().any(declares_locals) {
@@ -222,13 +444,13 @@ fn identifier_or_string_name(member: P<Node>) -> Option<(P<Node>, &'static str)>
 /// Static properties and static blocks, in source order.
 ///
 /// rbxts-rs: this is where the plugin `class` hook (docs/design.md, "Plugins") adds its statements, right after these
-/// and before the decorators are applied; keep the static emission in this one function.
+/// and before the decorators are applied; keep the static emission in this one function. Also gives whether one did.
 fn transform_static_declarations(
     state: &mut TransformState<'_>,
     node: P<Node>,
     static_declarations: &[P<Node>],
     internal_name: &AnyIdentifier,
-) -> Vec<Stmt> {
+) -> (Vec<Stmt>, bool) {
     let mut statements = Vec::new();
     for &declaration in static_declarations {
         let is_block = declaration.kind() == Kind::ClassStaticBlockDeclaration;
@@ -253,8 +475,10 @@ fn transform_static_declarations(
             statements.extend(property);
         }
     }
-    statements.extend(crate::plugins::dispatch::class_statements(state, node, internal_name));
-    statements
+    let of_plugins = crate::plugins::dispatch::class_statements(state, node, internal_name);
+    let is_used_by_plugins = !of_plugins.is_empty();
+    statements.extend(of_plugins);
+    (statements, is_used_by_plugins)
 }
 
 /// `transformClassLikeDeclaration`
@@ -297,6 +521,16 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
     // OOP boilerplate + class functions
     let mut statements_inner = create_boilerplate(state, node, &internal_name, is_class_expression);
 
+    let private_functions = find_private_functions(state, node);
+    let mut function_names = Vec::new();
+    for &method in &private_functions {
+        let mut ptr = Pointer { name: "name".to_owned(), value: internal_name.clone().into() };
+        let function = transform_method_declaration(state, &mut Prereqs::new(), method, &mut ptr);
+        statements_inner.extend(state.get_member_comments(method));
+        statements_inner.extend(function);
+        function_names.push(state.private_functions[&method].clone().into());
+    }
+
     let constructor = match find_constructor(node) {
         Some(constructor) => {
             statements_inner.extend(state.get_member_comments(constructor));
@@ -304,11 +538,10 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
         }
         None => transform_implicit_class_constructor(state, node, &internal_name),
     };
-    if !tsrs_ast::has_abstract_modifier(node) {
-        let fields = get_instance_fields(state, node);
-        statements_inner.push(create_new_function(&internal_name, &constructor, &fields));
-    }
-    statements_inner.push(Stmt::MethodDeclaration(Box::new(constructor)));
+    let new_index = statements_inner.len();
+    let is_unseen = is_plain_class(node) && is_constructor_unseen(state, node);
+    let unseen_constructor = (is_unseen && state.plugins.is_some()).then(|| constructor.clone());
+    statements_inner.extend(create_new_and_constructor(state, node, &internal_name, constructor, is_unseen));
 
     for &member in node.members() {
         if matches!(member.kind(), Kind::PropertyDeclaration | Kind::MethodDeclaration)
@@ -371,6 +604,10 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
             }
         }
 
+        if private_functions.contains(&method) {
+            continue;
+        }
+
         let mut method_prereqs = Prereqs::new();
         let method_statements = transform_method_declaration(state, &mut method_prereqs, method, &mut ptr);
         statements_inner.extend(method_prereqs.statements);
@@ -395,9 +632,15 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
     // plugins (`live_before_statement`)
     let live = crate::plugins::live::push(state, || LiveFrame::block(&statements));
     let inner = crate::plugins::live::push(state, || LiveFrame::block(&statements_inner));
-    let static_statements = transform_static_declarations(state, node, &static_declarations, &internal_name);
+    let (static_statements, is_used_by_plugins) =
+        transform_static_declarations(state, node, &static_declarations, &internal_name);
     crate::plugins::live::pop(state, inner);
     crate::plugins::live::pop(state, live);
+    if is_used_by_plugins && let Some(constructor) = unseen_constructor {
+        // their code can hand the class to anybody
+        let both = create_new_and_constructor(state, node, &internal_name, constructor, false);
+        statements_inner.splice(new_index..=new_index, both);
+    }
     statements_inner.extend(static_statements);
 
     // if using internal name, assign to return var
@@ -411,7 +654,7 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
 
     statements_inner.extend(transform_decorators(state, node, &return_var));
 
-    if !is_hoisted && without_block(&return_var, &mut statements_inner) {
+    if !is_hoisted && without_block(&return_var, &function_names, &mut statements_inner) {
         statements = statements_inner;
     } else {
         statements.push(create::do_stmt(statements_inner));

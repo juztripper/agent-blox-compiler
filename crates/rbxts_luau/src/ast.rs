@@ -269,6 +269,8 @@ pub enum InterpolatedStringPart {
 /// A keyed field of a [`Expr::Map`] or [`Expr::MixedTable`]: `index = value`, or `[index] = value`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapField {
+    /// rbxts-rs: comments on lines before the field.
+    pub comments: Vec<String>,
     /// The key; a string literal that is a valid identifier renders as `name =`, anything else as `[index] =`.
     pub index: Expr,
     /// The value.

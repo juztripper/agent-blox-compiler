@@ -1342,7 +1342,7 @@ fn ensure_base(state: &mut TransformState<'_>, prereqs: &mut Prereqs, context: &
     }
     let value = match context.shape {
         CallShape::Call => transform_expression(state, prereqs, context.site.callee),
-        CallShape::Super => transform_super_keyword(),
+        CallShape::Super => transform_super_keyword(state, context.site.callee),
         CallShape::Property { .. } | CallShape::Element { .. } => {
             transform_expression(state, prereqs, receiver_node(context.shape).expect("a receiver"))
         }

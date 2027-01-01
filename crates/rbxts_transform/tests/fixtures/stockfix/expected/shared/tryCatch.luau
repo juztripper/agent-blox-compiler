@@ -244,12 +244,9 @@ local Named = setmetatable({}, {
 })
 Named.__index = Named
 function Named.new()
-	local self = setmetatable({}, Named)
-	self:constructor()
-	return self
-end
-function Named:constructor()
-	self.value = 1
+	return setmetatable({
+		value = 1,
+	}, Named)
 end
 function Named:read()
 	local _success, _self = pcall(function()

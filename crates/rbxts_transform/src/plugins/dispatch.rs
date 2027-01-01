@@ -1302,7 +1302,7 @@ pub fn claim_statement_expression(
 // --- classes ---
 
 /// The class, a member, or a parameter of the constructor or a method has a decorator.
-fn is_decorated(node: P<Node>) -> bool {
+pub fn is_decorated(node: P<Node>) -> bool {
     !node.decorators().is_empty()
         || node.members().iter().any(|&member| {
             !member.decorators().is_empty()

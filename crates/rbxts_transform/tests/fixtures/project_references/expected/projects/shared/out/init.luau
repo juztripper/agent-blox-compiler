@@ -13,25 +13,21 @@ local function accumulate(values, callback)
 		callback(add(value))
 	end
 end
-local NamedCounter
-do
-	local super = Counter
-	NamedCounter = setmetatable({}, {
-		__tostring = function()
-			return "NamedCounter"
-		end,
-		__index = super,
-	})
-	NamedCounter.__index = NamedCounter
-	function NamedCounter.new(...)
-		local self = setmetatable({}, NamedCounter)
-		self:constructor(...)
-		return self
-	end
-	function NamedCounter:constructor(...)
-		super.constructor(self, ...)
-		self.name = "shared"
-	end
+local NamedCounter = setmetatable({}, {
+	__tostring = function()
+		return "NamedCounter"
+	end,
+	__index = Counter,
+})
+NamedCounter.__index = NamedCounter
+function NamedCounter.new(...)
+	local self = setmetatable({}, NamedCounter)
+	self:constructor(...)
+	return self
+end
+function NamedCounter:constructor(...)
+	Counter.constructor(self, ...)
+	self.name = "shared"
 end
 exports.accumulate = accumulate
 exports.NamedCounter = NamedCounter

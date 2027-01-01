@@ -45,9 +45,9 @@ local Fields = setmetatable({}, {
 })
 Fields.__index = Fields
 function Fields.new()
-	local self = setmetatable({}, Fields)
-	self:constructor()
-	return self
+	return setmetatable({
+		field = 4,
+	}, Fields)
 end
 function Fields:constructor()
 	self.field = 4
@@ -88,9 +88,9 @@ local Ordered = setmetatable({}, {
 })
 Ordered.__index = Ordered
 function Ordered.new()
-	local self = setmetatable({}, Ordered)
-	self:constructor()
-	return self
+	return setmetatable({
+		second = "instance second",
+	}, Ordered)
 end
 function Ordered:constructor()
 	self.second = "instance second"

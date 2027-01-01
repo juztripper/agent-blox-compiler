@@ -102,9 +102,7 @@ do
 	})
 	Empty.__index = Empty
 	function Empty.new()
-		local self = setmetatable({}, Empty)
-		self:constructor()
-		return self
+		return setmetatable({}, Empty)
 	end
 	function Empty:constructor()
 	end

@@ -24,9 +24,7 @@ local Plain = setmetatable({}, {
 })
 Plain.__index = Plain
 function Plain.new()
-	local self = setmetatable({}, Plain)
-	self:constructor()
-	return self
+	return setmetatable({}, Plain)
 end
 function Plain:constructor()
 end

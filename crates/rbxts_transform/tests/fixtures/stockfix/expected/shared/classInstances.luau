@@ -35,58 +35,50 @@ end
 function Animal:describe()
 	return `{self.name} {table.concat(self.tags, "+")} {self.owner}`
 end
-local Dog
-do
-	local super = Animal
-	Dog = setmetatable({}, {
-		__tostring = function()
-			return "Dog"
-		end,
-		__index = super,
-	})
-	Dog.__index = Dog
-	function Dog.new(...)
-		local self = setmetatable({
-			name = nil,
-			tags = nil,
-			alive = nil,
-			owner = nil,
-			tricks = nil,
-		}, Dog)
-		self:constructor(...)
-		return self
-	end
-	function Dog:constructor(...)
-		super.constructor(self, ...)
-		self.tricks = 0
-	end
+local Dog = setmetatable({}, {
+	__tostring = function()
+		return "Dog"
+	end,
+	__index = Animal,
+})
+Dog.__index = Dog
+function Dog.new(...)
+	local self = setmetatable({
+		name = nil,
+		tags = nil,
+		alive = nil,
+		owner = nil,
+		tricks = nil,
+	}, Dog)
+	self:constructor(...)
+	return self
 end
-local Puppy
-do
-	local super = Dog
-	Puppy = setmetatable({}, {
-		__tostring = function()
-			return "Puppy"
-		end,
-		__index = super,
-	})
-	Puppy.__index = Puppy
-	function Puppy.new(name)
-		local self = setmetatable({
-			name = nil,
-			tags = nil,
-			alive = nil,
-			owner = nil,
-			tricks = nil,
-			age = nil,
-		}, Puppy)
-		self:constructor(name)
-		return self
-	end
-	function Puppy:constructor(name)
-		super.constructor(self, name, 6, "small", "loud")
-		self.age = #self.tags
-	end
+function Dog:constructor(...)
+	Animal.constructor(self, ...)
+	self.tricks = 0
+end
+local Puppy = setmetatable({}, {
+	__tostring = function()
+		return "Puppy"
+	end,
+	__index = Dog,
+})
+Puppy.__index = Puppy
+function Puppy.new(name)
+	local self = setmetatable({
+		name = nil,
+		tags = nil,
+		alive = nil,
+		owner = nil,
+		tricks = nil,
+		age = nil,
+	}, Puppy)
+	self:constructor(name)
+	return self
+end
+function Puppy:constructor(name)
+	Dog.constructor(self, name, 6, "small", "loud")
+	self.age = #self.tags
 end
 local function instances()
 	local puppy = Puppy.new("Rex")
@@ -179,12 +171,9 @@ do
 	})
 	Counter.__index = Counter
 	function Counter.new()
-		local self = setmetatable({}, Counter)
-		self:constructor()
-		return self
-	end
-	function Counter:constructor()
-		self.count = Counter.start
+		return setmetatable({
+			count = Counter.start,
+		}, Counter)
 	end
 	local _value = settings.start
 	if _value == nil then
@@ -203,9 +192,9 @@ local _class = setmetatable({}, {
 })
 _class.__index = _class
 function _class.new()
-	local self = setmetatable({}, _class)
-	self:constructor()
-	return self
+	return setmetatable({
+		value = 3,
+	}, _class)
 end
 function _class:constructor()
 	self.value = 3

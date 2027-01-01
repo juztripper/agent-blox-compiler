@@ -683,6 +683,9 @@ impl Renderer<'_> {
                 self.out.push_str("{\n");
                 self.indent += 1;
                 for field in fields {
+                    for text in &field.comments {
+                        self.comment(text);
+                    }
                     self.write_indent();
                     self.map_field(field);
                     self.out.push_str(",\n");

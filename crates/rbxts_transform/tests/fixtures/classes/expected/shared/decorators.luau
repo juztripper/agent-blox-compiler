@@ -198,9 +198,7 @@ local _class = setmetatable({}, {
 })
 _class.__index = _class
 function _class.new()
-	local self = setmetatable({}, _class)
-	self:constructor()
-	return self
+	return setmetatable({}, _class)
 end
 function _class:constructor()
 end

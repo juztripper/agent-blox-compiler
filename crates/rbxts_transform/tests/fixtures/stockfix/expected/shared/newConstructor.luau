@@ -8,9 +8,10 @@ local A = setmetatable({}, {
 })
 A.__index = A
 function A.new(tag)
-	local self = setmetatable({}, A)
-	self:constructor(tag)
-	return self
+	return setmetatable({
+		tag = tag,
+		name = "A",
+	}, A)
 end
 function A:constructor(tag)
 	self.tag = tag
@@ -23,9 +24,10 @@ local B = setmetatable({}, {
 })
 B.__index = B
 function B.new(tag)
-	local self = setmetatable({}, B)
-	self:constructor(tag)
-	return self
+	return setmetatable({
+		tag = tag,
+		name = "B",
+	}, B)
 end
 function B:constructor(tag)
 	self.tag = tag

@@ -7,9 +7,7 @@ local default = setmetatable({}, {
 })
 default.__index = default
 function default.new()
-	local self = setmetatable({}, default)
-	self:constructor()
-	return self
+	return setmetatable({}, default)
 end
 function default:constructor()
 end

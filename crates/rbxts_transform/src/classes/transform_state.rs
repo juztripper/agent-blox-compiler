@@ -20,6 +20,7 @@ use crate::shared::diagnostics::{errors, internal_error, warnings};
 use crate::util::create_get_service::create_get_service;
 use crate::util::expression_chain::property_access_expression_chain;
 use crate::util::get_block_comment_text::get_block_comment_text;
+use crate::util::private_functions::FileUses;
 use crate::util::traversal::{get_module_ancestor, skip_upwards};
 
 /// `TryUses`
@@ -77,6 +78,8 @@ pub struct TransformState<'a> {
     pub has_export_from: bool,
     /// `classIdentifierMap`: the identifier each class is known by inside its own body.
     pub class_identifier_map: FxHashMap<P<Node>, AnyIdentifier>,
+    /// rbxts-rs: the base class of each class that has no `local super` for it.
+    pub base_classes: FxHashMap<P<Node>, Expr>,
     /// `tryUsesStack`: the exits of the enclosing try statements, innermost last.
     pub try_uses_stack: Vec<TryUses>,
     /// rbxts-rs: the try statements whose block only ends by returning, so its function returns just the value
@@ -114,6 +117,10 @@ pub struct TransformState<'a> {
     /// rbxts-rs: which functions have too many variables for callbacks to be written into their loops
     /// (`callbacks::is_in_long_function`).
     pub is_long_function: FxHashMap<P<Node>, bool>,
+    /// rbxts-rs: the private methods that are functions in the output, with their names there.
+    pub private_functions: FxHashMap<P<Node>, AnyIdentifier>,
+    /// rbxts-rs: where the file names its private methods and classes, once a class asked.
+    pub file_uses: Option<FileUses>,
     /// `usesRuntimeLib`: the file needs the `TS` import.
     pub uses_runtime_lib: bool,
     /// rbxts-rs: how many times `TS` was used, so that an import elided for a plugin at the end of the file can take
@@ -167,6 +174,7 @@ impl<'a> TransformState<'a> {
             has_export_equals: false,
             has_export_from: false,
             class_identifier_map: FxHashMap::default(),
+            base_classes: FxHashMap::default(),
             try_uses_stack: Vec::new(),
             untagged_tries: FxHashSet::default(),
             yield_ids: Vec::new(),
@@ -179,6 +187,8 @@ impl<'a> TransformState<'a> {
             reach_by_function: FxHashMap::default(),
             list_uses: FxHashMap::default(),
             is_long_function: FxHashMap::default(),
+            private_functions: FxHashMap::default(),
+            file_uses: None,
             switch_continue_flags: FxHashMap::default(),
             if_chain_switches: FxHashSet::default(),
             dropped_breaks: FxHashSet::default(),

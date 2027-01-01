@@ -148,9 +148,12 @@ local CompKeys = setmetatable({}, {
 })
 CompKeys.__index = CompKeys
 function CompKeys.new()
-	local self = setmetatable({}, CompKeys)
-	self:constructor()
-	return self
+	return setmetatable({
+		attrs = {
+			count = 0,
+			label = "",
+		},
+	}, CompKeys)
 end
 function CompKeys:constructor()
 	-- @probeattrs

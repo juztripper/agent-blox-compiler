@@ -20,9 +20,7 @@ local NamedDefault = setmetatable({}, {
 })
 NamedDefault.__index = NamedDefault
 function NamedDefault.new()
-	local self = setmetatable({}, NamedDefault)
-	self:constructor()
-	return self
+	return setmetatable({}, NamedDefault)
 end
 function NamedDefault:constructor()
 end

@@ -124,7 +124,7 @@ pub fn set(members: Vec<Expr>) -> Expr {
 
 /// `luau.map`: keyed fields, in order.
 pub fn map(fields: impl IntoIterator<Item = (Expr, Expr)>) -> Expr {
-    Expr::Map(fields.into_iter().map(|(index, value)| MapField { index, value }).collect())
+    Expr::Map(fields.into_iter().map(|(index, value)| MapField { comments: Vec::new(), index, value }).collect())
 }
 
 /// `luau.mixedTable`

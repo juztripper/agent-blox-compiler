@@ -40,9 +40,7 @@ local WithStatic = setmetatable({}, {
 })
 WithStatic.__index = WithStatic
 function WithStatic.new()
-	local self = setmetatable({}, WithStatic)
-	self:constructor()
-	return self
+	return setmetatable({}, WithStatic)
 end
 function WithStatic:constructor()
 end
