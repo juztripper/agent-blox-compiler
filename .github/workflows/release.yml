@@ -1,21 +1,33 @@
 name: release
 
-# A person publishes a version: on GitHub, "Releases", "Draft a new release", with the tag v<version of Cargo.toml>.
-# Then this tests and builds everything once more and adds the packages that games install.
+# Publishes the version in Cargo.toml. A person starts it: "Actions", "release", "Run workflow". It tests and builds everything
+# once more. The release and its tag come last and with all packages, so an install never meets a release without them.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: release
+
 jobs:
   version:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v7
-      - name: The tag is the version in Cargo.toml
-        run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The version is new
+        id: version
+        run: |
+          tag="v$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+          if [ -n "$(git ls-remote --tags origin "$tag")" ]; then
+            echo "::error::$tag is published already. Write the next version into Cargo.toml first."
+            exit 1
+          fi
+          echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
 
   tests:
     needs: version
@@ -26,16 +38,33 @@ jobs:
     uses: ./.github/workflows/programs.yml
 
   publish:
-    needs: [tests, programs]
+    needs: [version, tests, programs]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: packages
           path: packages
       - run: cd packages && sha256sum *.tgz | tee SHA256SUMS
-      - run: gh release upload "$GITHUB_REF_NAME" packages/* --clobber --repo "$GITHUB_REPOSITORY"
+      # so that anybody can ask GitHub where a package was built: docs/installing.md
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: packages/*.tgz
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          HOME_PAGE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          cat > notes.md <<NOTES
+          \`\`\`sh
+          npm install --save-dev $HOME_PAGE/releases/download/$TAG/agent-blox-compiler.tgz
+          \`\`\`
+
+          [Switch from roblox-ts]($HOME_PAGE/blob/$TAG/docs/upgrading.md) says what else to do. [What is new]($HOME_PAGE/blob/$TAG/CHANGELOG.md).
+          NOTES
+          # --latest: the address on the front page leads here, also for a version with "-rc" in its name
+          gh release create "$TAG" packages/* --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --latest --repo "$GITHUB_REPOSITORY"

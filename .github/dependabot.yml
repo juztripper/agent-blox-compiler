@@ -1,0 +1,10 @@
+# The workflows name each action by its commit, so nobody can change what runs there. Once a month this asks for the newer ones.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/roblox-tools"]
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
