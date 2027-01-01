@@ -1,0 +1,19 @@
+name: links
+
+# Every link between our texts leads somewhere. It takes seconds and loads nothing, so it runs on each push. The workflow
+# "test" leaves out pushes that only change texts.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node tools/links.mjs

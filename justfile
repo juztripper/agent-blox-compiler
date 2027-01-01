@@ -31,6 +31,11 @@ test-roblox-ts ref="": build
 compare *args: build
     node tools/compare/compare.mjs {{ args }}
 
+# find dead links in the texts
+[group("dev")]
+links:
+    node tools/links.mjs
+
 # format the code
 [group("dev")]
 format:
@@ -38,7 +43,7 @@ format:
 
 # run every check of a pull request
 [group("ci")]
-ci: ci-format ci-lint setup ci-test
+ci: links ci-format ci-lint setup ci-test
 
 [group("ci")]
 ci-format:
