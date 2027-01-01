@@ -544,3 +544,19 @@ const either = new Set(names.map((n) => (n === "b" ? byName[n] : 7)));
 print(either.has(7), either.has(1));
 const all = new Set(names.map((n) => n + "!"));
 print(all.has("a!"), all.size());
+
+//@ map from map whose value changes the key
+let id = 0;
+const nextId = () => ++id;
+const m = new Map([10, 20].map((x) => [id, nextId() + x]));
+print(m.get(0), m.get(1), m.get(2));
+function h(q: number) {
+	const n = () => ++q;
+	return new Map([1, 2].map(() => [q, n()]));
+}
+print(h(1).get(1), h(1).get(2), h(1).get(3));
+let key = { k: 1 };
+const keys = [key];
+const change = () => { key = { k: key.k + 1 }; keys.push(key); return key.k; };
+const byKey = new Map([1, 2].map(() => [key, change()]));
+print(keys.map((k) => tostring(byKey.get(k))).join());

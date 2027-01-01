@@ -10,6 +10,7 @@ use crate::macros::callbacks::drop_unused_key;
 use crate::macros::types::ConstructorMacro;
 use crate::nodes::expressions::transform_expression::transform_expression;
 use crate::util::ensure_transform_order::{ensure_transform_order, transform_arguments};
+use crate::util::evaluation::effects::{effects_commute, get_effects, is_late_read};
 use crate::util::pointer::{assign_to_map_pointer, create_map_pointer};
 use crate::util::traversal::{is_ancestor_of, skip_downwards};
 use crate::util::types::is_possibly_undefined;
@@ -176,8 +177,12 @@ fn map_constructor(state: &mut TransformState<'_>, prereqs: &mut Prereqs, node: 
     let map_id = temp_id("map");
     let is_filled = fill_from_map(&mut list.statements, &transformed, |value| match value {
         Expr::Array(pair) if pair.len() == 2 => {
-            let [key, value] = <[Expr; 2]>::try_from(pair).expect("a pair");
+            let [mut key, value] = <[Expr; 2]>::try_from(pair).expect("a pair");
             let mut body = Prereqs::new();
+            // Luau reads a local key after the value, which may change it. In `{ key, value }` it read the key first
+            if is_late_read(&key) && !effects_commute(&get_effects(&key), &get_effects(&value)) {
+                key = body.push_to_var(key, "key");
+            }
             let target = create::computed_index(map_id.clone().into(), key);
             body.push(create::assignment(target, AssignmentOperator::Assign, value));
             Ok(body.statements)
