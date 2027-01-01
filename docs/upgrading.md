@@ -1,34 +1,31 @@
-# Moving a roblox-ts project to rbxts-rs
+# Switch from roblox-ts
 
-rbxts-rs reads a tsconfig as TypeScript 7.1 does and does not emulate TypeScript 5's rules (`tsrs.md`, "rbxts-rs
-follows TypeScript 7.1"). A project made by `npx rbxtsc init` needs these changes, most of them to its
-tsconfig's `compilerOptions`:
+Your code stays as it is. Your `tsconfig.json` needs about five changes, because this compiler reads it as TypeScript 7 does. Nothing is final: [the way back](#the-way-back) is short.
 
-- **`types`:** add `"types": ["types", "compiler-types"]`, plus any other package of `typeRoots` whose globals the
-  project uses. TypeScript 7 no longer loads the type-root packages by itself. The names are relative to `typeRoots`,
-  as roblox-ts checks them. `"types": ["*"]` loads every type-root package, as TypeScript 5 did.
-- **`baseUrl`:** remove it (TS5102). For `"baseUrl": "src"`, write `"paths": { "*": ["./src/*"] }`; `paths` entries
-  are relative to the tsconfig.
-- **`module` / `moduleResolution`:** `"module": "preserve"` and `"moduleResolution": "bundler"`. `node` / `node10`
-  is removed (TS5108); roblox-ts accepts `commonjs` only with it.
-- **`rootDir`:** set it. Without it, TypeScript 7 lays the outputs out under the tsconfig's folder and refuses sources
-  with another common folder (TS5011), which a `rootDirs` project meets.
-- **Removed options:** delete `downlevelIteration` (TS5102) and any other option TypeScript 7 reports as removed.
-- **`import * as X`:** a package that exports one value (`export = Foo`), such as a class or a function, is imported with
-  `import Foo from "@rbxts/foo"`. TypeScript 7 calls or constructs no `import * as Foo` (TS2349, TS2351).
-- **`exports`:** if the package.json of a package has this field, only the paths in it can be imported. TypeScript 5 with
-  `"moduleResolution": "Node"` didn't look at it.
-- **`@rbxts/compiler-types`:** nothing to change. TypeScript 7 needs iterables with three type parameters, which the
-  published package doesn't have; rbxtsc adds them as it reads the package. Another TypeScript 7, such as an editor's,
-  still reports loops over anything but an array.
+**Stop here if your project has transformers,** which are the `plugins` in your tsconfig. Flamework 1 is one of them. They don't run here. [Plugins](../templates/compiler/README.md) are their replacement, and somebody has to write them in Rust.
 
-rbxtsc prints errors in TypeScript 7's layout: pretty (colours, code frames, a summary) on a terminal, and plain
-`file(line,col): error TSnnnn: message` lines when piped or with `NO_COLOR` (`FORCE_COLOR` overrides), as `tsc` does.
-As in `tsc` 7.1, the tsconfig's `"pretty"` decides only the summary and the colour of the watch status lines:
-`true` adds the summary to plain errors, `false` leaves it out of pretty ones.
+## 1. Make a branch
 
-The template's tsconfig, adapted (it builds with `@rbxts/services`, `@rbxts/t`, `@rbxts/react` and
-`@rbxts/react-roblox` imported):
+```sh
+git switch -c other-compiler
+```
+
+## 2. Change tsconfig.json
+
+All of these are in `compilerOptions`.
+
+| If you have | write |
+| --- | --- |
+| `"module": "commonjs"` | `"module": "preserve"` |
+| `"moduleResolution": "Node"` | `"moduleResolution": "bundler"` |
+| `"downlevelIteration": true` | nothing. Delete the line |
+| `"baseUrl": "src"` | `"paths": { "*": ["./src/*"] }` |
+| no `types` | `"types": ["types", "compiler-types"]` |
+| no `rootDir` | `"rootDir": "src"` |
+
+If you have `types` already, keep what is in it and add `"compiler-types"`. A Studio plugin has `["types/plugin", "compiler-types"]`.
+
+This is the finished file of a game that was made with `npm create roblox-ts`:
 
 ```jsonc
 {
@@ -59,3 +56,55 @@ The template's tsconfig, adapted (it builds with `@rbxts/services`, `@rbxts/t`, 
 	}
 }
 ```
+
+## 3. Install it and build
+
+[The front page](../README.md#start) says how to install it. Then build as before:
+
+```sh
+rbxtsc build
+```
+
+**Two programs are called `rbxtsc` now.** `npm run build` and `npx rbxtsc` take the one in your project, and that is roblox-ts for as long as it is in your `package.json`. If you built this compiler with cargo, type `rbxtsc build` itself in the terminal. If you install it with npm, take the other one out first: `npm uninstall roblox-ts`.
+
+Not sure which one runs? `rbxtsc --build-info` prints some versions here, and roblox-ts answers “Unknown arguments”.
+
+## 4. If it reports errors
+
+TypeScript 7 finds some mistakes that TypeScript 5 did not. These are the usual ones after a switch:
+
+| The error | What to do |
+| --- | --- |
+| TS2349 or TS2351 at something from `import * as Foo` | Write `import Foo from "@rbxts/foo"`. The package exports one value, such as a class. roblox-ts takes this too. |
+| TS2307, “Cannot find module”, for a path inside of a package | The `exports` in the package.json of that package don't have this path. Import one that they have. |
+| TS2304, “Cannot find name”, for a global of a package | Add the package to `types`. The name is its folder in `node_modules/@rbxts`. `"types": ["*"]` takes all of them, as TypeScript 5 did. |
+| TS5102 or TS5108, an option “has been removed” | Delete the option, or look into the table above. |
+| `tsconfig plugin "…" is not compiled into this toolchain` | The project uses a transformer. See the top of this page. |
+
+Is it something else, and the code worked before? Look for it in [all differences](differences.md). If it is not there, [tell us](https://github.com/juztripper/agent-blox-compiler/issues).
+
+## 5. Look at your editor
+
+The editor does not use this compiler. It checks your code with the `typescript` package, and version 5 of it reads the new tsconfig well:
+
+```sh
+npm install --save-dev typescript@5
+```
+
+With version 7 the editor reports an error at each loop over a `Map` or a `Set` (TS2802). That comes from `@rbxts/compiler-types`, which is made for TypeScript 5. `rbxtsc` repairs it while it reads the package, and the editor does not.
+
+## The way back
+
+1. Commit what you have, and go back to your old branch: `git switch -`. Your old `tsconfig.json` and `package.json` are there. Run `npm install`.
+2. **Delete the folders `out` and `include`.** roblox-ts 3.0.0 calls the files in `include` `.lua`, and here they are `.luau`. With both, Rojo makes two runtime libraries out of them.
+3. Build with roblox-ts.
+4. Did you write new code in the meantime? Some code is right only here. roblox-ts reports some of it, and some just does something else. Look for:
+   - a `continue` inside a `switch`, which leaves only the `switch` there
+   - a function that is called above its declaration, which is `nil` there
+   - `list.push(...values)`, and variables called `end` or `type`, which are errors there
+   - anything else in [the list of fixed bugs](differences.md#bugs-that-are-fixed-here) that you rely on
+5. If you publish packages: one with generators that was built here does not run in a roblox-ts project. Build it again.
+
+## How errors look
+
+In a terminal they have colors and show the code. In a pipe, or with `NO_COLOR`, each is a plain line, `file(line,col): error TSnnnn: message`, as with `tsc`. `FORCE_COLOR` brings the colors back. For scripts there is [`--json`](json.md).
