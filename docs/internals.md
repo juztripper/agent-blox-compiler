@@ -15,8 +15,9 @@ For people who work on the compiler: where everything is, and how a build goes. 
 | `crates/rbxts_bench` | `rbxts-bench`, which measures and compares builds |
 | `crates/rbxts_probe` | tests of the tsrs behaviour that we rely on |
 | `crates/rbxts_test_*` | plugins and helpers for tests |
-| `templates/compiler` | a compiler with a project's own plugins, to copy ([`installing.md`](installing.md)) |
-| `tools` | scripts for releases, for roblox-ts's tests, and for recording what roblox-ts answers |
+| `templates/compiler` | a compiler with a project's own plugins, to copy ([how](../templates/compiler/README.md)) |
+| `tools` | scripts that run roblox-ts's tests, compare with it, record what it answers, and find dead links |
+| `npm` | the packages of a release |
 
 ## A build
 
