@@ -1,6 +1,5 @@
 //! `classes/MultiTransformState.ts`: state that lives for one compilation, shared by the files of one checker.
 
-use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -53,9 +52,6 @@ pub struct MultiTransformState {
     pub rbxts_types_paths: Option<Vec<String>>,
     /// rbxts-rs: a package folder that no type root has -> the same package's folder in a type root, if one has it.
     pub packages_in_type_roots: FxHashMap<String, Option<String>>,
-    /// rbxts-rs: the private methods that a file of the program reads by name, `shop["priceOf"]`
-    /// (`util::private_functions`).
-    pub names_in_brackets: Arc<BTreeSet<String>>,
     /// rbxts-rs: the checker's emit resolver, made on first use ([`MultiTransformState::emit_resolver`]).
     emit_resolver: Option<P<EmitResolver>>,
 }

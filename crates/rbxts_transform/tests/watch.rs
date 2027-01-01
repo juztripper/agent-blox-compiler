@@ -282,14 +282,6 @@ fn names_that_differ_only_in_case_rebuild_as_clean_builds() {
     run_script("basic", "casing", "casing-inc", &[], true);
 }
 
-/// Whether a private method is a function depends on the names that other files read (`privatenames.script.json`), which
-/// a file that didn't change has to follow.
-#[test]
-fn names_of_private_methods_rebuild_as_clean_builds() {
-    run_script("basic", "privatenames", "privatenames", &[], false);
-    run_script("basic", "privatenames", "privatenames-inc", &[], true);
-}
-
 /// An internal error stops the transform at its file (`stopped.script.json`: a plugin panic in an early file): the
 /// files after it are left out, the ones a rebuild does not transform again too (their cached lists are not replayed),
 /// as a clean build with the same panic leaves them out.

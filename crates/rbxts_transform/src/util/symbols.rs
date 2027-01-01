@@ -52,7 +52,7 @@ pub fn get_original_symbol_of_node(checker: &mut Checker, node: P<Node>) -> Opti
 }
 
 /// rbxts-rs: a local of this name would not be valid Luau, or would hide a global that the compiled code uses.
-pub fn is_usable_identifier(name: &str) -> bool {
+fn is_usable_identifier(name: &str) -> bool {
     // roblox-ts writes `tonumber` too, but does not reserve it
     rbxts_luau::is_valid_identifier(name) && !rbxts_luau::is_reserved_identifier(name) && name != "tonumber"
 }

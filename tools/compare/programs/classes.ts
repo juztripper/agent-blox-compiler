@@ -841,6 +841,26 @@ import {A} from "./other"; interface Inside{ behindInterface:(n:number)=>number 
 //@@ other
 export class A{ private behindLiteral(n:number){return n+1} private behindInterface(n:number){return n+2} run(){return this.behindLiteral(1)+this.behindInterface(1)} }
 
+//@ a private method that a helper of another module looks for
+import { start } from "./start"; class Shop { private onTick() { print("tick"); } refresh() { this.onTick(); } } start(new Shop()); print("end");
+//@@ start
+interface HasTick { onTick(): void } const ticks = (o: object): o is HasTick => (o as Partial<HasTick>).onTick !== undefined; export function start(o: object) { if (ticks(o)) o.onTick(); }
+
+//@ a private method that a spy replaces
+import { Shop } from "./shop"; function spyOn(target: object, name: string) { const spy = { calls: 0 }; (target as Record<string, unknown>)[name] = () => { spy.calls++; return 1; }; return spy; } const shop = new Shop(); const spy = spyOn(shop, "priceOf"); print(shop.total(10), spy.calls);
+//@@ shop
+export class Shop { private priceOf(n: number) { return n * 2; } total(n: number) { return this.priceOf(n); } }
+
+//@ private methods read with a key from an object, a list and a static property
+import { Grid } from "./grid"; const METHODS = { key: "fromObject" } as const; class Keys { static readonly RUN = "fromStatic"; } type M = "run" | "fromType"; const call = (g: Grid, m: M) => g[m](1); const g = new Grid(); print(g[METHODS.key](1), g[Keys.RUN](1), call(g, "fromType")); for (const m of ["run", "fromList"] as const) print(g[m](1));
+//@@ grid
+export class Grid { private fromObject(n: number) { return n + 1; } private fromStatic(n: number) { return n + 2; } private fromType(n: number) { return n + 3; } private fromList(n: number) { return n + 4; } run(n: number) { return this.fromObject(n) + this.fromStatic(n) + this.fromType(n) + this.fromList(n); } }
+
+//@ a subclass of an imported constant with a type of its own replaces a private method
+import { Base } from "./base"; import * as lib from "./base"; class Loud extends Base { protected text() { return "loud"; } } class Mid extends lib.Base {} class Far extends Mid { protected text = () => "far"; } print(new Loud().say(), new Mid().say(), new Far().say());
+//@@ base
+class Quiet { private text() { return "quiet"; } say() { return this.text(); } } export const Base: new () => { say(): string } = Quiet;
+
 //@ private methods without this: order of arguments
 class A{ n=0; private join(a:number,b:number,...c:number[]){return `${a} ${b} ${c.size()}`} inc(){return ++this.n} run(){return [this.join(this.inc(),this.n++,this.inc()),this.join(this.n,[1,2].map(x=>x+this.inc())[1]),this.join(1,2,...[3,4])]} } print(new A().run().join("; "));
 

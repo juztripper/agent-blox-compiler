@@ -14,7 +14,6 @@
 //! merged in that order, and the once-per-compilation diagnostics are deduplicated in it afterwards
 //! (`drop_reported_earlier`).
 
-use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rustc_hash::FxHashMap;
@@ -79,7 +78,6 @@ pub(crate) fn transform_files(
     services: &ProjectServices,
     ctx: &Context,
     plugins: Option<&GroupPlugins<'_, '_>>,
-    names_in_brackets: &Arc<BTreeSet<String>>,
     files: &[P<SourceFile>],
 ) -> Transformed {
     let program = project.program;
@@ -95,14 +93,14 @@ pub(crate) fn transform_files(
             // no thread needed: lock the owner's checker here
             let mut checker = program.get_type_checker_for_file_exclusive(ctx, groups[only][0].1);
             let info = CheckerInfo { index: only, count };
-            vec![run_group(project, services, plugins, names_in_brackets, &mut checker, info, &groups[only])]
+            vec![run_group(project, services, plugins, &mut checker, info, &groups[only])]
         }
         _ => {
             let slots: Vec<Mutex<Option<GroupOutput>>> = (0..count).map(|_| Mutex::new(None)).collect();
             program.for_each_checker_parallel(|index, checker| {
                 let Some(group) = groups.get(index).filter(|g| !g.is_empty()) else { return };
                 let info = CheckerInfo { index, count };
-                let output = run_group(project, services, plugins, names_in_brackets, checker, info, group);
+                let output = run_group(project, services, plugins, checker, info, group);
                 *slots[index].lock().unwrap_or_else(PoisonError::into_inner) = Some(output);
             });
             slots.into_iter().filter_map(|slot| slot.into_inner().unwrap_or_else(PoisonError::into_inner)).collect()
@@ -162,7 +160,6 @@ fn run_group(
     project: &Project,
     services: &ProjectServices,
     plugins: Option<&GroupPlugins<'_, '_>>,
-    names_in_brackets: &Arc<BTreeSet<String>>,
     checker: &mut Checker,
     info: CheckerInfo,
     files: &[(usize, P<SourceFile>)],
@@ -189,7 +186,6 @@ fn run_group(
         host
     });
     let mut multi = MultiTransformState::new();
-    multi.names_in_brackets = Arc::clone(names_in_brackets);
     for &(i, file) in files {
         let transformed = transform_file(project, checker, services, &macro_manager, &mut multi, host.as_ref(), file);
         let panicked = transformed.panicked;

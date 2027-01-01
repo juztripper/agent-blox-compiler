@@ -92,21 +92,21 @@ local Flock = setmetatable({}, {
 	end,
 })
 Flock.__index = Flock
-local function moved(_body: { position: Vector3, velocity: Vector3 }, dt: number)
+function Flock.new()
+	return setmetatable({}, Flock)
+end
+function Flock:moved(_body: { position: Vector3, velocity: Vector3 }, dt: number)
 	local position, velocity = _body.position, _body.velocity
 	return position + velocity * dt
 end
-local function between(from: Vector3, to: Vector3)
+function Flock:between(from: Vector3, to: Vector3)
 	return to - from
-end
-function Flock.new()
-	return setmetatable({}, Flock)
 end
 function Flock:places(bodies, target)
 	-- ▼ ReadonlyArray.map ▼
 	local _newValue = table.create(#bodies)
 	for _k, body in bodies do
-		_newValue[_k] = between(moved(body, 2), target)
+		_newValue[_k] = Flock:between(self:moved(body, 2), target)
 	end
 	-- ▲ ReadonlyArray.map ▲
 	return _newValue

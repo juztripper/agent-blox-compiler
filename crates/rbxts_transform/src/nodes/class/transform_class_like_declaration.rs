@@ -38,7 +38,7 @@ use crate::shared::diagnostics::errors;
 use crate::util::find_constructor::find_constructor;
 use crate::util::get_instance_fields::get_instance_fields;
 use crate::util::pointer::Pointer;
-use crate::util::private_functions::{find_private_functions, is_constructor_unseen, is_property_name};
+use crate::util::unseen_constructor::{is_constructor_unseen, is_property_name};
 use crate::util::symbols::{get_extends_node, is_symbol_mutable};
 use crate::util::traversal::has_syntactic_modifier;
 use crate::util::types::get_error_type;
@@ -410,11 +410,10 @@ fn create_new_and_constructor(
 }
 
 /// `local Class = …` instead of `local Class` and a block that assigns it, when nothing else in the block is a local.
-/// (`functions`: its private methods that are local functions, whose names nothing after the class uses.)
-fn without_block(class_name: &AnyIdentifier, functions: &[Expr], statements: &mut [Stmt]) -> bool {
+fn without_block(class_name: &AnyIdentifier, statements: &mut [Stmt]) -> bool {
     let declares_locals = |statement: &Stmt| match statement {
         Stmt::VariableDeclaration(_) => true,
-        Stmt::FunctionDeclaration(node) => node.localize && !functions.contains(&node.name),
+        Stmt::FunctionDeclaration(node) => node.localize,
         _ => false,
     };
     if statements.iter().any(declares_locals) {
@@ -527,16 +526,6 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
     // OOP boilerplate + class functions
     let mut statements_inner = create_boilerplate(state, node, &internal_name, is_class_expression);
 
-    let private_functions = find_private_functions(state, node);
-    let mut function_names = Vec::new();
-    for &method in &private_functions {
-        let mut ptr = Pointer { name: "name".to_owned(), value: internal_name.clone().into() };
-        let function = transform_method_declaration(state, &mut Prereqs::new(), method, &mut ptr);
-        statements_inner.extend(state.get_member_comments(method));
-        statements_inner.extend(function);
-        function_names.push(state.private_functions[&method].clone().into());
-    }
-
     let constructor = match find_constructor(node) {
         Some(constructor) => {
             statements_inner.extend(state.get_member_comments(constructor));
@@ -610,10 +599,6 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
             }
         }
 
-        if private_functions.contains(&method) {
-            continue;
-        }
-
         let mut method_prereqs = Prereqs::new();
         let method_statements = transform_method_declaration(state, &mut method_prereqs, method, &mut ptr);
         statements_inner.extend(method_prereqs.statements);
@@ -660,7 +645,7 @@ pub fn transform_class_like_declaration(state: &mut TransformState<'_>, node: P<
 
     statements_inner.extend(transform_decorators(state, node, &return_var));
 
-    if !is_hoisted && without_block(&return_var, &function_names, &mut statements_inner) {
+    if !is_hoisted && without_block(&return_var, &mut statements_inner) {
         statements = statements_inner;
     } else {
         statements.push(create::do_stmt(statements_inner));

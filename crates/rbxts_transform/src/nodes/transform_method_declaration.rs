@@ -37,11 +37,7 @@ pub fn transform_method_declaration(
         return Vec::new();
     }
 
-    let TransformedParameters { mut parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
-    let private_function = state.private_functions.get(&node).cloned();
-    if private_function.is_some() && is_method(state, node) {
-        parameters.remove(0); // remove `self`
-    }
+    let TransformedParameters { parameters, mut statements, has_dot_dot_dot } = transform_parameters(state, node);
     let is_async = has_syntactic_modifier(node, ModifierFlags::Async);
     let is_generator = node.body_data().is_some_and(|b| b.asterisk_token.is_some());
     let live = crate::plugins::live::push_function(state, parameters.len(), &statements);
@@ -51,14 +47,6 @@ pub fn transform_method_declaration(
         forward_rest(&mut statements);
     }
     crate::plugins::live::pop(state, live);
-
-    // rbxts-rs: a private method that doesn't use `this` (`util::private_functions`)
-    if let Some(id) = private_function {
-        let native = state.native_functions.contains(&node);
-        let function =
-            FunctionExpression { native, parameters, has_dot_dot_dot, statements, facts: Default::default() };
-        return vec![create::named_function(true, id.into(), function)];
-    }
 
     let mut name = transform_property_name(state, prereqs, name_node);
 
