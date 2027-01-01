@@ -806,3 +806,34 @@ new S(2); new S(-9);
 //= fixed: properties are set after `super(…)`, wherever it stands
 class W { l: number[]; constructor(...n: number[]) { this.l = n; } }
 class S extends W { c = this.l.size(); constructor(...n: number[]) { if (n.size() > 1) super(...n); else super(0, 7); print(this.c); } } new S(2); new S(1, 2, 3, 4);
+
+//@ private methods without this
+class Grid { private cells=new Map<number,string>(); private keyOf(x:number,z:number){return this.rowOf(z)+x} private rowOf(z:number){return z*Grid.W} static W=100; set(x:number,z:number,v:string){this.cells.set(this.keyOf(x,z),v)} get(x:number,z:number){return this.cells.get(this.keyOf(x,z))} } const g=new Grid(); g.set(1,2,"a"); print(g.get(1,2),g.get(2,1));
+
+//@ private methods without this: static, generic, overloaded, recursive
+class A<T extends defined>{ private static half(n:number){return n/2} static Q=A.half(10); static { print(A.half(3),this.half(5)) } private pick(l:T[],i=0){return l[i]} private count(a:string):number; private count(...a:string[]):number; private count(...a:string[]){return a.size()} private fact(n:number):number{return n<2?1:n*this.fact(n-1)} first=this.pick([]); run(l:T[]){return [this.pick(l),this.count("a","b"),this.fact(4),["x","y"].map(t=>this.count(t)).size(),A.half(this.fact(3))] as const} } print(A.Q,new A<string>().first,...new A<string>().run(["q","r"]));
+
+//@ private methods without this: names around them
+const wide=(n:number)=>n*100; class A{ private wide(n:number){return n*2+wide(1)} private deep(n:number){return n+1} private print(t:string){return `<${t}>`} private _under(n:number){const under=n*3;return under} run(){const deep=this.deep(1);const again=this.deep(deep);return [this.wide(1),deep,again,this.print("a"),this._under(2)]} low(wide:number){return this.wide(wide)} } class B{ private deep(n:number){return n+10} run(){return this.deep(1)} } print(new A().run().join(","),new A().low(5),new B().run(),wide(1));
+
+//@ private methods without this that are read by name
+const INDIRECT="viaConst"; class A{ private viaBrackets(n:number){return n+1} private viaConst(n:number){return n+2} private viaIn(n:number){return n+3} run(){return this.viaBrackets(1)+this.viaConst(1)+this.viaIn(1)} } const a=new A(); print(a.run(),a["viaBrackets"](1),a[INDIRECT](1),"viaIn" in a);
+
+//@ private methods without this that are called by a name made at run time
+class A{ private onOpen(){return "open"} private onShut(){return "shut"} first(){return this.onOpen()+this.onShut()} call(name:string){return (this as unknown as Record<string,()=>string>)[`on${name}`]()} } print(new A().first(),new A().call("Open"),new A().call("Shut"));
+
+//@ private methods that another module reads by name
+import {A} from "./other"; const a=new A(); print(a.run(),a["readOutside"](7));
+//@@ other
+export class A{ private readOutside(n:number){return n+1} private readInside(n:number){return n+2} run(){return this.readOutside(1)+this.readInside(1)} }
+
+//@ private methods that another module gives a type
+import {A} from "./other"; interface Inside{ behindInterface:(n:number)=>number } const a=new A(); (a as unknown as {behindLiteral:(n:number)=>number}).behindLiteral=()=>50; print(a.run()); (a as unknown as Inside).behindInterface=()=>70; print(a.run());
+//@@ other
+export class A{ private behindLiteral(n:number){return n+1} private behindInterface(n:number){return n+2} run(){return this.behindLiteral(1)+this.behindInterface(1)} }
+
+//@ private methods without this: order of arguments
+class A{ n=0; private join(a:number,b:number,...c:number[]){return `${a} ${b} ${c.size()}`} inc(){return ++this.n} run(){return [this.join(this.inc(),this.n++,this.inc()),this.join(this.n,[1,2].map(x=>x+this.inc())[1]),this.join(1,2,...[3,4])]} } print(new A().run().join("; "));
+
+//@ private methods that call each other
+class A{ private even(n:number):boolean{return n===0||this.odd(n-1)} private odd(n:number):boolean{return n!==0&&this.even(n-1)} private both(n:number){return this.even(n)!==this.odd(n)} run(){return [this.even(3),this.odd(3),this.both(3)]} } print(...new A().run());

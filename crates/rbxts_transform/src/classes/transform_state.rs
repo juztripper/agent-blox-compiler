@@ -20,6 +20,7 @@ use crate::shared::diagnostics::{errors, internal_error, warnings};
 use crate::util::create_get_service::create_get_service;
 use crate::util::expression_chain::property_access_expression_chain;
 use crate::util::get_block_comment_text::get_block_comment_text;
+use crate::util::private_functions::FileUses;
 use crate::util::traversal::{get_module_ancestor, skip_upwards};
 
 /// `TryUses`
@@ -109,6 +110,10 @@ pub struct TransformState<'a> {
     pub after_super: Option<TemporaryIdentifier>,
     /// rbxts-rs: which lists each function adds to, for those that were asked about.
     pub growth_by_function: FxHashMap<P<Node>, Rc<Growth>>,
+    /// rbxts-rs: the private methods that are functions in the output, with their names there.
+    pub private_functions: FxHashMap<P<Node>, AnyIdentifier>,
+    /// rbxts-rs: where the file names its private methods and classes, once a class asked.
+    pub file_uses: Option<FileUses>,
     /// `usesRuntimeLib`: the file needs the `TS` import.
     pub uses_runtime_lib: bool,
     /// rbxts-rs: how many times `TS` was used, so that an import elided for a plugin at the end of the file can take
@@ -172,6 +177,8 @@ impl<'a> TransformState<'a> {
             statement_orders: FxHashMap::default(),
             after_super: None,
             growth_by_function: FxHashMap::default(),
+            private_functions: FxHashMap::default(),
+            file_uses: None,
             switch_continue_flags: FxHashMap::default(),
             if_chain_switches: FxHashSet::default(),
             dropped_breaks: FxHashSet::default(),

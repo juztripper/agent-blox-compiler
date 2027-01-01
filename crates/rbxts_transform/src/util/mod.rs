@@ -43,6 +43,7 @@ pub mod luau_directives;
 pub mod narrow_locals;
 pub mod offset;
 pub mod pointer;
+pub mod private_functions;
 pub mod symbols;
 pub mod traversal;
 pub mod types;

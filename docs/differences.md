@@ -298,6 +298,24 @@ Times are from a live game, or from Luau's own command line program where it say
   	return self
   end
   ```
+- A `private` method that doesn't use `this` is a `local function` in front of the class's methods. Luau inlines small
+  ones, which it never does with a method. Luau alone: looking up the cells of a grid takes 40 to 60 % less time.
+
+  ```lua
+  -- class Grid { private keyOf(x: number, z: number) { return z * 1000 + x; } get(x: number, z: number) { … } }
+  local function keyOf(x, z)
+  	return z * 1000 + x
+  end
+  function Grid:get(x, z)
+  	return self.cells[keyOf(x, z)]
+  end
+  ```
+
+  It is then not on the object. It stays a method if anything but `this.keyOf(…)` uses it: any file that reads
+  `grid["keyOf"]`, a constant with the text `"keyOf"`, or a class that gives itself another type
+  (`this as unknown as Record<string, Callback>`). So do `async` methods, generators, methods that call each other or that
+  call `error` with a level, and those of classes with decorators or in a project with Flamework. A spec can replace one
+  as `grid["keyOf"]` or through a type of its own, `grid as unknown as { keyOf: () => number }`.
 - A counting loop of Luau takes 10 to 25 % less time than the `while` loop. Luau alone.
 - A round of the `while` loop above costs a fifth less, and 40 % less when a function uses the counter. Luau alone.
 - `try` with only a `catch` takes a third to 60 % of the time when nothing throws, and a returned value is no longer

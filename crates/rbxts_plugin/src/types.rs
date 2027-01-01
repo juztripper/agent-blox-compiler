@@ -312,7 +312,8 @@ pub enum Callee {
     /// Call a method instead: `object:name(args)`. `name` must be a valid Luau identifier
     /// ([`rbxts_luau::is_valid_identifier`]); the renderer asserts it. For any other key, use
     /// `Callee::Function(index)` with `object` as the first argument, after binding `object` to a local with
-    /// [`crate::Cx::push_to_var`] so that it is evaluated once (the index and the argument both name it).
+    /// [`crate::Cx::push_to_var`] so that it is evaluated once (the index and the argument both name it). A private method
+    /// that doesn't use `this` can be a function in the output, which only `Callee::Original` calls.
     Method { object: LuauExpr, name: String },
 }
 
