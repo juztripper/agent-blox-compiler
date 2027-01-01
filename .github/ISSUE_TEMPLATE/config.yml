@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Something else in agent-blox
+    url: https://github.com/juztripper/agent-blox/issues/new/choose
+    about: The game template, its checks and its tools are a project of their own.
+  - name: It is about security
+    url: https://github.com/juztripper/agent-blox-compiler/security/advisories/new
+    about: Tell us in private first.

@@ -1,0 +1,41 @@
+name: It does something else than roblox-ts
+description: It builds, and then the game does something wrong, or something else than before.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Some differences are on purpose. [This list](https://github.com/juztripper/agent-blox-compiler/blob/main/docs/differences.md) has all that we know.
+        Everybody can read this page. Leave out names of players, keys, and code that is not yours to show.
+  - type: textarea
+    id: code
+    attributes:
+      label: The TypeScript
+      description: As short as you can make it. Ten lines that we can build say more than a whole game.
+      placeholder: |
+        const list = [1, 2, 3];
+        print(list.map((n) => n * 2));
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: did
+    attributes:
+      label: What did it do?
+      description: What it printed, or the Luau that came out.
+    validations:
+      required: true
+  - type: textarea
+    id: should
+    attributes:
+      label: What should it do?
+      description: If you know it, what roblox-ts does with the same code.
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: What does `rbxtsc --build-info` print?
+      render: text
+    validations:
+      required: true

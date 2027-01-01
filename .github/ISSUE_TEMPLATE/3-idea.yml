@@ -1,0 +1,11 @@
+name: An idea
+description: An error that should say more, Luau that could be plainer or faster, something that is missing.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What do you want?
+      description: Tell it from your game. "I wanted to ... and had to ..." says more than a list of features. For Luau, show what comes out now and what you would write by hand.
+    validations:
+      required: true
