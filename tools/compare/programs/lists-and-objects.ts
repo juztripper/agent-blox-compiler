@@ -560,3 +560,32 @@ const keys = [key];
 const change = () => { key = { k: key.k + 1 }; keys.push(key); return key.k; };
 const byKey = new Map([1, 2].map(() => [key, change()]));
 print(keys.map((k) => tostring(byKey.get(k))).join());
+
+//@ lists of functions with gaps
+//= kept: a list with gaps is visited in no order
+const onLevel: Array<() => void> = [];
+onLevel[5] = () => print("level 5");
+onLevel[2] = () => print("level 2");
+onLevel.forEach((run) => run());
+interface Slot { use(): void }
+const slots: Slot[] = [];
+for (const at of [0, 1, 3, 7]) slots[at] = { use: () => print("slot", at) };
+slots.forEach((slot) => slot.use());
+
+//@ lists that grow through what one file holds
+//= fixed: list methods visit what the list had at the start
+const enqueue = (queue: number[], x: number) => queue.size() < 9 && queue.push(x);
+const jobs = [1];
+jobs.forEach((x) => enqueue(jobs, x));
+print(jobs.size());
+class Bullet { constructor(readonly n: number) { if (bullets.size() < 9) bullets.push(this); } }
+const bullets: Bullet[] = [];
+new Bullet(1);
+bullets.forEach((b) => new Bullet(b.n));
+print(bullets.size());
+const byTeam = new Map([["red", [1]]]);
+byTeam.get("red")!.forEach((x) => byTeam.get("red")!.size() < 9 && byTeam.get("red")!.push(x));
+print(byTeam.get("red")!.size());
+abstract class Queue { readonly items = [1]; abstract add(x: number): void; run() { this.items.forEach((x) => this.add(x)); return this.items.size(); } }
+class Jobs extends Queue { add(x: number) { if (this.items.size() < 9) this.items.push(x); } }
+print(new Jobs().run());
