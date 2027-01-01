@@ -89,8 +89,6 @@ local function aliasedEnum()
 		AutomaticSize = items.Y,
 	}, if unset == nil then resize() else unset)
 end
--- a user's augmentation can give a datatype a constructor that reads a table: only signatures `@rbxts/types`
--- declares count, so this one captures
 local keypoints = { ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 0, 0)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)) }
 local holder = {
 	bump = function()

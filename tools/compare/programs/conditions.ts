@@ -431,3 +431,11 @@ const l = [4, 5, 6]; for (const v of [4, 5, 6, 7]) print(l.indexOf(v) > 0, l.ind
 
 //@ size against numbers
 for (const s2 of [new Set<number>(), new Set([1]), new Set([1, 2])]) print(s2.size() > 0, s2.size() === 1, s2.size() < 2, s2.size() >= 1, s2.size() !== 0, 0 < s2.size(), 1 < s2.size(), s2.size() ? 1 : 0);
+
+//@ a default of false, and an if after else
+//= allowed: names that Luau reserves
+const flags: { a?: boolean; b?: boolean } = { b: false };
+const ask = (v?: boolean) => { print("asked"); return v; };
+print(flags.a ?? false, flags.b ?? false, ask(true) ?? false, ask() ?? ask(false) ?? false, flags.b ?? flags.a ?? true);
+const end = (n: number, f?: () => void) => { if (n > 1) print("big"); else f?.(); if (n > 1) print("x"); else { if (n === 1) print("one"); else print("less"); } };
+end(1, () => print("f")); end(2); end(0);

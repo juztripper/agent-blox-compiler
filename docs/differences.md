@@ -204,7 +204,7 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   `if count ~= 0 and count == count and count and name ~= "" and name then`. roblox-ts makes a value of the whole
   expression first. `if (list.size())` is `if #list ~= 0 then`, and `!(a === b)` is `a ~= b`.
 - **`??` and `||`.** `count ?? 1` is `count or 1` where the type says that `count` can't be `false`. Where it can
-  (`boolean`, `unknown`, a type parameter), it is `if flag == nil then true else flag`. `name || "none"`, with its check
+  (`boolean`, `unknown`, a type parameter), it is `if flag == nil then true else flag`. `flag ?? false` is `flag or false`. `name || "none"`, with its check
   for `""`, is one `if` expression too. roblox-ts uses a variable and an `if` statement.
 - **`?.`** `part?.Name` is `part and part.Name`, and `part?.Destroy()` is `if part then part:Destroy() end`. A receiver
   that is no variable gets one, named after what it holds: `local _humanoid = character and character.humanoid`. Where
@@ -251,6 +251,8 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   means something else in the class, can change (`let`) or is read from a module (`animals.Animal`). A class is one
   `local Class = setmetatable(…)`, without a block around it, unless something in it needs a local. The comments of its
   members are in the output, as those of statements are.
+- **Comments above types.** `interface` and `type` are not in the output, and neither is what stands above them, except
+  for a comment at the top of the file or one that a blank line sets apart. roblox-ts leaves it above the code after it.
 - **Enums.** One with known values is one table: `setmetatable({ Red = 0 }, { __index = { [0] = "Red" } })`.
 - **Parentheses** are where Luau needs them, not wherever the TypeScript has them: `part:FindFirstChild("A"):Destroy()`.
   Those around a call that make one value of several stay.

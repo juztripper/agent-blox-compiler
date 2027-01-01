@@ -54,9 +54,16 @@ pub fn transform_if_statement_inner(
         }
         Some(else_statement) => {
             let live = crate::plugins::live::push(state, || LiveFrame::block(&prereqs.statements));
-            let statements = transform_body(state, else_statement);
+            let mut statements = transform_body(state, else_statement);
             crate::plugins::live::pop(state, live);
-            ElseBody::Block(statements)
+            // rbxts-rs: `else cleanUp?.()` is an `if` in Luau, which goes on with this one
+            match statements.pop() {
+                Some(Stmt::If(only)) if statements.is_empty() => ElseBody::If(only),
+                last => {
+                    statements.extend(last);
+                    ElseBody::Block(statements)
+                }
+            }
         }
     };
 

@@ -128,6 +128,11 @@ fn get_kept_comments(state: &mut TransformState<'_>, statement: P<Node>) -> Vec<
     if state.compiler_options.remove_comments.is_true() {
         comments.retain(is_directive);
     }
+    // rbxts-rs: what is said about a type would stand above the code after it. At the top of a file it can be about that
+    let is_first = || state.source_file.as_node().statements().first() == Some(&statement);
+    if matches!(statement.kind(), Kind::InterfaceDeclaration | Kind::TypeAliasDeclaration) && !is_first() {
+        comments.truncate(header_comment_count(state, statement, &comments));
+    }
     comments
 }
 

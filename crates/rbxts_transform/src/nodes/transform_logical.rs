@@ -72,7 +72,7 @@ fn get_logical_chain(
     condition: Condition,
 ) -> Vec<LogicalChainItem> {
     let count = nodes.len();
-    nodes
+    let mut chain: Vec<_> = nodes
         .into_iter()
         .enumerate()
         .map(|(index, node)| {
@@ -87,7 +87,15 @@ fn get_logical_chain(
                 };
             LogicalChainItem { node, expression, statements: expression_prereqs.statements, needs_check }
         })
-        .collect()
+        .collect();
+    // rbxts-rs: `isOpen ?? false` is `isOpen or false`, also where it is `false`
+    if matches!(condition, Condition::Coalesce)
+        && let [.., before, last] = &mut chain[..]
+        && last.expression == Expr::False
+    {
+        before.needs_check = false;
+    }
+    chain
 }
 
 /// `buildLogicalChainPrereqs`: `local condition = a; if <condition> then condition = b; if … end end`.

@@ -20,7 +20,6 @@ byArg("a", function() end)
 local function withArrow(a, cb)
 end
 withArrow(function(x) end, function() end)
--- a method call: the overloads of a method
 holder:take(function() end)
 -- an arrow argument before the function passes the overload's first pass but not its full check: the function is
 -- checked against the second overload in full
@@ -42,7 +41,6 @@ spr(function() end, unpack(nums))
 local function targ(cb, v)
 end
 targ(function() end)
--- an optional chain
 if maybe then
 	maybe:take(function() end)
 end
