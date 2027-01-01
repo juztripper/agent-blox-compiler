@@ -4,7 +4,19 @@ Your code stays as it is. Your `tsconfig.json` needs about five changes, because
 
 **Stop here if your project has transformers,** which are the `plugins` in your tsconfig. Flamework 1 is one of them. They don't run here. [Plugins](../templates/compiler/README.md) are their replacement, and somebody has to write them in Rust.
 
+**A new game?** Make it with `npm create roblox-ts`, and then do the steps below.
+
+**An older project?** These steps are for one that builds with roblox-ts 3. Go there first, and repair what it reports:
+
+```sh
+npm install --save-dev roblox-ts@latest @rbxts/compiler-types@latest @rbxts/types@latest
+```
+
+With pnpm, yarn or Bun, use their commands here and below.
+
 ## 1. Make a branch
+
+Commit what you have. Then:
 
 ```sh
 git switch -c other-compiler
@@ -60,15 +72,21 @@ This is the finished file of a game that was made with `npm create roblox-ts`. I
 
 ## 3. Install it and build
 
-[The front page](../README.md#start) says how to install it. Then build as before:
+Both programs are called `rbxtsc`, so take the other one out first:
 
 ```sh
-rbxtsc build
+npm uninstall roblox-ts
 ```
 
-**Two programs are called `rbxtsc` now.** `npm run build` and `npx rbxtsc` take the one in your project, and that is roblox-ts for as long as it is in your `package.json`. If you built this compiler with cargo, type `rbxtsc build` itself in the terminal. If you install it with npm, take the other one out first: `npm uninstall roblox-ts`.
+Now install this one, as [the front page](../README.md#start) says, and build as before:
 
-Not sure which one runs? `rbxtsc --build-info` prints some versions here, and roblox-ts answers “Unknown arguments”.
+```sh
+npm run build
+```
+
+Other people in your team, and a server that builds your game, have to install it too.
+
+**Not sure which one runs?** `rbxtsc --build-info` prints some versions here. The first is 1.0.0 or higher, and is called `rbxts-rs-version`, as in the original. roblox-ts answers “Unknown arguments”. The scripts in your `package.json` take roblox-ts for as long as it is in `node_modules`.
 
 ## 4. If it reports errors
 
@@ -81,6 +99,8 @@ TypeScript 7 finds some mistakes that TypeScript 5 did not. These are the usual 
 | TS2304, “Cannot find name”, for a global of a package | Add the package to `types`. The name is its folder in `node_modules/@rbxts`. `"types": ["*"]` takes all of them, as TypeScript 5 did. |
 | TS5102 or TS5108, an option “has been removed” | Delete the option, or look into the table above. |
 | TS6059, a file “is not under 'rootDir'” | Add `"include": ["src"]` to the tsconfig, outside of `compilerOptions`. |
+| `"module" must be commonjs` | This comes from roblox-ts, which still runs. See [step 3](#3-install-it-and-build). |
+| `Invalid "tsconfig.json" configuration!` with `"module" must be "preserve"` | This comes from here. [Step 2](#2-change-tsconfigjson) is what you need. The link under it leads to the page of roblox-ts, which says the opposite. |
 | `tsconfig plugin "…" is not compiled into this toolchain` | The project uses a transformer. See the top of this page. |
 
 Is it something else, and the code worked before? Look for it in [all differences](differences.md). If it is not there, [tell us](https://github.com/juztripper/agent-blox-compiler/issues).
@@ -97,15 +117,27 @@ With version 7 the editor reports an error at each loop over a `Map` or a `Set` 
 
 ## The way back
 
-1. Commit what you have, and go back to your old branch: `git switch -`. Your old `tsconfig.json` and `package.json` are there. Run `npm install`.
-2. **Delete the folders `out` and `include`.** In `include`, the files of roblox-ts 3.0.0 end in `.lua`, and the ones from here in `.luau`. If both stay there, your game has two runtime libraries.
-3. Build with roblox-ts.
-4. Did you write new code in the meantime? Some code is right only here. roblox-ts reports some of it, and some just does something else. Look for:
+1. Commit what you have, and go back to your old branch. Your old `tsconfig.json` and `package.json` are there.
+
+   ```sh
+   git switch -
+   npm install
+   ```
+
+2. Did you write code on the new branch? Bring it over, and install packages that you added there once more:
+
+   ```sh
+   git restore --source other-compiler --staged --worktree src
+   ```
+
+3. **Delete the folders `out` and `include`.** In `include`, the files of roblox-ts 3.0.0 end in `.lua`, and the ones from here in `.luau`. If both stay there, your game has two runtime libraries.
+4. Build with roblox-ts.
+5. Look through the new code. Some code is right only here. roblox-ts reports some of it, and some just does something else. Look for:
    - a `continue` inside a `switch`, which leaves only the `switch` there
    - a function that is called above its declaration, which is `nil` there
    - `list.push(...values)`, and variables called `end` or `type`, which are errors there
    - anything else in [the list of fixed bugs](differences.md#bugs-that-are-fixed-here) that you rely on
-5. If you publish packages: one with generators that was built here does not run in a roblox-ts project. Build it again.
+6. If you publish packages: one with generators that was built here does not run in a roblox-ts project. Build it again.
 
 ## How errors look
 

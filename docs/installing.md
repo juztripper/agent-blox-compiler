@@ -18,9 +18,9 @@ rustup toolchain install 1.100.0 --profile minimal
 cargo +1.100.0 install --locked rbxts_cli --git https://github.com/juztripper/agent-blox-compiler
 ```
 
-This takes some minutes. Afterwards `rbxtsc` works in every terminal. In a project that has roblox-ts installed, `npx rbxtsc`
-and `npm run build` still take roblox-ts: [why](upgrading.md#3-install-it-and-build). The same command again
-updates it, and `cargo uninstall rbxts_cli` takes it away.
+This takes ten minutes or so. Afterwards `rbxtsc` works in every terminal. A project that has roblox-ts installed
+[still takes that one](upgrading.md#3-install-it-and-build) for its scripts. The same command again updates this one, and
+`cargo uninstall rbxts_cli` takes it away.
 
 For Nix there is a [flake](../flake.nix), which comes from the original. We have not tried it.
 
@@ -28,7 +28,12 @@ For Nix there is a [flake](../flake.nix), which comes from the original. We have
 
 From the first release on, each [release](https://github.com/juztripper/agent-blox-compiler/releases) has a package for every
 system, and checksums in `SHA256SUMS`. Unpack yours, for example `agent-blox-compiler-win32-x64.tgz`. It holds `rbxtsc`. On Linux
-it needs glibc 2.28 or newer.
+it needs glibc 2.28 or newer. With [GitHub's own program](https://cli.github.com) you can check that a package was built from this
+repository:
+
+```sh
+gh attestation verify agent-blox-compiler-win32-x64.tgz --repo juztripper/agent-blox-compiler
+```
 
 ## With plugins
 
