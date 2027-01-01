@@ -91,9 +91,15 @@ fn fill_from_map(
     let Expr::TemporaryIdentifier(result) = result else { return false };
     let is_header = |statement: &Stmt| matches!(statement, Stmt::Comment(text) if text == " ▼ ReadonlyArray.map ▼");
     let Some(header) = statements.iter().rposition(is_header) else { return false };
-    let [_, Stmt::VariableDeclaration(list), Stmt::For(the_loop), Stmt::Comment(_)] = &mut statements[header..] else {
+    // (`before`: `local _last = table.maxn(names)`, if the callback could add to the list that it goes over)
+    let [_, Stmt::VariableDeclaration(list), before @ .., Stmt::For(the_loop), Stmt::Comment(_)] =
+        &mut statements[header..]
+    else {
         return false;
     };
+    if !matches!(before, [] | [Stmt::VariableDeclaration(_)]) {
+        return false;
+    }
     if !matches!(&list.left[..], [AnyIdentifier::Temporary(id)] if id.id == result.id) {
         return false;
     }

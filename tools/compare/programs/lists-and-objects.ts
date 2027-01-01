@@ -598,3 +598,13 @@ const seen: string[] = [];
 const see = (s: string) => { seen.push(s); if (s === "b") slots[2] = "new"; slots[seen.size() + 6] = "far"; };
 slots.forEach((s) => see(s));
 print(seen.filter((s) => s !== "new").join(), seen.includes("far"));
+
+//@ set and map from map whose callback calls another module
+import { label, names } from "./other";
+const s = new Set(names.map((n) => label(n)));
+print(s.has("a!"), s.has("b!"), s.size() < 9);
+const m = new Map(names.map((n) => [n, label(n)]));
+print(m.get("a"), m.get("b"), m.size() < 9);
+//@@ other
+export const names = ["a", "b"];
+export const label = (n: string) => { if (names.size() < 9) names.push("x"); return n === "b" ? n + "!" : `${n}!`; };

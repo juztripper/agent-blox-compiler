@@ -11,6 +11,7 @@ and measures how much longer our output takes. Measure in Roblox before you take
 | **The constructor in `new`, also for a class that its file exports.** | one function less to read, and a fifth of the time where the constructor does more than to set fields | Only the whole program knows that nobody extends the class or passes it on, and a package never does. Changing that would compile every file again |
 | **Types of parameters in a function with `0.5 * dt`.** Luau turns the operands around if it knows that `dt` is a number. | as above | Only a value with metamethods that TypeScript calls a number can tell, and the words of an error message. Until then: write `dt * 0.5` |
 | **Names of async functions in object literals and arguments.** | stack traces | The function has to move before the object |
+| **A list of elements in an element without `_exp` in front of it.** `<frame>{items.map((item) => <Row … />)}</frame>` takes what stands before the list into locals, because the loop could change it. | looks only | `createElement` of React changes nothing, but the callback around it can |
 | **`list.filter(f).isEmpty()` that stops at the first match.** | depends on the list | The callback must have no effects. Until then: `!list.some(f)` |
 | **`a // b` for `math.floor(a / b)`.** | looks only, a fifth of the time of this operation | Numbers only |
 

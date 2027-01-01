@@ -204,8 +204,8 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   `if count ~= 0 and count == count and count and name ~= "" and name then`. roblox-ts makes a value of the whole
   expression first. `if (list.size())` is `if #list ~= 0 then`, and `!(a === b)` is `a ~= b`.
 - **`??` and `||`.** `count ?? 1` is `count or 1` where the type says that `count` can't be `false`. Where it can
-  (`boolean`, `unknown`, a type parameter), it is `if flag == nil then true else flag`. `flag ?? false` is `flag or false`. `name || "none"`, with its check
-  for `""`, is one `if` expression too. roblox-ts uses a variable and an `if` statement.
+  (`boolean`, `unknown`, a type parameter), it is `if flag == nil then true else flag`, and `flag or false` for
+  `flag ?? false`. `name || "none"`, with its check for `""`, is one `if` expression too. roblox-ts uses a variable and an `if` statement.
 - **`?.`** `part?.Name` is `part and part.Name`, and `part?.Destroy()` is `if part then part:Destroy() end`. A receiver
   that is no variable gets one, named after what it holds: `local _humanoid = character and character.humanoid`. Where
   it can be `false`, it is compared with `nil`. roblox-ts nests `if` statements around one variable that holds each
@@ -231,6 +231,7 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   profiler, and one that calls itself needs no declaration before it. One that is assigned has a name too:
   `function self.onHit(part)` is `self.onHit = function(part)` in Luau. `return;` in a function that returns nothing is
   `return`.
+
   An `async` function is declared first, `local function load(id) … end`, and then `local load = TS.async(load)`, so that
   it has its name too. Those in an object literal (`{ async load() {} }`) or an argument have none, and in a function or
   file with more than about 90 of them they stay in the call, because each takes one more of Luau's 200 locals.
@@ -423,8 +424,9 @@ Times are from a live game, or from Luau's own command line program where it say
 
   It is then not on the object. It stays a method if anything but `this.keyOf(…)` uses it: a file that reads
   `grid["keyOf"]` or gives the grid a type with that name (`grid as unknown as { keyOf: () => number }`), as a spec does to
-  replace it, a constant with the text `"keyOf"`, or a class that gives itself another type
-  (`this as unknown as Record<string, Callback>`). So do `async` methods, generators, methods that call each other or that
+  replace it, a constant with the text `"keyOf"`, a class that gives itself another type
+  (`this as unknown as Record<string, Callback>`), or one with a `keyOf` of its own that extends a variable or an assertion
+  (`extends (Grid as unknown as …)`). So do `async` methods, generators, methods that call each other or that
   call `error` with a level, and those of classes with decorators, such as Flamework's. What isn't seen is another file that
   puts the name together at run time.
 - A counting loop of Luau takes 10 to 25 % less time than the `while` loop. Luau alone.
