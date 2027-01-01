@@ -1,7 +1,23 @@
 # Differences from roblox-ts
 
-The output is compared with roblox-ts's `master` branch, which is newer than its last release. What is not listed here
-is the same, letter for letter.
+Every difference that we know between what your game does here and what it does with roblox-ts. roblox-ts means its `master`
+branch, which is newer than its last release, 3.0.0. What is not listed here is the same, letter for letter.
+
+Some of these bugs were fixed by rbxts-rs first. [The changelog](../CHANGELOG.md) says which ones this copy added.
+
+| You are looking for | It is in |
+| --- | --- |
+| loops and `switch` | [bugs](#statements-and-functions), [lists that grow in a loop](#loops-over-lists-that-grow), [how `for` looks](#luau-for), [how `switch` looks](#luau-switch) |
+| lists, maps, sets, strings, `LuaTuple` | [bugs](#values), [`push(...values)`](#more-of-typescript), [`map`, `filter` and the like](#faster-lists) |
+| functions and names | [bugs with functions](#statements-and-functions), [bugs with names](#names-imports-and-exports), [how functions look](#luau-functions) |
+| classes | [bugs](#statements-and-functions), [how classes look](#luau-classes), [`new`](#faster-new), [private methods](#faster-private) |
+| promises, `async`, generators, `try` | [bugs](#generators-and-promises), [`return` in `try`](#statements-and-functions), [how `try` looks](#luau-try), [speed](#faster-promises) |
+| `import` and `export` | [bugs](#names-imports-and-exports) |
+| React and JSX | [bugs](#files-and-projects), [speed](#faster-react) |
+| packages, pnpm, Rojo, `include` | [bugs](#files-and-projects), [packages with generators](#generators-and-promises), [workspaces](workspaces.md) |
+| tsconfig, TypeScript 7 | [what TypeScript 7 changes](#typescript-7), [the switch, step by step](upgrading.md) |
+| `//!native` and `@native` | [native code](#native-code) |
+| error messages | [clearer errors](#clearer-errors) |
 
 ## Bugs that are fixed here
 
@@ -227,7 +243,7 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
 
   instead of `_param` with a line for each name. It stays `_param` where the type has no name. Names that
   don't fit on a line of about 100 characters have a line each.
-- **Functions.** `const f = () => …` is `local function f() … end`. The function has its name in stack traces and in the
+- <a name="luau-functions"></a>**Functions.** `const f = () => …` is `local function f() … end`. The function has its name in stack traces and in the
   profiler, and one that calls itself needs no declaration before it. One that is assigned has a name too:
   `function self.onHit(part)` is `self.onHit = function(part)` in Luau. `return;` in a function that returns nothing is
   `return`.
@@ -235,7 +251,7 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   An `async` function is declared first, `local function load(id) … end`, and then `local load = TS.async(load)`, so that
   it has its name too. Those in an object literal (`{ async load() {} }`) or an argument have none, and in a function or
   file with more than about 90 of them they stay in the call, because each takes one more of Luau's 200 locals.
-- **Classes.** `new` has the parameters of the constructor instead of `...`, and `or self` only if the constructor
+- <a name="luau-classes"></a>**Classes.** `new` has the parameters of the constructor instead of `...`, and `or self` only if the constructor
   returns a value. A constructor that nothing else can call, because the class is only used to make instances in its own
   file, is a part of `new`:
 
@@ -258,7 +274,7 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
 - **Parentheses** are where Luau needs them, not wherever the TypeScript has them: `part:FindFirstChild("A"):Destroy()`.
   Those around a call that make one value of several stay.
 - **`"a" + (n + 1)`** is `"a" .. n + 1`. A variable still gets its `tostring`, because it can be `nil`.
-- **`switch`.** One whose clauses don't run into each other is an `if … elseif … else`. The others are still a
+- <a name="luau-switch"></a>**`switch`.** One whose clauses don't run into each other is an `if … elseif … else`. The others are still a
   `repeat … until true`. Neither copies the operand when the labels are the members of an enum.
 
   ```lua
@@ -271,7 +287,7 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   	three()
   end
   ```
-- **`for`.** A loop that counts to a bound which stays the same is a loop of Luau: `for (let i = 0; i < count; i++)` is
+- <a name="luau-for"></a>**`for`.** A loop that counts to a bound which stays the same is a loop of Luau: `for (let i = 0; i < count; i++)` is
   `for i = 0, count - 1 do`, with `math.ceil(count)` where `count` may not be whole, and
   `for (let i = list.size() - 1; i >= 0; i--)` is `for i = #list - 1, 0, -1 do`. roblox-ts does that for constants only.
   The others, such as `i < list.size()`, which the body could change, are plain `while` loops. A counter is only copied
@@ -300,7 +316,7 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
   	i += 1
   end
   ```
-- **`try`** with only a `catch` is a `pcall` and an `if`:
+- <a name="luau-try"></a>**`try`** with only a `catch` is a `pcall` and an `if`:
 
   ```lua
   -- roblox-ts
@@ -333,7 +349,7 @@ This is about as fast as roblox-ts's output, and easier to read, also in a stack
 
 Times are from a live game, or from Luau's own command line program where it says "Luau alone".
 
-- A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every`,
+- <a name="faster-lists"></a>A small function written as the callback of `map`, `filter`, `forEach`, `find`, `findIndex`, `some`, `every`,
   `mapFiltered` or `reduce`, and of `forEach` on a set or map, becomes the body of the loop. Such a loop over a list takes
   3 to 28 % less time, most for `filter`, and that of `reduce` 20 to 40 % less (Luau alone). So does one that is nothing
   but a value, however long, such as a JSX element. A `return` before the end becomes a `continue`, unless it is in a loop
@@ -387,7 +403,7 @@ Times are from a live game, or from Luau's own command line program where it say
   the time (Luau alone), and `undefined` at the end arrives, as in JavaScript. With roblox-ts it is lost. That goes for
   a callback in its loop too: `listeners.forEach((listener) => listener(...args))` calls `listener(...)`,
   which takes half to 90 % of the time.
-- A constructor that only sets fields gives their values to the table that `new` makes, instead of being called for them.
+- <a name="faster-new"></a>A constructor that only sets fields gives their values to the table that `new` makes, instead of being called for them.
   Luau alone: making an instance takes 20 to 60 % less time, as little as in Luau written by hand. The constructor is still
   there if a subclass or another file could call it.
 
@@ -409,7 +425,7 @@ Times are from a live game, or from Luau's own command line program where it say
   no function, and where nothing else happens. The instance of any other class starts with room for the fields that its constructors set, from three on:
   `local self = setmetatable({ name = nil, speed = nil, hp = nil }, Animal)`. Otherwise its table grows with each of them,
   and making it takes about 1.7 times as long.
-- A `private` method that doesn't use `this` is a `local function` in front of the class's methods. Luau inlines small
+- <a name="faster-private"></a>A `private` method that doesn't use `this` is a `local function` in front of the class's methods. Luau inlines small
   ones, which it never does with a method. Luau alone: looking up the cells of a grid takes 15 to 60 % less time.
 
   ```lua
@@ -433,7 +449,7 @@ Times are from a live game, or from Luau's own command line program where it say
 - A round of the `while` loop above costs a fifth less, and 40 % less when a function uses the counter. Luau alone.
 - `try` with only a `catch` takes a third to 60 % of the time when nothing throws, and a returned value is no longer
   packed into a table. Luau alone.
-- A call of an `async` function takes half the time, an `await` that waits a fifth, and `Promise.delay` no longer gets
+- <a name="faster-promises"></a>A call of an `async` function takes half the time, an `await` that waits a fifth, and `Promise.delay` no longer gets
   slower with the number of delays. A settled promise of an `async` function holds 0.6 KB instead of 2.5 KB. Luau alone.
 - `Promise.resolve` makes its promise without a thread, in a sixth of the time. `Promise.all`, `some` and `allSettled`
   read promises that have resolved already instead of chaining to them: 0.1 to 0.4 of the time from ten on, and about half
@@ -441,7 +457,7 @@ Times are from a live game, or from Luau's own command line program where it say
 - Comparisons that only ask whether there is something don't count: `map.size() > 0` is `next(map) ~= nil`, and
   `list.indexOf(value) !== -1` is `table.find(list, value) ~= nil`. `filter`, `find` and `findIndex` don't compare with
   `true` what a callback returns that only gives booleans (or nothing).
-- `React.createElement` and functions like `math.max` are called directly. roblox-ts first stores them in a variable
+- <a name="faster-react"></a>`React.createElement` and functions like `math.max` are called directly. roblox-ts first stores them in a variable
   when a later argument could have a side effect, although nothing replaces them. Components that are read from an
   import, such as `React.Fragment` or `ThemeContext.Provider`, are not stored before their children either, unless
   something could replace them meanwhile (`registry.Button`, an `export let`).
@@ -453,4 +469,15 @@ Two things cost more, because they remember what to clean up. Luau alone: a `try
 
 ## TypeScript 7
 
-Type checking follows TypeScript 7 instead of TypeScript 5. [Upgrading](upgrading.md) lists what that changes.
+Types are checked as TypeScript 7 does it, not 5. [The switch](upgrading.md) says what to change in your tsconfig, and what to do
+about the usual new errors. What else is different:
+
+- **Some errors are new,** because TypeScript 7 finds more mistakes in types. [The usual ones](upgrading.md#4-if-it-reports-errors).
+- **The words of an error can be others,** and the order of types in it (`"a" | "b" | "c"`). Its code, such as TS2769, stays.
+- **A project on a network path** (`\\server\share`) is not read: `TS5083: Cannot read file`. Use a folder of your computer, or
+  give the path a drive letter.
+- **For packages:** the `.d.ts` files are the same, and the `.d.ts.map` files differ in some places.
+- **For plugins:** the properties of a type come in TypeScript 7's order.
+
+[For people who work on the compiler](tsrs.md#typescript-5-behaviour-that-is-not-reproduced) there is the whole story, with a rare
+case about `yield`.
